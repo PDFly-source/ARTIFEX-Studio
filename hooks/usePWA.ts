@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SERVICE_WORKER_SCOPE, SERVICE_WORKER_URL } from '@/lib/basePath';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -53,7 +54,7 @@ export function usePWA() {
     let mounted = true;
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
+        .register(SERVICE_WORKER_URL, { scope: SERVICE_WORKER_SCOPE })
         .then((registration) => {
           if (!mounted) return;
           if (registration.waiting) {

@@ -5,3 +5,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Static export output (built in CI, never committed)
+/out/
+# Local QA static server staging
+/serve/
+# Next.js build cache
+.next/
+next-env.d.ts.bak

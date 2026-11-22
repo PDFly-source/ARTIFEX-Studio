@@ -58,6 +58,8 @@ import {
 } from '@/components/shared/ui';
 import { VersionHistoryView } from '@/components/versions/VersionHistoryView';
 import { usePWA } from '@/hooks/usePWA';
+import { withBasePath } from '@/lib/basePath';
+import { HTML5_STARTER_SOURCE } from '@/lib/utils/starterTemplate';
 import { exportFullWorkspaceBackup } from '@/lib/backup/backupService';
 import { DEFAULT_SETTINGS, getDb } from '@/lib/db/database';
 import {
@@ -83,8 +85,8 @@ function makeBlankTab(): WorkspaceTab {
     artifactId: null,
     title: 'Untitled Artifact',
     description: '',
-    source: '',
-    savedSource: '',
+    source: HTML5_STARTER_SOURCE,
+    savedSource: HTML5_STARTER_SOURCE,
     collectionId: null,
     tags: [],
     notes: '',
@@ -582,7 +584,7 @@ export function WorkspaceShell() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/icon.svg"
+                src={withBasePath('/icon.svg')}
                 alt="ARTIFEX Studio"
                 className="h-7 w-7 rounded-lg shrink-0"
                 referrerPolicy="no-referrer"
@@ -647,7 +649,7 @@ export function WorkspaceShell() {
               <div className="flex items-center gap-2.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/icon.svg"
+                  src={withBasePath('/icon.svg')}
                   alt="ARTIFEX Studio"
                   className="h-7 w-7 rounded-lg"
                   referrerPolicy="no-referrer"
