@@ -569,6 +569,7 @@ export function CreationStudio({
             variant="secondary"
             onClick={handleDownloadCurrent}
             title="Download the current source as a standalone .html file"
+            aria-label="Download current source as standalone HTML"
           >
             <Download className="h-3.5 w-3.5" />
             <span className="hidden md:inline">Download</span>
