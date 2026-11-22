@@ -29,7 +29,10 @@ import {
   Input,
   ModalDialog,
 } from '@/components/shared/ui';
-import { exportArtifactsAsZip } from '@/lib/backup/backupService';
+import {
+  exportArtifactsAsZip,
+  exportSingleArtifactHtml,
+} from '@/lib/backup/backupService';
 import {
   filterAndSortArtifacts,
   formatBytes,
@@ -147,6 +150,15 @@ export function ArtifactLibraryView({
       toast.success(`Duplicated as "${dup.title}".`);
     } catch {
       toast.error('Failed to duplicate artifact.');
+    }
+  };
+
+  const handleDownloadOne = async (art: Artifact) => {
+    try {
+      await exportSingleArtifactHtml(art);
+      toast.success(`Downloaded "${art.title}" as standalone HTML.`);
+    } catch {
+      toast.error('Download failed. Your browser may be blocking file downloads.');
     }
   };
 
@@ -548,6 +560,16 @@ export function ArtifactLibraryView({
                         <Eye className="h-3.5 w-3.5" />
                         Open
                       </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7"
+                        onClick={() => handleDownloadOne(art)}
+                        title="Download standalone HTML"
+                        aria-label={`Download ${art.title} as HTML`}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                     <div className="flex items-center gap-0.5">
                       <Button
@@ -654,6 +676,16 @@ export function ArtifactLibraryView({
                       <div className="flex items-center justify-end gap-1">
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => onOpenInStudio(art)}>
                           Edit
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => handleDownloadOne(art)}
+                          title="Download standalone HTML"
+                          aria-label={`Download ${art.title} as HTML`}
+                        >
+                          <Download className="h-3.5 w-3.5" />
                         </Button>
                         <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => onShareArtifact(art)} title="Share">
                           <Share2 className="h-3.5 w-3.5" />

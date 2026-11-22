@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardPaste,
+  Download,
   Columns2,
   Eraser,
   FileCode2,
@@ -47,6 +48,10 @@ import {
   createManualSnapshot,
   updateArtifact,
 } from '@/lib/storage/workspaceService';
+import {
+  sanitizeFilename,
+  triggerFileDownload,
+} from '@/lib/backup/backupService';
 import type {
   Artifact,
   Collection,
@@ -161,6 +166,33 @@ export function CreationStudio({
     setFormNotes(activeTab.notes || '');
     setFormCustomThumb(null);
     setSaveDialogOpen(true);
+  };
+
+  /**
+   * Downloads exactly what is currently in the editor, saved or not.
+   * The source string is written to the Blob verbatim - no formatting,
+   * rewriting, or stripping ever happens on export.
+   */
+  const handleDownloadCurrent = () => {
+    if (!activeTab || !activeTab.source.trim()) {
+      toast.error('There is no HTML source to download yet.');
+      return;
+    }
+    const filename = sanitizeFilename(
+      activeTab.title && activeTab.title !== 'Untitled Artifact'
+        ? activeTab.title
+        : analysis.detectedTitle || 'artifact',
+      'html'
+    );
+    try {
+      triggerFileDownload(
+        new Blob([activeTab.source], { type: 'text/html;charset=utf-8' }),
+        filename
+      );
+      toast.success(`Downloaded ${filename}`);
+    } catch {
+      toast.error('Download failed. Your browser may be blocking file downloads.');
+    }
   };
 
   const handleQuickSave = async () => {
@@ -532,6 +564,16 @@ export function CreationStudio({
             </Button>
           )}
 
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleDownloadCurrent}
+            title="Download the current source as a standalone .html file"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Download</span>
+          </Button>
+
           <Button size="sm" variant="primary" onClick={handleQuickSave} disabled={saving}>
             <Save className="h-3.5 w-3.5" />
             <span>{activeTab.artifactId ? 'Save' : 'Save Artifact'}</span>
@@ -664,6 +706,7 @@ export function CreationStudio({
               warnExternalResources={settings.warnExternalResources}
               externalResourceCount={externalCount}
               title={activeTab.title || 'Live Preview'}
+              onDownload={handleDownloadCurrent}
             />
           </div>
         )}

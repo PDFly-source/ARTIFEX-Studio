@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Copy,
+  Download,
   Edit3,
   Heart,
   History,
@@ -23,6 +24,7 @@ import {
   Textarea,
 } from '@/components/shared/ui';
 import { formatBytes, formatRelativeTime } from '@/lib/search/searchEngine';
+import { exportSingleArtifactHtml } from '@/lib/backup/backupService';
 import {
   duplicateArtifact,
   softDeleteArtifacts,
@@ -85,6 +87,15 @@ export function ArtifactDetailView({
   const externalCount = analysis.dependencies.filter(
     (d) => d.scope === 'external'
   ).length;
+
+  const handleDownload = async () => {
+    try {
+      await exportSingleArtifactHtml(artifact);
+      toast.success('Downloaded standalone HTML.');
+    } catch {
+      toast.error('Download failed. Your browser may be blocking file downloads.');
+    }
+  };
 
   const handleSaveMeta = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,6 +164,10 @@ export function ArtifactDetailView({
             <Wrench className="h-3.5 w-3.5" />
             Inspect
           </Button>
+          <Button variant="secondary" size="sm" onClick={handleDownload} title="Download standalone HTML">
+            <Download className="h-3.5 w-3.5" />
+            Download
+          </Button>
           <Button variant="secondary" size="sm" onClick={() => onShare(artifact)}>
             <Share2 className="h-3.5 w-3.5" />
             Share / Export
@@ -195,6 +210,7 @@ export function ArtifactDetailView({
             warnExternalResources={settings.warnExternalResources}
             externalResourceCount={externalCount}
             title={artifact.title}
+            onDownload={handleDownload}
           />
         </div>
 

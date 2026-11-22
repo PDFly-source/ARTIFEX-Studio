@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Download,
   Maximize2,
   Minimize2,
   Monitor,
@@ -38,6 +39,8 @@ interface SandboxedPreviewProps {
   title?: string;
   compact?: boolean;
   onConsoleUpdate?: (entries: PreviewConsoleEntry[]) => void;
+  /** Downloads the exact source shown in this preview as a standalone .html file. */
+  onDownload?: () => void;
 }
 
 export function SandboxedPreview({
@@ -50,6 +53,7 @@ export function SandboxedPreview({
   title = 'Sandboxed HTML Preview',
   compact = false,
   onConsoleUpdate,
+  onDownload,
 }: SandboxedPreviewProps) {
   const [device, setDevice] = useState<PreviewDeviceMode>('desktop');
   const [customWidth, setCustomWidth] = useState(540);
@@ -236,6 +240,18 @@ export function SandboxedPreview({
             )}
           </button>
 
+          {onDownload && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={onDownload}
+              title="Download this artifact as standalone HTML"
+              aria-label="Download standalone HTML"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
