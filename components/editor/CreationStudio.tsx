@@ -1,0 +1,830 @@
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ClipboardPaste,
+  Columns2,
+  Eraser,
+  FileCode2,
+  GitCommitHorizontal,
+  Maximize2,
+  Minimize2,
+  Plus,
+  Rows2,
+  Save,
+  Search,
+  Sparkles,
+  Upload,
+  X,
+  AlertTriangle,
+  Eye,
+  Code2,
+  History,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  CodeMirrorEditor,
+  type CodeMirrorEditorHandle,
+} from '@/components/editor/CodeMirrorEditor';
+import { SandboxedPreview } from '@/components/preview/SandboxedPreview';
+import {
+  Button,
+  ConfirmDialog,
+  Input,
+  ModalDialog,
+  Textarea,
+} from '@/components/shared/ui';
+import {
+  analyzeHtmlDocument,
+  computeTextStats,
+  formatHtmlSource,
+  generateArtifactThumbnail,
+} from '@/lib/utils/htmlAnalysis';
+import { formatBytes } from '@/lib/search/searchEngine';
+import {
+  createArtifact,
+  createManualSnapshot,
+  updateArtifact,
+} from '@/lib/storage/workspaceService';
+import type {
+  Artifact,
+  Collection,
+  ScriptPermissionMode,
+  SessionDraft,
+  StudioLayoutMode,
+  WorkspaceSettings,
+  WorkspaceTab,
+} from '@/types';
+
+interface CreationStudioProps {
+  tabs: WorkspaceTab[];
+  activeTabId: string;
+  onSelectTab: (tabId: string) => void;
+  onAddTab: () => void;
+  onCloseTab: (tabId: string) => void;
+  onUpdateTab: (tabId: string, patch: Partial<WorkspaceTab>) => void;
+  collections: Collection[];
+  settings: WorkspaceSettings;
+  resolvedDark: boolean;
+  onUpdateSettings: (patch: Partial<WorkspaceSettings>) => void;
+  onArtifactSaved: (tabId: string, artifact: Artifact) => void;
+  recoveredDrafts: SessionDraft[];
+  onRestoreDraft: (draft: SessionDraft) => void;
+  onDismissDraft: (draftId: string) => void;
+  onOpenInspectors: () => void;
+}
+
+export function CreationStudio({
+  tabs,
+  activeTabId,
+  onSelectTab,
+  onAddTab,
+  onCloseTab,
+  onUpdateTab,
+  collections,
+  settings,
+  resolvedDark,
+  onUpdateSettings,
+  onArtifactSaved,
+  recoveredDrafts,
+  onRestoreDraft,
+  onDismissDraft,
+  onOpenInspectors,
+}: CreationStudioProps) {
+  const activeTab = tabs.find((t) => t.tabId === activeTabId) || tabs[0];
+  const editorRef = useRef<CodeMirrorEditorHandle>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [cursor, setCursor] = useState({ line: 1, col: 1 });
+  const [scriptMode, setScriptMode] = useState<ScriptPermissionMode>(
+    settings.defaultScriptPermission
+  );
+  const [editorFullscreen, setEditorFullscreen] = useState(false);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [snapshotDialogOpen, setSnapshotDialogOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [closeConfirmTabId, setCloseConfirmTabId] = useState<string | null>(null);
+  const [snapshotLabel, setSnapshotLabel] = useState('');
+
+  // Save Artifact Dialog form state
+  const [formTitle, setFormTitle] = useState('');
+  const [formDesc, setFormDesc] = useState('');
+  const [formCollection, setFormCollection] = useState<string>('');
+  const [formTags, setFormTags] = useState('');
+  const [formNotes, setFormNotes] = useState('');
+  const [formCustomThumb, setFormCustomThumb] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const activeSource = activeTab?.source || '';
+
+  const stats = useMemo(
+    () => computeTextStats(activeSource),
+    [activeSource]
+  );
+
+  const analysis = useMemo(
+    () => analyzeHtmlDocument(activeSource),
+    [activeSource]
+  );
+
+  const externalCount = useMemo(
+    () => analysis.dependencies.filter((d) => d.scope === 'external').length,
+    [analysis.dependencies]
+  );
+
+  const totalIssues =
+    analysis.qualityIssues.length +
+    analysis.accessibilityIssues.length +
+    analysis.css.issues.length +
+    analysis.js.issues.length;
+
+  const editorDark =
+    settings.editorTheme === 'auto'
+      ? resolvedDark
+      : settings.editorTheme === 'one-dark';
+
+  const openSaveDialog = () => {
+    if (!activeTab) return;
+    if (!activeTab.source.trim()) {
+      toast.error('Write or paste HTML code before saving an artifact.');
+      return;
+    }
+    setFormTitle(
+      activeTab.title !== 'Untitled Artifact'
+        ? activeTab.title
+        : analysis.detectedTitle || ''
+    );
+    setFormDesc(activeTab.description || '');
+    setFormCollection(activeTab.collectionId || '');
+    setFormTags(activeTab.tags.join(', '));
+    setFormNotes(activeTab.notes || '');
+    setFormCustomThumb(null);
+    setSaveDialogOpen(true);
+  };
+
+  const handleQuickSave = async () => {
+    if (!activeTab) return;
+    if (!activeTab.source.trim()) {
+      toast.error('HTML source cannot be empty.');
+      return;
+    }
+    if (!activeTab.artifactId) {
+      openSaveDialog();
+      return;
+    }
+    setSaving(true);
+    try {
+      const { artifact, createdVersion } = await updateArtifact(
+        activeTab.artifactId,
+        {
+          title: activeTab.title,
+          description: activeTab.description,
+          source: activeTab.source,
+          collectionId: activeTab.collectionId,
+          tags: activeTab.tags,
+          notes: activeTab.notes,
+        },
+        {
+          createVersionSnapshot: settings.autoSnapshotOnSave,
+          versionKind: 'auto',
+        }
+      );
+      onArtifactSaved(activeTab.tabId, artifact);
+      toast.success(
+        createdVersion
+          ? `Saved "${artifact.title}" and recorded v${createdVersion.versionNumber}.`
+          : `Saved "${artifact.title}".`
+      );
+    } catch (err) {
+      toast.error((err as Error).message || 'Failed to save artifact.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmSaveDialog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTab) return;
+    if (!formTitle.trim()) {
+      toast.error('Please enter an artifact title.');
+      return;
+    }
+    if (!activeTab.source.trim()) {
+      toast.error('HTML source cannot be empty.');
+      return;
+    }
+
+    const parsedTags = formTags
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    setSaving(true);
+    try {
+      if (activeTab.artifactId) {
+        const { artifact } = await updateArtifact(
+          activeTab.artifactId,
+          {
+            title: formTitle.trim(),
+            description: formDesc.trim(),
+            source: activeTab.source,
+            collectionId: formCollection || null,
+            tags: parsedTags,
+            notes: formNotes,
+            ...(formCustomThumb ? { thumbnail: formCustomThumb } : {}),
+          },
+          {
+            createVersionSnapshot: settings.autoSnapshotOnSave,
+            versionKind: 'auto',
+          }
+        );
+        onArtifactSaved(activeTab.tabId, artifact);
+        toast.success(`Updated "${artifact.title}".`);
+      } else {
+        const artifact = await createArtifact({
+          title: formTitle.trim(),
+          description: formDesc.trim(),
+          source: activeTab.source,
+          collectionId: formCollection || null,
+          tags: parsedTags,
+          notes: formNotes,
+          thumbnail:
+            formCustomThumb ?? generateArtifactThumbnail(formTitle.trim(), activeTab.source),
+        });
+        onArtifactSaved(activeTab.tabId, artifact);
+        toast.success(`Created "${artifact.title}" in your local library.`);
+      }
+      setSaveDialogOpen(false);
+    } catch (err) {
+      toast.error((err as Error).message || 'Could not save artifact.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleManualSnapshot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTab?.artifactId) return;
+    try {
+      const ver = await createManualSnapshot(
+        activeTab.artifactId,
+        snapshotLabel || 'Manual snapshot',
+        activeTab.source
+      );
+      onUpdateTab(activeTab.tabId, {
+        savedSource: activeTab.source,
+        isDirty: false,
+      });
+      setSnapshotLabel('');
+      setSnapshotDialogOpen(false);
+      toast.success(`Saved snapshot v${ver.versionNumber}: "${ver.label}"`);
+    } catch (err) {
+      toast.error((err as Error).message || 'Could not create snapshot.');
+    }
+  };
+
+  const handlePasteHtml = async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (!clip) {
+        toast.error('Clipboard is empty.');
+        return;
+      }
+      onUpdateTab(activeTab.tabId, {
+        source: clip,
+        isDirty: clip !== activeTab.savedSource,
+      });
+      toast.success('Pasted HTML from clipboard.');
+    } catch {
+      toast.error('Clipboard read permission was denied. Use Ctrl/Cmd+V directly in the editor.');
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        toast.error('Selected file is empty.');
+        return;
+      }
+      const cleanName = file.name.replace(/\.(html?|xhtml)$/i, '').replace(/[-_]+/g, ' ').trim();
+      onUpdateTab(activeTab.tabId, {
+        title: activeTab.artifactId ? activeTab.title : cleanName || activeTab.title,
+        source: text,
+        isDirty: text !== activeTab.savedSource,
+      });
+      toast.success(`Loaded "${file.name}" into editor.`);
+    } catch {
+      toast.error('Failed to read selected HTML file.');
+    }
+  };
+
+  const handleFormat = () => {
+    if (!activeTab.source.trim()) return;
+    const formatted = formatHtmlSource(activeTab.source, settings.editorTabSize);
+    onUpdateTab(activeTab.tabId, {
+      source: formatted,
+      isDirty: formatted !== activeTab.savedSource,
+    });
+    toast.success('HTML formatted.');
+  };
+
+  const handleThumbUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please pick a valid image file for the thumbnail.');
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      toast.error('Thumbnail image should be under 1 MB to conserve local storage.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setFormCustomThumb(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const requestCloseTab = (tab: WorkspaceTab) => {
+    if (tab.isDirty) {
+      setCloseConfirmTabId(tab.tabId);
+    } else {
+      onCloseTab(tab.tabId);
+    }
+  };
+
+  const layoutMode = settings.studioLayout;
+  const setLayoutMode = (studioLayout: StudioLayoutMode) =>
+    onUpdateSettings({ studioLayout });
+
+  if (!activeTab) return null;
+
+  return (
+    <div className="flex h-[calc(100vh-3.75rem)] lg:h-[calc(100vh-3.75rem)] flex-col overflow-hidden">
+      {/* Session Recovery Banner (Feature 21) */}
+      {recoveredDrafts.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--accent-secondary)]/40 bg-[var(--accent-secondary)]/10 px-4 py-2 text-xs">
+          <div className="flex items-center gap-2 text-[var(--text-primary)]">
+            <History className="h-4 w-4 text-[var(--accent-secondary)] shrink-0" />
+            <span>
+              Recovered {recoveredDrafts.length} unsaved draft{recoveredDrafts.length > 1 ? 's' : ''} from your previous browser session ({recoveredDrafts[0].title || 'Untitled'}).
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => onRestoreDraft(recoveredDrafts[0])}
+            >
+              Restore Draft
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onDismissDraft(recoveredDrafts[0].id)}
+            >
+              Discard
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Artifact Tab Bar (Feature 11) */}
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 pt-1.5">
+        {tabs.map((tab) => {
+          const active = tab.tabId === activeTab.tabId;
+          return (
+            <div
+              key={tab.tabId}
+              className={`group flex items-center gap-2 rounded-t-lg border-x border-t px-3 py-1.5 text-xs font-medium transition-colors max-w-[200px] shrink-0 ${
+                active
+                  ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/50 hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectTab(tab.tabId)}
+                className="flex items-center gap-1.5 truncate cursor-pointer"
+              >
+                <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                <span className="truncate">{tab.title || 'Untitled Artifact'}</span>
+                {tab.isDirty && (
+                  <span
+                    className="text-[var(--status-warning)] font-bold"
+                    title="Unsaved changes"
+                    aria-label="Unsaved changes"
+                  >
+                    *
+                  </span>
+                )}
+              </button>
+              {tabs.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => requestCloseTab(tab)}
+                  aria-label={`Close ${tab.title}`}
+                  className="rounded p-0.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          onClick={onAddTab}
+          title="New blank artifact tab"
+          aria-label="New blank artifact tab"
+          className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Studio Contextual Action Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".html,.htm,.xhtml,text/html"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+          <Button size="sm" variant="secondary" onClick={() => fileInputRef.current?.click()}>
+            <Upload className="h-3.5 w-3.5" />
+            <span>Import HTML</span>
+          </Button>
+          <Button size="sm" variant="ghost" onClick={handlePasteHtml}>
+            <ClipboardPaste className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Paste</span>
+          </Button>
+          <Button size="sm" variant="ghost" onClick={handleFormat} disabled={!activeTab.source.trim()}>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Format</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => editorRef.current?.openSearch()}
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Find &amp; Replace</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setClearConfirmOpen(true)}
+            disabled={!activeTab.source}
+          >
+            <Eraser className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Clear</span>
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {/* Layout Switcher (Feature 23) */}
+          <div className="hidden sm:flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-0.5">
+            {(
+              [
+                ['split-horizontal', Columns2, 'Split side-by-side'],
+                ['split-vertical', Rows2, 'Split top/bottom'],
+                ['editor-only', Code2, 'Editor only'],
+                ['preview-only', Eye, 'Preview only'],
+              ] as const
+            ).map(([mode, Icon, tip]) => (
+              <button
+                key={mode}
+                type="button"
+                title={tip}
+                onClick={() => setLayoutMode(mode)}
+                className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer ${
+                  layoutMode === mode
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+              </button>
+            ))}
+          </div>
+
+          {activeTab.artifactId && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setSnapshotDialogOpen(true)}
+              title="Create a labeled version snapshot"
+            >
+              <GitCommitHorizontal className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Snapshot</span>
+            </Button>
+          )}
+
+          <Button size="sm" variant="primary" onClick={handleQuickSave} disabled={saving}>
+            <Save className="h-3.5 w-3.5" />
+            <span>{activeTab.artifactId ? 'Save' : 'Save Artifact'}</span>
+          </Button>
+
+          {activeTab.artifactId && (
+            <Button size="sm" variant="ghost" onClick={openSaveDialog}>
+              Details
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Main Split Workspace */}
+      <div
+        className={`flex-1 min-h-0 flex ${
+          layoutMode === 'split-vertical'
+            ? 'flex-col'
+            : 'flex-col lg:flex-row'
+        }`}
+      >
+        {/* Editor Pane */}
+        {layoutMode !== 'preview-only' && (
+          <div
+            className={
+              editorFullscreen
+                ? 'fixed inset-0 z-50 flex flex-col bg-[var(--bg-main)]'
+                : `flex flex-col min-h-[260px] min-w-0 ${
+                    layoutMode === 'editor-only'
+                      ? 'flex-1'
+                      : layoutMode === 'split-vertical'
+                        ? 'h-1/2 border-b border-[var(--border-subtle)]'
+                        : 'flex-1 lg:w-1/2 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]'
+                  }`
+            }
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-medium text-[var(--text-primary)] truncate">
+                  HTML Source
+                </span>
+                <span className="text-[var(--text-secondary)]">·</span>
+                <button
+                  type="button"
+                  onClick={onOpenInspectors}
+                  className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  {analysis.isValidSyntax && totalIssues === 0 ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-success)]" />
+                      <span>Valid</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="h-3.5 w-3.5 text-[var(--status-warning)]" />
+                      <span className="tabular-nums">{totalIssues} checks</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6"
+                onClick={() => setEditorFullscreen((f) => !f)}
+                title={editorFullscreen ? 'Exit fullscreen editor' : 'Fullscreen editor'}
+              >
+                {editorFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </Button>
+            </div>
+
+            <div className="flex-1 min-h-0">
+              <CodeMirrorEditor
+                ref={editorRef}
+                value={activeTab.source}
+                onChange={(next) =>
+                  onUpdateTab(activeTab.tabId, {
+                    source: next,
+                    isDirty: next !== activeTab.savedSource,
+                  })
+                }
+                onCursorChange={setCursor}
+                darkTheme={editorDark}
+                fontSize={settings.editorFontSize}
+                fontFamily={settings.editorFontFamily}
+                lineWrap={settings.editorLineWrap}
+                tabSize={settings.editorTabSize}
+                onSaveShortcut={handleQuickSave}
+              />
+            </div>
+
+            {/* Quiet Editor Footer Metrics */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] text-[var(--text-secondary)] font-mono tabular-nums">
+              <div className="flex items-center gap-3">
+                <span>
+                  Ln {cursor.line}, Col {cursor.col}
+                </span>
+                <span>{stats.lineCount} lines</span>
+                <span>{stats.wordCount} words</span>
+                <span>{stats.charCount} chars</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span>{formatBytes(stats.byteSize)}</span>
+                <span>{activeTab.isDirty ? 'Unsaved changes' : 'Saved locally'}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Sandboxed Live Preview Pane */}
+        {layoutMode !== 'editor-only' && (
+          <div
+            className={`min-h-[280px] min-w-0 ${
+              layoutMode === 'preview-only'
+                ? 'flex-1'
+                : layoutMode === 'split-vertical'
+                  ? 'h-1/2'
+                  : 'flex-1 lg:w-1/2'
+            }`}
+          >
+            <SandboxedPreview
+              source={activeTab.source}
+              scriptMode={scriptMode}
+              onScriptModeChange={setScriptMode}
+              blockExternalResources={settings.blockExternalResources}
+              warnExternalResources={settings.warnExternalResources}
+              externalResourceCount={externalCount}
+              title={activeTab.title || 'Live Preview'}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Save / Create Artifact Dialog */}
+      <ModalDialog
+        open={saveDialogOpen}
+        onOpenChange={setSaveDialogOpen}
+        title={activeTab.artifactId ? 'Edit Artifact Metadata & Save' : 'Create Local HTML Artifact'}
+        description="Persists your HTML source, metadata, and initial version snapshot directly into IndexedDB."
+      >
+        <form onSubmit={handleConfirmSaveDialog} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Artifact Title *
+            </label>
+            <Input
+              required
+              value={formTitle}
+              onChange={(e) => setFormTitle(e.target.value)}
+              placeholder="e.g. Interactive Pricing Calculator"
+              autoFocus
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Description
+            </label>
+            <Textarea
+              rows={2}
+              value={formDesc}
+              onChange={(e) => setFormDesc(e.target.value)}
+              placeholder="Brief summary of what this HTML artifact does..."
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Collection
+              </label>
+              <select
+                value={formCollection}
+                onChange={(e) => setFormCollection(e.target.value)}
+                className="w-full h-10 rounded-lg bg-[var(--bg-main)] border border-[var(--border-subtle)] px-3 text-sm text-[var(--text-primary)]"
+              >
+                <option value="">Uncategorized</option>
+                {collections.map((col) => (
+                  <option key={col.id} value={col.id}>
+                    {col.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Tags (comma separated)
+              </label>
+              <Input
+                value={formTags}
+                onChange={(e) => setFormTags(e.target.value)}
+                placeholder="landing, utility, css-grid"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Personal Notes
+            </label>
+            <Textarea
+              rows={2}
+              value={formNotes}
+              onChange={(e) => setFormNotes(e.target.value)}
+              placeholder="Implementation notes, browser compatibility reminders..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Optional Custom Thumbnail (auto-generated if omitted)
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleThumbUpload}
+              className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--bg-elevated)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? 'Saving...' : activeTab.artifactId ? 'Save Changes' : 'Create Artifact'}
+            </Button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Manual Version Snapshot Dialog */}
+      <ModalDialog
+        open={snapshotDialogOpen}
+        onOpenChange={setSnapshotDialogOpen}
+        title="Create Manual Version Snapshot"
+        description="Save a labeled point-in-time snapshot in local Version History."
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleManualSnapshot} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Version Label
+            </label>
+            <Input
+              value={snapshotLabel}
+              onChange={(e) => setSnapshotLabel(e.target.value)}
+              placeholder="e.g. Before responsive refactor"
+              autoFocus
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setSnapshotDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Save Snapshot
+            </Button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        onOpenChange={setClearConfirmOpen}
+        title="Clear HTML Editor?"
+        description="This clears the current editor buffer. Saved versions in IndexedDB are untouched until you save."
+        confirmLabel="Clear Editor"
+        destructive
+        onConfirm={() => {
+          onUpdateTab(activeTab.tabId, {
+            source: '',
+            isDirty: activeTab.savedSource !== '',
+          });
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(closeConfirmTabId)}
+        onOpenChange={(o) => !o && setCloseConfirmTabId(null)}
+        title="Discard Unsaved Changes?"
+        description="This tab has unsaved edits. Closing it will discard unsaved changes."
+        confirmLabel="Close Tab"
+        destructive
+        onConfirm={() => {
+          if (closeConfirmTabId) onCloseTab(closeConfirmTabId);
+          setCloseConfirmTabId(null);
+        }}
+      />
+    </div>
+  );
+}
