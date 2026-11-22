@@ -71,6 +71,7 @@ import {
   saveSessionDraft,
   updateSettings,
 } from '@/lib/storage/workspaceService';
+import { writeLocalPrefs } from '@/lib/preferences/localPrefs';
 import type {
   Artifact,
   SessionDraft,
@@ -225,9 +226,26 @@ export function WorkspaceShell() {
     };
 
     applyTheme();
+    // Mirror the lightweight display preferences so the bootstrap script in the
+    // document head can restore them synchronously on the next visit.
+    writeLocalPrefs({
+      theme: settings.theme,
+      accent: settings.accent,
+      density: settings.density,
+      editorFontSize: settings.editorFontSize,
+      editorLineWrap: settings.editorLineWrap,
+      editorTabSize: settings.editorTabSize,
+    });
     mq.addEventListener('change', applyTheme);
     return () => mq.removeEventListener('change', applyTheme);
-  }, [settings.theme, settings.accent]);
+  }, [
+    settings.theme,
+    settings.accent,
+    settings.density,
+    settings.editorFontSize,
+    settings.editorLineWrap,
+    settings.editorTabSize,
+  ]);
 
   // Auto-save dirty studio tabs for Session Recovery (Feature 21)
   const activeTab = useMemo(

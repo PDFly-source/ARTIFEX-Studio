@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import {withBasePath} from '@/lib/basePath';
+import {THEME_BOOTSTRAP_SCRIPT} from '@/lib/preferences/localPrefs';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -68,6 +69,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <body className="min-h-screen antialiased selection:bg-[var(--accent-primary)]/25 selection:text-[var(--text-primary)]" suppressHydrationWarning>
+        {/* Applies the last known theme before first paint to avoid a flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
         {children}
       </body>
     </html>
