@@ -289,7 +289,7 @@ export function DashboardView({
                     className="block w-full aspect-[16/9] bg-[var(--bg-main)] overflow-hidden border-b border-[var(--border-subtle)] cursor-pointer text-left"
                   >
                     {art.thumbnail ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
+                       
                       <img
                         src={art.thumbnail}
                         alt={art.title}

@@ -329,7 +329,7 @@ export function ShareArtifactModal({
             </div>
             {qrDataUrl && (
               <div className="shrink-0 rounded-xl bg-white p-2 border border-[var(--border-subtle)]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img
                   src={qrDataUrl}
                   alt={`QR code for ${artifact.title}`}

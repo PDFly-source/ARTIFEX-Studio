@@ -1,11 +1,20 @@
-import { defineConfig } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import next from "eslint-config-next";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-export default defineConfig([{
+export default defineConfig([
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "serve/**",
+    "node_modules/**",
+    "next-env.d.ts",
+  ]),
+  {
     extends: [...next],
-}]);
+    rules: {
+      // The workspace intentionally uses <img> for local SVG/PNG icons inside
+      // the static export, where next/image's optimizer is unavailable.
+      "@next/next/no-img-element": "off",
+    },
+  },
+]);

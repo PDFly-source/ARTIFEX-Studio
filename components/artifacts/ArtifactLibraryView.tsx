@@ -437,7 +437,7 @@ export function ArtifactLibraryView({
                     aria-label={`Open details for ${art.title}`}
                   >
                     {art.thumbnail ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
+                       
                       <img
                         src={art.thumbnail}
                         alt={art.title}

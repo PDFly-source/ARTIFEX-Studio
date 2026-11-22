@@ -582,7 +582,7 @@ export function WorkspaceShell() {
               onClick={() => navigate('dashboard')}
               className="flex items-center gap-2.5 min-w-0 cursor-pointer"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <img
                 src={withBasePath('/icon.svg')}
                 alt="ARTIFEX Studio"
@@ -647,7 +647,7 @@ export function WorkspaceShell() {
           >
             <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
               <div className="flex items-center gap-2.5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img
                   src={withBasePath('/icon.svg')}
                   alt="ARTIFEX Studio"
