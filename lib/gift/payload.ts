@@ -1,3 +1,4 @@
+import { GIFT_SCHEMA_VERSION } from '@/types/gift';
 import type {
   GiftEnvelope,
   GiftMedia,
@@ -460,11 +461,17 @@ export function validatePayload(raw: unknown): GiftPayload | null {
     },
     tags: Array.isArray(p.tags) ? p.tags.slice(0, 12).map((t) => str(t, 40)) : [],
     collection: str(p.collection, 60),
+    collectionId: str(p.collectionId, 64),
     isFavorite: bool(p.isFavorite),
     createdAt: num(p.createdAt, Date.now()),
     updatedAt: num(p.updatedAt, Date.now()),
     lastSharedAt: typeof p.lastSharedAt === 'number' ? p.lastSharedAt : null,
     sharedCount: num(p.sharedCount),
+    // Export and preview history is device-local bookkeeping and never travels
+    // inside a shared gift payload.
+    exportHistory: [],
+    lastPreviewedAt: null,
+    schemaVersion: GIFT_SCHEMA_VERSION,
   };
 
   return {

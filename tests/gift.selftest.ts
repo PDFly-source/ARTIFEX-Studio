@@ -24,6 +24,8 @@ import { escapeHtml, renderVariables, buildVariableMap, validateGiftProject } fr
 import { GIFT_TEMPLATES, getTemplateMeta } from '@/lib/gift/templates';
 import { renderGiftDocument } from '@/lib/gift/render';
 import { createEmptyGiftProject } from '@/lib/gift/giftService';
+import { backfillGiftProjectRecord, needsGiftBackfill } from '@/lib/gift/migrations';
+import { GIFT_SCHEMA_VERSION } from '@/types/gift';
 import type { GiftProject, GiftTemplateId } from '@/types/gift';
 
 let passed = 0;
@@ -184,6 +186,55 @@ async function run() {
   check('countdown record keeps view count', getGiftViewRecord('gift-b')?.viewCount === 1);
   check('countdown gift not sealed immediately', !isGiftSealedLocally(getGiftViewRecord('gift-b')));
   check('other gift unaffected', getGiftViewRecord('gift-c') === null);
+
+  console.log('\n== G. Gift record shape + v4 migration ==');
+  const fresh = createEmptyGiftProject('birthday');
+  check('new project carries a schema version', fresh.schemaVersion === GIFT_SCHEMA_VERSION);
+  check('new project starts with an empty export history', Array.isArray(fresh.exportHistory) && fresh.exportHistory.length === 0);
+  check('new project starts unfiled', fresh.collectionId === '');
+  check('new project has no preview timestamp', fresh.lastPreviewedAt === null);
+
+  // A record written before v4: no exportHistory / collectionId / schemaVersion.
+  const legacy = {
+    id: 'gift_legacy',
+    title: 'Legacy gift',
+    templateId: 'proposal',
+    themeId: 'romantic-rose',
+    recipientName: 'Aria',
+    loveNote: 'Keep me',
+    tags: ['keepsake'],
+    collection: 'Riya',
+    photos: [],
+    privacy: { passcodeEnabled: false, oneView: false, oneViewSeconds: null, expiry: 'never', customExpiry: null },
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+    sharedCount: 3,
+    customField: 'kept as-is',
+  } as unknown as Record<string, unknown>;
+
+  check('legacy record is detected as needing backfill', needsGiftBackfill(legacy as never));
+  const migrated = backfillGiftProjectRecord({ ...legacy });
+  check('migration adds an empty export history', Array.isArray(migrated.exportHistory) && (migrated.exportHistory as unknown[]).length === 0);
+  check('migration adds collectionId without inventing one', migrated.collectionId === '');
+  check('migration keeps the collection name', migrated.collection === 'Riya');
+  check('migration sets schemaVersion', migrated.schemaVersion === GIFT_SCHEMA_VERSION);
+  check('migration keeps the preview timestamp null', migrated.lastPreviewedAt === null);
+  check('migration preserves content', migrated.title === 'Legacy gift' && migrated.loveNote === 'Keep me');
+  check('migration preserves tags', Array.isArray(migrated.tags) && (migrated.tags as string[])[0] === 'keepsake');
+  check('migration preserves sharedCount', migrated.sharedCount === 3);
+  check('migration preserves unknown future fields', migrated.customField === 'kept as-is');
+  check('migration is idempotent', JSON.stringify(backfillGiftProjectRecord({ ...migrated })) === JSON.stringify(migrated));
+  check('migrated record no longer needs backfill', !needsGiftBackfill(migrated as never));
+
+  const withHistory = backfillGiftProjectRecord({
+    id: 'gift_h',
+    exportHistory: [
+      { id: 'e1', kind: 'html', at: 1700000000001, filename: 'a.html', byteSize: null },
+      { id: 'bad' },
+    ],
+  } as unknown as Record<string, unknown>);
+  check('migration keeps valid export history rows', (withHistory.exportHistory as unknown[]).length === 1);
+  check('migration drops malformed export history rows', (withHistory.exportHistory as Array<{ id: string }>)[0].id === 'e1');
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) {

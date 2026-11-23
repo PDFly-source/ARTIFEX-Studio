@@ -11,7 +11,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer from 'puppeteer';
+import puppeteer from 'puppeteer-core';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 
@@ -20,6 +20,9 @@ const ROOT = path.join(__dirname, '..', 'out');
 const PORT = 4321;
 const BASE_PATH = '/ARTIFEX-Studio';
 const BASE = `http://127.0.0.1:${PORT}${BASE_PATH}/`;
+// puppeteer-core never downloads a browser; point it at a local Chrome.
+const CHROME = process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/google-chrome';
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let passed = 0;
 const failures = [];
@@ -101,6 +104,18 @@ async function clickInDialog(page, text) {
   await element.click();
 }
 
+async function replaceText(page, selector, value) {
+  const element = await page.$(selector);
+  if (!element) throw new Error(`No field matching ${selector}`);
+  await element.click();
+  await page.keyboard.down('Control');
+  await page.keyboard.press('KeyA');
+  await page.keyboard.up('Control');
+  await page.keyboard.press('Backspace');
+  await element.type(value);
+  return element;
+}
+
 async function typeInto(page, placeholder, value) {
   const selector = `input[placeholder="${placeholder}"], textarea[placeholder="${placeholder}"]`;
   await page.waitForSelector(selector, { visible: true, timeout: 8000 });
@@ -124,7 +139,7 @@ async function frameText(page) {
 async function run() {
   const server = await serve();
   const browser = await puppeteer.launch({
-    executablePath: '/usr/bin/google-chrome',
+    executablePath: CHROME,
     headless: 'new',
     protocolTimeout: 180000,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
@@ -163,6 +178,9 @@ async function run() {
       'Recently',
       'Shared',
       'Favorite',
+      'Exported',
+      'Search',
+      'Capsule',
     ]) {
       check(`dashboard section: ${label}`, studio.includes(label));
     }
@@ -328,10 +346,72 @@ async function run() {
     }
 
     console.log('\n== 5. Encrypted share link ==');
-    const encUrl = `file:///tmp/enc-test.html`;
-    // Encryption is exercised end-to-end by the unit suite; here we verify the
-    // deployed receiver asks for the passphrase for an encrypted token.
-    const encToken = fs.readFileSync('/tmp/enc_token.txt', 'utf8').trim();
+    // Produce a real encrypted link through the UI: enable the passphrase in the
+    // privacy step, then create the share link with that passphrase.
+    const encAuthor = await (await browser.createBrowserContext()).newPage();
+    await encAuthor.setViewport({ width: 1440, height: 900 });
+    await encAuthor.goto(BASE, { waitUntil: 'networkidle2' });
+    await encAuthor.waitForFunction(() => document.body.innerText.includes('Workspace'), { timeout: 20000 });
+    await clickText(encAuthor, 'Gift Studio');
+    await encAuthor.waitForFunction(() => document.body.innerText.includes('Create a New Surprise'), { timeout: 15000 });
+    await clickText(encAuthor, 'Create a New Surprise');
+    await encAuthor.waitForFunction(() => document.body.innerText.includes('Choose a template'), { timeout: 15000 });
+    await clickText(encAuthor, 'Interactive Proposal');
+    await clickText(encAuthor, 'Next', { exact: true });
+    await typeInto(encAuthor, 'Their name', 'Aria');
+    await clickText(encAuthor, 'Next', { exact: true });
+    await sleep(400);
+    await typeInto(encAuthor, 'Your name', 'Rohan');
+    await typeInto(encAuthor, 'e.g. Anniversary for Riya', 'Encrypted Gift');
+    await clickText(encAuthor, 'Next', { exact: true });
+    await sleep(400);
+    await typeInto(encAuthor, 'Write it like you would say it.', 'A private note.');
+    await typeInto(encAuthor, 'The part you want them to find.', 'A private secret.');
+    await clickText(encAuthor, 'Next', { exact: true });
+    await sleep(400);
+    await clickText(encAuthor, 'Next', { exact: true });
+    await sleep(400);
+    await clickText(encAuthor, 'Next', { exact: true });
+    await sleep(400);
+    await clickText(encAuthor, 'Next', { exact: true });
+    await encAuthor.waitForFunction(() => document.body.innerText.includes('Encrypt with a passphrase'), {
+      timeout: 15000,
+    });
+    const passcodeToggle = await encAuthor.evaluateHandle(() => {
+      const label = Array.from(document.querySelectorAll('*')).find(
+        (node) =>
+          node.children.length === 0 &&
+          (node.textContent || '').trim() === 'Encrypt with a passphrase'
+      );
+      if (!label) return null;
+      const scope = label.closest('div')?.parentElement ?? label.parentElement;
+      return scope ? scope.querySelector('[role="switch"], button[role="switch"], input[type="checkbox"]') : null;
+    });
+    check('passphrase toggle present in the privacy step', Boolean(passcodeToggle.asElement()));
+    if (passcodeToggle.asElement()) await passcodeToggle.asElement().click();
+    await sleep(500);
+    await clickText(encAuthor, 'Next', { exact: true });
+    await sleep(400);
+    await clickText(encAuthor, 'Next', { exact: true });
+    await encAuthor.waitForFunction(() => document.body.innerText.includes('Generate and export'), { timeout: 15000 });
+    await clickText(encAuthor, 'Create share link');
+    await encAuthor.waitForFunction(() => document.body.innerText.includes('Share this gift'), { timeout: 15000 });
+    const encPass = await encAuthor.$('input[aria-label="Passphrase"]');
+    const encPassConfirm = await encAuthor.$('input[aria-label="Repeat passphrase"]');
+    check('share modal asks for a passphrase', Boolean(encPass) && Boolean(encPassConfirm));
+    if (encPass && encPassConfirm) {
+      await encPass.type('artifex-test-2026');
+      await encPassConfirm.type('artifex-test-2026');
+    }
+    await clickInDialog(encAuthor, 'Create share link');
+    await encAuthor.waitForSelector('input[aria-label="Share link"]', { timeout: 30000 });
+    const encryptedLink = await encAuthor.$eval('input[aria-label="Share link"]', (el) => el.value);
+    check('encrypted share link generated', encryptedLink.includes('#gift='), encryptedLink.slice(0, 60));
+    const encToken = encryptedLink.split('#gift=')[1] || '';
+    check('encrypted token is not readable plain text', !encToken.includes('Aria'));
+    fs.writeFileSync('/tmp/enc_token.txt', encToken);
+    await encAuthor.close();
+
     const encPage = await context.newPage();
     await encPage.goto(`${BASE}#gift=${encToken}`, { waitUntil: 'networkidle2' });
     await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -491,7 +571,7 @@ async function run() {
 
     console.log('\n== 7. Voice note recording (fake microphone) ==');
     const voiceBrowser = await puppeteer.launch({
-      executablePath: '/usr/bin/google-chrome',
+      executablePath: CHROME,
       headless: 'new',
       protocolTimeout: 180000,
       args: [
@@ -660,7 +740,12 @@ async function run() {
     }
 
     // Editor handoff: open the project, jump to Generate, open in ARTIFEX editor
-    await clickText(studioPage, 'Edit');
+    const editHandle = await studioPage.evaluateHandle(() => {
+      const nodes = Array.from(document.querySelectorAll('button'));
+      return nodes.find((node) => /^edit gift project/i.test(node.getAttribute('aria-label') || '')) || null;
+    });
+    if (!editHandle.asElement()) throw new Error('edit action missing');
+    await editHandle.asElement().click();
     await studioPage.waitForFunction(() => document.body.innerText.includes('Choose a template'), { timeout: 15000 });
     for (let i = 0; i < 9; i += 1) {
       await clickText(studioPage, 'Next', { exact: true });
@@ -674,8 +759,56 @@ async function run() {
 
     // Import a project file in an isolated profile (verified independently of the
     // long-lived page above, which carries a lot of UI state by this point).
+    // Build the import fixture the import step reads.
+    const importFixturePath = '/tmp/import-project.json';
+    fs.writeFileSync(
+      importFixturePath,
+      JSON.stringify(
+        {
+          format: 'artifex-gift-project',
+          version: 2,
+          project: {
+            id: 'gift_e2e_import',
+            title: 'E2E Imported Gift',
+            templateId: 'proposal',
+            themeId: 'midnight-love',
+            customTheme: null,
+            recipientName: 'Aria',
+            senderName: 'Rohan',
+            specialDate: '',
+            customTitle: 'Imported gift',
+            loveNote: 'Imported from a file.',
+            secretMessage: '',
+            photos: [],
+            voiceNote: null,
+            envelopes: [],
+            songs: [],
+            clues: [],
+            privacy: {
+              passcodeEnabled: false,
+              oneView: false,
+              oneViewSeconds: null,
+              expiry: 'never',
+              customExpiry: null,
+            },
+            branding: { watermark: true, creatorName: '', logoDataUrl: null, footer: '' },
+            options: { holdToUnlock: false, scratchCard: false, treasureHunt: false },
+            tags: [],
+            collection: '',
+            isFavorite: false,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            lastSharedAt: null,
+            sharedCount: 0,
+          },
+        },
+        null,
+        2
+      )
+    );
+
     const importBrowser = await puppeteer.launch({
-      executablePath: '/usr/bin/google-chrome',
+      executablePath: CHROME,
       headless: 'new',
       protocolTimeout: 180000,
       args: ['--no-sandbox', '--disable-dev-shm-usage'],
@@ -693,9 +826,9 @@ async function run() {
       const importInput = await importPage.$('input[type="file"][accept*="json"]');
       check('import control exists', Boolean(importInput));
       if (importInput) {
-        const importFixture = JSON.parse(fs.readFileSync('/tmp/import-project.json', 'utf8'));
+        const importFixture = JSON.parse(fs.readFileSync(importFixturePath, 'utf8'));
         const importTitle = importFixture.project?.title ?? importFixture.title;
-        await importInput.uploadFile('/tmp/import-project.json');
+        await importInput.uploadFile(importFixturePath);
         let importedText = '';
         for (let i = 0; i < 40; i += 1) {
           await new Promise((resolve) => setTimeout(resolve, 400));
@@ -717,7 +850,337 @@ async function run() {
       await importBrowser.close();
     }
 
-    console.log('\n== 9. Regression: existing workspace ==');
+    console.log('\n== 9. Phase 1: collections, detail view, export history ==');
+    const phasePage = studioPage;
+    await phasePage.setViewport({ width: 1440, height: 900 });
+    await phasePage.goto(BASE, { waitUntil: 'networkidle2' });
+    await sleep(1500);
+    await clickText(phasePage, 'Gift Studio');
+    await phasePage.waitForFunction(() => document.body.innerText.includes('E2E Gift'), { timeout: 15000 });
+
+    // Dashboard destinations are real buttons, not static text.
+    const tileLabels = await phasePage.$$eval(
+      'section[aria-label="Gift Studio destinations"] button',
+      (nodes) => nodes.map((node) => (node.textContent || '').replace(/\s+/g, ' ').trim())
+    );
+    check('dashboard exposes every destination tile', tileLabels.length === 13, String(tileLabels.length));
+    for (const label of [
+      'Create a New Surprise',
+      'My Gift Projects',
+      'Romantic Templates',
+      'Birthday Templates',
+      'Anniversary Templates',
+      'Friendship Templates',
+      'Long-Distance Gifts',
+      'Secret Message Capsules',
+      'Recently Edited Gifts',
+      'Shared Gift Previews',
+      'Exported Gift Packages',
+      'Gift Project Search',
+      'Favorite Templates',
+    ]) {
+      check(
+        `dashboard tile present: ${label}`,
+        tileLabels.some((label2) => label2.includes(label)),
+        label
+      );
+    }
+
+    // Tile -> destination: search tile focuses the search field.
+    const searchTile = await phasePage.evaluateHandle(() => {
+      const section = document.querySelector('section[aria-label="Gift Studio destinations"]');
+      if (!section) return null;
+      return Array.from(section.querySelectorAll('button')).find((node) =>
+        (node.textContent || '').includes('Gift Project Search')
+      ) || null;
+    });
+    if (searchTile.asElement()) {
+      await searchTile.asElement().click();
+      await sleep(400);
+      const focused = await phasePage.evaluate(
+        () => document.activeElement?.getAttribute('aria-label') || ''
+      );
+      check('search tile focuses the search field', focused === 'Search gift projects', focused);
+    } else {
+      check('search tile focuses the search field', false);
+    }
+
+    // Collections: create one from the Manage dialog.
+    const manageButton = await phasePage.evaluateHandle(() => {
+      const section = document.querySelector('section[aria-label="Gift collections"]');
+      if (!section) return null;
+      return Array.from(section.querySelectorAll('button')).find((node) =>
+        (node.textContent || '').includes('Manage')
+      ) || null;
+    });
+    if (manageButton.asElement()) await manageButton.asElement().click();
+    await phasePage.waitForFunction(() => document.body.innerText.includes('Gift collections'), { timeout: 8000 });
+    const collectionInput = await phasePage.$('input[aria-label="New collection name"]');
+    check('collection create control exists', Boolean(collectionInput));
+    if (collectionInput) {
+      await replaceText(phasePage, 'input[aria-label="New collection name"]', 'E2E Collection');
+      await clickInDialog(phasePage, 'Create');
+      await sleep(900);
+      const dialogText = await phasePage.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        return dialog ? dialog.innerText : '';
+      });
+      check('collection created in the dialog', dialogText.includes('E2E Collection'), dialogText.slice(0, 120));
+    }
+    await phasePage.keyboard.press('Escape');
+    await sleep(500);
+    const barText = await phasePage.evaluate(() => {
+      const section = document.querySelector('section[aria-label="Gift collections"]');
+      return section ? section.innerText : '';
+    });
+    check('collection appears in the collections bar', barText.includes('E2E Collection'), barText.slice(0, 120));
+
+    // Detail view for the first project.
+    const detailButton = await phasePage.evaluateHandle(() => {
+      const nodes = Array.from(document.querySelectorAll('button'));
+      return nodes.find((node) => /open details for/i.test(node.getAttribute('aria-label') || '')) || null;
+    });
+    check('project detail action exists', Boolean(detailButton.asElement()));
+    if (!detailButton.asElement()) throw new Error('detail view missing');
+    await detailButton.asElement().click();
+    await phasePage.waitForFunction(
+      () => document.body.innerText.toLowerCase().includes('export history'),
+      { timeout: 8000 }
+    );
+    const detailText = await phasePage.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      return dialog ? dialog.innerText : '';
+    });
+    check('detail view shows project metadata', /Recipient/i.test(detailText) && /Last edited/i.test(detailText));
+    check('detail view shows privacy summary', /Passphrase|one-view|no expiry/i.test(detailText));
+
+    // Rename through the detail view.
+    const titleInput = await phasePage.$('input[aria-label="Gift project name"]');
+    if (titleInput) {
+      await replaceText(phasePage, 'input[aria-label="Gift project name"]', 'E2E Renamed Gift');
+      await clickInDialog(phasePage, 'Rename');
+      await sleep(900);
+      const renamedDialog = await phasePage.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        return dialog ? dialog.innerText : '';
+      });
+      check('rename persists in the detail view', renamedDialog.includes('E2E Renamed Gift'), renamedDialog.slice(0, 120));
+    } else {
+      check('rename persists in the detail view', false);
+    }
+
+    // Tags: add one, then remove it.
+    const tagInput = await phasePage.$('input[aria-label="Add tag"]');
+    if (tagInput) {
+      await tagInput.type('e2e-tag');
+      await clickInDialog(phasePage, 'Add');
+      await sleep(800);
+      let tagged = await phasePage.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        return dialog ? dialog.innerText : '';
+      });
+      check('tag added to the project', tagged.includes('e2e-tag'), tagged.slice(0, 160));
+      const removeTag = await phasePage.$('button[aria-label="Remove tag e2e-tag"]');
+      check('tag has a remove control', Boolean(removeTag));
+      if (removeTag) {
+        await removeTag.click();
+        await sleep(700);
+        tagged = await phasePage.evaluate(() => {
+          const dialog = document.querySelector('[role="dialog"]');
+          return dialog ? dialog.innerText : '';
+        });
+        check('tag removed from the project', !tagged.includes('e2e-tag'));
+      }
+    } else {
+      check('tag added to the project', false);
+    }
+
+    // Collection assignment through the detail view.
+    const collectionValue = await phasePage.evaluate(() => {
+      const select = document.querySelector('select[aria-label="Assign collection"]');
+      if (!select) return null;
+      const option = Array.from(select.options).find((item) => item.textContent?.includes('E2E Collection'));
+      return option ? option.value : null;
+    });
+    check('collection option available in the detail view', Boolean(collectionValue));
+    if (collectionValue) {
+      await phasePage.select('select[aria-label="Assign collection"]', collectionValue);
+      await sleep(900);
+      const barAfter = await phasePage.evaluate(() => {
+        const section = document.querySelector('section[aria-label="Gift collections"]');
+        return section ? section.innerText : '';
+      });
+      check('collection assignment updates the count', /E2E Collection \(1\)/.test(barAfter), barAfter.slice(0, 160));
+    }
+
+    // Export from the detail view and confirm it is logged.
+    const cdpPhase = await phasePage.createCDPSession();
+    fs.mkdirSync('/tmp/phase1', { recursive: true });
+    for (const name of fs.readdirSync('/tmp/phase1')) fs.unlinkSync(`/tmp/phase1/${name}`);
+    await cdpPhase.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: '/tmp/phase1' });
+    await clickInDialog(phasePage, 'HTML');
+    let phaseExport = null;
+    for (let i = 0; i < 40 && !phaseExport; i += 1) {
+      await sleep(250);
+      const candidate = fs.readdirSync('/tmp/phase1').find((name) => name.endsWith('.html'));
+      if (candidate && fs.statSync(`/tmp/phase1/${candidate}`).size > 500) phaseExport = candidate;
+    }
+    check('HTML export from the detail view downloaded', Boolean(phaseExport), fs.readdirSync('/tmp/phase1').join(','));
+    await sleep(800);
+    const historyText = await phasePage.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      return dialog ? dialog.innerText : '';
+    });
+    check(
+      'export logged in the export history',
+      /export history/i.test(historyText) && /\.html/i.test(historyText),
+      historyText.slice(-200)
+    );
+
+    await phasePage.keyboard.press('Escape');
+    await sleep(600);
+
+    // The list row reflects the export history and the collection.
+    const listText = await phasePage.evaluate(() => document.body.innerText);
+    check('project row shows an export badge', /1 exports/.test(listText));
+    check('project row shows the collection', listText.includes('E2E Collection'));
+
+    // Exported packages destination filters the list.
+    const exportedTile = await phasePage.evaluateHandle(() => {
+      const section = document.querySelector('section[aria-label="Gift Studio destinations"]');
+      if (!section) return null;
+      return Array.from(section.querySelectorAll('button')).find((node) =>
+        (node.textContent || '').includes('Exported Gift Packages')
+      ) || null;
+    });
+    if (exportedTile.asElement()) {
+      await exportedTile.asElement().click();
+      await sleep(700);
+      const filtered = await phasePage.evaluate(() => document.body.innerText);
+      check('exported packages filter lists the exported project', filtered.includes('E2E Renamed Gift'));
+    } else {
+      check('exported packages filter lists the exported project', false);
+    }
+
+    // Search inside the studio.
+    const studioSearch = await phasePage.$('input[aria-label="Search gift projects"]');
+    if (studioSearch) {
+      await replaceText(phasePage, 'input[aria-label="Search gift projects"]', 'Renamed');
+      await sleep(600);
+      const searchText = await phasePage.evaluate(() => document.body.innerText);
+      check('search finds the renamed project', searchText.includes('E2E Renamed Gift'));
+      await replaceText(phasePage, 'input[aria-label="Search gift projects"]', '');
+      await sleep(400);
+    } else {
+      check('search finds the renamed project', false);
+    }
+
+    // Sorting controls exist and switch without error.
+    const sortOptions = await phasePage.$$eval('select[aria-label="Sort gift projects"] option', (nodes) =>
+      nodes.map((node) => node.value)
+    );
+    check('sort offers title, created and edited', sortOptions.includes('title') && sortOptions.includes('created') && sortOptions.includes('updated'), sortOptions.join(','));
+    for (const value of sortOptions) {
+      await phasePage.select('select[aria-label="Sort gift projects"]', value);
+      await sleep(250);
+    }
+    check('sorting does not break the list', (await phasePage.evaluate(() => document.body.innerText)).includes('Gift projects'));
+
+    // Delete with confirmation: duplicate, then delete the copy.
+    const beforeDelete = await phasePage.evaluate(() => (document.body.innerText.match(/E2E Renamed Gift/g) || []).length);
+    const dupHandle = await phasePage.evaluateHandle(() => {
+      const nodes = Array.from(document.querySelectorAll('button'));
+      return nodes.find((node) => /duplicate/i.test(node.getAttribute('aria-label') || '')) || null;
+    });
+    if (dupHandle.asElement()) {
+      await dupHandle.asElement().click();
+      await sleep(1200);
+    }
+    const afterDuplicate = await phasePage.evaluate(() => (document.body.innerText.match(/E2E Renamed Gift/g) || []).length);
+    check('duplicate adds a project copy', afterDuplicate > beforeDelete, `${beforeDelete} -> ${afterDuplicate}`);
+
+    const deleteHandle = await phasePage.evaluateHandle(() => {
+      const nodes = Array.from(document.querySelectorAll('button'));
+      return nodes.find((node) => /delete gift project/i.test(node.getAttribute('aria-label') || '')) || null;
+    });
+    if (deleteHandle.asElement()) {
+      await deleteHandle.asElement().click();
+      await sleep(700);
+      const confirmText = await phasePage.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        return dialog ? dialog.innerText : '';
+      });
+      check('delete asks for confirmation', /delete this gift project/i.test(confirmText), confirmText.slice(0, 120));
+      await clickInDialog(phasePage, 'Delete');
+      await sleep(1200);
+      const afterDelete = await phasePage.evaluate(() => (document.body.innerText.match(/E2E Renamed Gift/g) || []).length);
+      check('confirmed delete removes one project', afterDelete < afterDuplicate, `${afterDuplicate} -> ${afterDelete}`);
+    } else {
+      check('delete asks for confirmation', false);
+    }
+
+    // Favorite templates destination switches the vault.
+    const favTile = await phasePage.evaluateHandle(() => {
+      const section = document.querySelector('section[aria-label="Gift Studio destinations"]');
+      if (!section) return null;
+      return Array.from(section.querySelectorAll('button')).find((node) =>
+        (node.textContent || '').includes('Favorite Templates')
+      ) || null;
+    });
+    if (favTile.asElement()) {
+      await favTile.asElement().click();
+      await sleep(700);
+      const vaultText = await phasePage.evaluate(() => document.body.innerText);
+      check('favorite templates destination works', /Favorite templates|No favorite templates yet/i.test(vaultText));
+    } else {
+      check('favorite templates destination works', false);
+    }
+
+    console.log('\n== 10. Mobile navigation + offline reload ==');
+    const mobilePage = await phasePage.browser().newPage();
+    await mobilePage.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await mobilePage.goto(BASE, { waitUntil: 'networkidle2' });
+    await sleep(1800);
+    const mobileNav = await mobilePage.evaluate(() => {
+      const nav = document.querySelector('nav[aria-label="Mobile Navigation"]');
+      if (!nav) return null;
+      const rect = nav.getBoundingClientRect();
+      return {
+        visible: rect.width > 0 && rect.height > 0,
+        labels: nav.innerText.replace(/\s+/g, ' ').trim(),
+      };
+    });
+    check('mobile bottom navigation renders', Boolean(mobileNav) && mobileNav.visible, JSON.stringify(mobileNav));
+    check('mobile navigation includes Gifts', Boolean(mobileNav) && /Gifts/.test(mobileNav.labels), mobileNav?.labels);
+    const overflow = await mobilePage.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    check('mobile layout has no horizontal overflow', overflow <= 2, `${overflow}px`);
+
+    await clickText(mobilePage, 'Gifts');
+    await mobilePage.waitForFunction(() => document.body.innerText.includes('Create a New Surprise'), { timeout: 15000 });
+    const mobileStudio = await mobilePage.evaluate(() => document.body.innerText);
+    check(
+      'mobile gift studio opens',
+      /gift & surprise studio/i.test(mobileStudio) && /create a new surprise/i.test(mobileStudio)
+    );
+    check('mobile dashboard tiles render', mobileStudio.includes('Exported Gift Packages'));
+    const mobileOverflow = await mobilePage.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    check('gift studio has no horizontal overflow on mobile', mobileOverflow <= 2, `${mobileOverflow}px`);
+    await mobilePage.screenshot({ path: '/tmp/shot-gift-mobile.png' });
+
+    // Offline reload: the service worker must serve the shell with no network.
+    await mobilePage.setOfflineMode(true);
+    await mobilePage.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
+    await sleep(2500);
+    const offlineText = await mobilePage.evaluate(() => document.body.innerText).catch(() => '');
+    check('offline reload serves the app shell', /Gift|Workspace|ARTIFEX/i.test(offlineText), offlineText.slice(0, 120));
+    await mobilePage.setOfflineMode(false);
+    await mobilePage.close();
+
+    console.log('\n== 11. Regression: existing workspace ==');
     const appPage = page;
     await appPage.setViewport({ width: 1440, height: 900 });
     await appPage.goto(BASE, { waitUntil: 'networkidle2' });

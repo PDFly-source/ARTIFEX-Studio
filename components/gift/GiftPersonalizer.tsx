@@ -29,9 +29,9 @@ import {
 import { GIFT_TEMPLATES, getTemplateMeta, templateVariablesUsed } from '@/lib/gift/templates';
 import { GIFT_THEME_ORDER, GIFT_THEMES } from '@/lib/gift/themes';
 import { validateGiftProject } from '@/lib/gift/variables';
-import { saveGiftProject } from '@/lib/gift/giftService';
+import { markGiftPreviewed, recordGiftExport, saveGiftProject } from '@/lib/gift/giftService';
 import { downloadGiftZip, exportGiftHtml } from '@/lib/gift/export';
-import { renderGiftDocument } from '@/lib/gift/render';
+import { giftFileSlug, renderGiftDocument } from '@/lib/gift/render';
 
 const STEPS = [
   { id: 'template', label: 'Template' },
@@ -119,6 +119,12 @@ export function GiftPersonalizer({
     setProject((prev) => ({ ...prev, ...update }));
   }, []);
 
+  useEffect(() => {
+    if (step.id !== 'preview') return;
+    // Local bookkeeping only: remembers when this gift was last previewed.
+    markGiftPreviewed(project.id).catch(() => undefined);
+  }, [project.id, step.id]);
+
   const goTo = (index: number) => {
     setStepIndex(Math.max(0, Math.min(STEPS.length - 1, index)));
     stepTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -181,8 +187,9 @@ export function GiftPersonalizer({
   const handleExportHtml = useCallback(async () => {
     setExporting(true);
     try {
-      await saveGiftProject(project);
-      exportGiftHtml(project);
+      const saved = await saveGiftProject(project);
+      exportGiftHtml(saved);
+      await recordGiftExport(saved.id, 'html', `${giftFileSlug(saved)}.html`, null);
       toast.success('Standalone HTML gift downloaded.');
     } catch {
       toast.error('The HTML export failed.');
@@ -194,8 +201,9 @@ export function GiftPersonalizer({
   const handleExportZip = useCallback(async () => {
     setExporting(true);
     try {
-      await saveGiftProject(project);
-      await downloadGiftZip(project);
+      const saved = await saveGiftProject(project);
+      await downloadGiftZip(saved);
+      await recordGiftExport(saved.id, 'zip', `${giftFileSlug(saved)}.zip`, null);
       toast.success('Gift package (HTML + media + project) downloaded.');
     } catch {
       toast.error('The ZIP export failed.');

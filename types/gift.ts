@@ -6,6 +6,9 @@
  * a self-contained payload carried in the URL fragment or an exported file.
  */
 
+/** Bumped whenever the stored Gift Project shape changes. */
+export const GIFT_SCHEMA_VERSION = 2;
+
 export type GiftTemplateId =
   | 'proposal'
   | 'anniversary'
@@ -99,6 +102,25 @@ export interface GiftCustomTheme {
   text: string;
 }
 
+export type GiftExportKind = 'html' | 'zip' | 'bundle' | 'link';
+
+/** One row per export action, so the studio can show real export history. */
+export interface GiftExportRecord {
+  id: string;
+  kind: GiftExportKind;
+  at: number;
+  filename: string;
+  byteSize: number | null;
+}
+
+/** A named group of gift projects, stored beside them in IndexedDB. */
+export interface GiftCollection {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface GiftProject {
   id: string;
   title: string;
@@ -121,12 +143,21 @@ export interface GiftProject {
   branding: GiftBranding;
   options: GiftOptions;
   tags: string[];
+  /** Human-readable collection name, kept for search and share payloads. */
   collection: string;
+  /** Id of the owning GiftCollection record. Empty string = unfiled. */
+  collectionId: string;
   isFavorite: boolean;
   createdAt: number;
   updatedAt: number;
   lastSharedAt: number | null;
   sharedCount: number;
+  /** Local export history — never uploaded anywhere. */
+  exportHistory: GiftExportRecord[];
+  /** Last time the gift was opened in the local preview. */
+  lastPreviewedAt: number | null;
+  /** Shape version of this record, for safe forward migrations. */
+  schemaVersion: number;
 }
 
 /** Device-local record of a one-view gift having been opened. */

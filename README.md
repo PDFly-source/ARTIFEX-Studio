@@ -113,7 +113,7 @@ public/         Icons, manifest assets, service worker
 `/gifts` adds a second product surface next to HTML5 artifacts: a no-code gift
 personalizer, six interactive templates, and a backend-free sharing format.
 
-- **Projects** live in their own IndexedDB table (`giftProjects`, Dexie v3) and
+- **Projects** live in their own IndexedDB table (`giftProjects`, Dexie v4) and
   are never mixed into the artifact library. Any gift can still be opened in the
   normal editor as a standalone HTML artifact.
 - **Sharing** uses a URL fragment (`#gift=<version>.<encoding>.<payload>`), so the
@@ -129,4 +129,41 @@ personalizer, six interactive templates, and a backend-free sharing format.
 - **Media** is processed locally (canvas resize, WebP/JPEG, MediaRecorder). Nothing
   is uploaded, and microphone access is only requested after an explicit action.
 
-Tests: `npx esbuild tests/gift.selftest.ts --bundle --platform=node --format=esm --alias:@=./ --outfile=/tmp/gift.selftest.mjs && node /tmp/gift.selftest.mjs`
+### Phase 1 foundation
+
+The first expansion phase adds the product foundation around the existing gift
+engine:
+
+- **Dashboard** — thirteen working destinations (Create, My Gift Projects,
+  Romantic / Birthday / Anniversary / Friendship / Long-Distance templates,
+  Secret Message Capsules, Recently Edited, Shared Previews, Exported Packages,
+  Search, Favorite Templates). Every tile filters the library or moves focus to a
+  real control; there are no dead buttons.
+- **Collections** — a separate `giftCollections` table. Collections can be
+  created, renamed and deleted; deleting one keeps its projects and moves them to
+  Unfiled. A collection name typed in the personalizer is created on first save.
+- **Project detail view** — rename, tag add/remove, collection assignment, privacy
+  summary and export history for a single project, updated live from IndexedDB.
+- **Export history** — HTML, ZIP and bundle exports are logged per project
+  (`exportHistory`); the dashboard's Exported Packages section reads from it.
+- **Schema v4 migration** — additive only: new `collectionId`, `exportHistory`,
+  `lastPreviewedAt` and `schemaVersion` fields are backfilled in place, unknown
+  fields are preserved, and the artifact, version, collection and backup tables
+  are untouched. `tests/db.migration.test.ts` proves it against fake-indexeddb.
+
+### Tests
+
+```bash
+npm run test:unit       # pure logic: payload, crypto, rendering, migrations
+npm run test:migration  # real Dexie v3 -> v4 upgrade on fake-indexeddb
+npm run test:e2e        # full browser suite against the static export
+npm test                # all three, in order
+```
+
+`npm run test:e2e` serves `out/` and drives a local Chrome through
+`puppeteer-core`; set `PUPPETEER_EXECUTABLE_PATH` if Chrome is not at
+`/usr/bin/google-chrome`. It covers desktop, drawer and mobile bottom-bar
+navigation, the personalizer, exports, share links, receiver mode, encryption,
+one-view, ZIP packages, QR share cards, collections, the detail view, export
+history, search and sort, delete confirmation, offline reload, and the existing
+artifact workspace.

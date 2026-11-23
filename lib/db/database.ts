@@ -13,7 +13,8 @@ import type {
   TrashItem,
   WorkspaceSettings,
 } from '@/types';
-import type { GiftProject } from '@/types/gift';
+import type { GiftCollection, GiftProject } from '@/types/gift';
+import { backfillGiftProjectRecord } from '@/lib/gift/migrations';
 
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
   id: 'default',
@@ -57,6 +58,7 @@ export class ArtifexDatabase extends Dexie {
   sessionDrafts!: Table<SessionDraft, string>;
   recoverySnapshots!: Table<RecoverySnapshot, string>;
   giftProjects!: Table<GiftProject, string>;
+  giftCollections!: Table<GiftCollection, string>;
 
   constructor() {
     super('ArtifexStudioDB');
@@ -86,6 +88,23 @@ export class ArtifexDatabase extends Dexie {
     this.version(3).stores({
       giftProjects: 'id, title, templateId, updatedAt, isFavorite, collection, *tags',
     });
+
+    // v4: gift collections, export history, preview timestamps and explicit
+    // record schema versioning. Purely additive: the upgrade backfills missing
+    // fields in place and never deletes or rewrites user content.
+    this.version(4)
+      .stores({
+        giftProjects:
+          'id, title, templateId, updatedAt, isFavorite, collection, collectionId, *tags',
+        giftCollections: 'id, name, createdAt, updatedAt',
+      })
+      .upgrade(async (tx) => {
+        const table = tx.table('giftProjects');
+        // Backfill only — never drops or rewrites stored gift content.
+        await table.toCollection().modify((record: Partial<GiftProject>) => {
+          backfillGiftProjectRecord(record as Record<string, unknown>);
+        });
+      });
   }
 }
 
