@@ -128,6 +128,113 @@ export async function downloadGiftBundle(projects: GiftProject[]): Promise<void>
   downloadBlob(`artifex-gifts-${new Date().toISOString().slice(0, 10)}.zip`, blob);
 }
 
+/* ------------------------------------------------------- export validation */
+
+/** Bytes above this produce a warning; above the hard limit they block export. */
+export const LARGE_EXPORT_WARNING_BYTES = 4 * 1024 * 1024;
+export const MAX_EXPORT_BYTES = 24 * 1024 * 1024;
+
+export interface GiftExportValidation {
+  /** False only when the document cannot be shipped at all. */
+  ok: boolean;
+  /** Blocking problems — the export must not be produced. */
+  errors: string[];
+  /** Non-blocking problems the creator should see before downloading. */
+  warnings: string[];
+  /** Size of the generated standalone document in bytes. */
+  bytes: number;
+  /** Size of the embedded media alone. */
+  mediaBytes: number;
+  /** Number of embedded data-URL media items. */
+  mediaCount: number;
+  /** True when the document exceeds the "large package" threshold. */
+  isLarge: boolean;
+}
+
+function utf8ByteLength(value: string): number {
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(value).length;
+  return value.length;
+}
+
+/**
+ * Inspect the generated standalone document before it is handed to the user.
+ *
+ * This is a real check of the artefact that gets downloaded, not of the project
+ * record: unresolved placeholders, network references and absurd sizes are
+ * caught here so a broken gift is never exported silently.
+ */
+export function validateGiftExport(project: GiftProject): GiftExportValidation {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  let html = '';
+
+  try {
+    html = renderGiftDocument(project, { standalone: true });
+  } catch (error) {
+    return {
+      ok: false,
+      errors: [`The gift could not be rendered: ${(error as Error).message}`],
+      warnings,
+      bytes: 0,
+      mediaBytes: 0,
+      mediaCount: 0,
+      isLarge: false,
+    };
+  }
+
+  const bytes = utf8ByteLength(html);
+  const mediaMatches = html.match(/data:(?:image|audio)\/[a-z0-9.+-]+;base64,/gi) ?? [];
+  const mediaCount = mediaMatches.length;
+  const mediaBytes = project.photos.reduce((sum, photo) => sum + photo.byteSize, 0)
+    + (project.voiceNote?.byteSize ?? 0)
+    + project.songs.reduce((sum, song) => sum + (song.audioDataUrl ? song.audioDataUrl.length : 0), 0);
+
+  if (!/^<!doctype html>/i.test(html.trimStart())) errors.push('The export is missing a doctype.');
+  if (!html.includes('<style>')) errors.push('The export has no inline styles, so it would render unstyled.');
+  if (!html.includes('data-gift-template=')) errors.push('The export lost its template marker.');
+  // CSS closes nested blocks with `}}`, so the check has to match the
+  // placeholder grammar rather than the raw braces.
+  if (/\{\{[A-Z0-9_]+(?:\|[^}]*)?\}\}/.test(html)) {
+    errors.push('The export still contains unresolved {{VARIABLE}} placeholders.');
+  }
+  if (!project.recipientName.trim()) {
+    warnings.push('No recipient name is set, so the gift reads generically.');
+  }
+
+  // Only data: URLs and the SVG namespace are allowed; anything else would be
+  // a network request from a gift that promises to work offline.
+  const withoutData = html.replace(/data:[^"')\s]+/g, '');
+  const remote = withoutData.match(/https?:\/\/(?!www\.w3\.org)[^\s"'<>]+/gi);
+  if (remote && remote.length > 0) {
+    errors.push(`The export references ${remote.length} external URL(s); gifts must work offline.`);
+  }
+
+  if (html.includes('src=\"\"')) {
+    // A template may legitimately omit a block; an empty src is the real smell.
+    warnings.push('Some media slots are empty, so the gift will show its text-only layout.');
+  }
+
+  if (bytes > MAX_EXPORT_BYTES) {
+    errors.push(
+      `The gift is ${(bytes / (1024 * 1024)).toFixed(1)} MB, over the ${(MAX_EXPORT_BYTES / (1024 * 1024)).toFixed(0)} MB single-file limit. Remove a photo or export without the voice note.`
+    );
+  } else if (bytes > LARGE_EXPORT_WARNING_BYTES) {
+    warnings.push(
+      `This gift is ${(bytes / (1024 * 1024)).toFixed(1)} MB. It will open fine, but sharing the file may be slow.`
+    );
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    warnings,
+    bytes,
+    mediaBytes,
+    mediaCount,
+    isLarge: bytes > LARGE_EXPORT_WARNING_BYTES,
+  };
+}
+
 export interface GiftImportResult {
   projects: GiftProject[];
   skipped: number;

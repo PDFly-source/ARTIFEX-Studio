@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { GiftProject, GiftTemplateId, GiftThemeId } from '@/types/gift';
+import type { GiftExportValidation } from '@/lib/gift/export';
 import { Button, Input, Textarea, ToggleSwitch } from '@/components/shared/ui';
 import { GiftPreviewFrame } from '@/components/gift/GiftPreviewFrame';
 import { GiftPhotoStep, GiftVoiceStep } from '@/components/gift/GiftMediaSteps';
@@ -30,7 +31,7 @@ import { GIFT_TEMPLATES, getTemplateMeta, templateVariablesUsed } from '@/lib/gi
 import { GIFT_THEME_ORDER, GIFT_THEMES } from '@/lib/gift/themes';
 import { validateGiftProject } from '@/lib/gift/variables';
 import { markGiftPreviewed, recordGiftExport, saveGiftProject } from '@/lib/gift/giftService';
-import { downloadGiftZip, exportGiftHtml } from '@/lib/gift/export';
+import { downloadGiftZip, exportGiftHtml, validateGiftExport } from '@/lib/gift/export';
 import { giftFileSlug, renderGiftDocument } from '@/lib/gift/render';
 
 const STEPS = [
@@ -184,7 +185,18 @@ export function GiftPersonalizer({
     }
   }, [errors, onSaved, project]);
 
+  const exportCheck = useMemo(() => validateGiftExport(project), [project]);
+
   const handleExportHtml = useCallback(async () => {
+    if (!exportCheck.ok) {
+      toast.error(exportCheck.errors[0] ?? 'This gift cannot be exported yet.');
+      return;
+    }
+    if (exportCheck.isLarge) {
+      toast.warning(
+        `This gift is ${(exportCheck.bytes / (1024 * 1024)).toFixed(1)} MB — it will open, but sharing the file may be slow.`
+      );
+    }
     setExporting(true);
     try {
       const saved = await saveGiftProject(project);
@@ -196,9 +208,13 @@ export function GiftPersonalizer({
     } finally {
       setExporting(false);
     }
-  }, [project]);
+  }, [exportCheck, project]);
 
   const handleExportZip = useCallback(async () => {
+    if (!exportCheck.ok) {
+      toast.error(exportCheck.errors[0] ?? 'This gift cannot be exported yet.');
+      return;
+    }
     setExporting(true);
     try {
       const saved = await saveGiftProject(project);
@@ -210,7 +226,7 @@ export function GiftPersonalizer({
     } finally {
       setExporting(false);
     }
-  }, [project]);
+  }, [exportCheck, project]);
 
   const openInStudio = useCallback(async () => {
     try {
@@ -359,6 +375,7 @@ export function GiftPersonalizer({
               <GenerateStep
                 project={project}
                 errors={errors}
+                exportCheck={exportCheck}
                 onChange={patch}
                 onSave={handleSave}
                 onExportHtml={handleExportHtml}
@@ -933,6 +950,7 @@ function PreviewStep({
 function GenerateStep({
   project,
   errors,
+  exportCheck,
   onChange,
   onSave,
   onExportHtml,
@@ -944,6 +962,7 @@ function GenerateStep({
 }: {
   project: GiftProject;
   errors: Record<string, string>;
+  exportCheck: GiftExportValidation;
   onChange: (patch: Partial<GiftProject>) => void;
   onSave: () => void;
   onExportHtml: () => void;
@@ -1004,6 +1023,42 @@ function GenerateStep({
           </ul>
         </div>
       )}
+
+      <div
+        className={`rounded-lg border p-3 text-[11px] leading-relaxed ${
+          exportCheck.ok
+            ? 'border-[var(--border-subtle)] bg-[var(--bg-main)] text-[var(--text-secondary)]'
+            : 'border-[var(--status-error)]/40 bg-[var(--status-error)]/10 text-[var(--status-error)]'
+        }`}
+        data-export-validation={exportCheck.ok ? 'ok' : 'blocked'}
+      >
+        <p className="font-semibold text-[var(--text-primary)]">Export check</p>
+        <p className="mt-1">
+          {exportCheck.ok
+            ? `Ready to export · ${(exportCheck.bytes / 1024).toFixed(0)} KB · ${exportCheck.mediaCount} embedded media item(s)`
+            : 'This gift cannot be exported until the problems below are fixed.'}
+        </p>
+        {exportCheck.isLarge && exportCheck.ok && (
+          <p className="mt-1 text-[var(--status-warning)]">
+            Large package: this gift is {(exportCheck.bytes / (1024 * 1024)).toFixed(1)} MB. It still opens offline,
+            but sending it may be slow.
+          </p>
+        )}
+        {exportCheck.errors.length > 0 && (
+          <ul className="mt-1 list-disc pl-4">
+            {exportCheck.errors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+        {exportCheck.warnings.length > 0 && (
+          <ul className="mt-1 list-disc pl-4">
+            {exportCheck.warnings.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
         <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">

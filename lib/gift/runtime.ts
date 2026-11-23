@@ -193,6 +193,76 @@ body{
 .g-muted{color:var(--g-muted)}
 .g-mt{margin-top:22px}
 .g-logo{max-height:36px;width:auto;margin:0 auto 12px;display:block}
+/* ---------------------------------------------------- Phase 2 additions */
+.g-giftbox{
+  position:relative;width:190px;height:180px;margin:26px auto 6px;cursor:pointer;
+  background:none;border:0;padding:0;display:block;color:inherit;font:inherit;
+}
+.g-giftbox:focus-visible{outline:3px solid var(--g-primary);outline-offset:8px;border-radius:16px}
+.g-giftbox-base{
+  position:absolute;left:14px;right:14px;bottom:0;height:110px;border-radius:12px;
+  background:linear-gradient(180deg,var(--g-primary),var(--g-primary-soft));
+  box-shadow:0 26px 48px -28px rgba(0,0,0,.6);
+}
+.g-giftbox-ribbon{
+  position:absolute;left:50%;top:60px;bottom:0;width:18px;transform:translateX(-50%);
+  background:var(--g-secondary);opacity:.85;border-radius:4px;
+}
+.g-giftbox-lid{
+  position:absolute;left:0;right:0;top:58px;height:38px;border-radius:10px;
+  background:var(--g-secondary);transform-origin:50% 100%;
+  transition:transform .75s cubic-bezier(.2,.9,.3,1.15),opacity .75s ease;
+  box-shadow:0 12px 22px -16px rgba(0,0,0,.5);
+}
+.g-giftbox-bow{
+  position:absolute;left:50%;top:24px;transform:translateX(-50%);font-size:32px;line-height:1;
+  transition:transform .75s ease,opacity .75s ease;
+}
+.g-giftbox[data-opened="true"] .g-giftbox-lid{transform:translateY(-84px) rotate(-18deg);opacity:0}
+.g-giftbox[data-opened="true"] .g-giftbox-bow{transform:translate(-50%,-104px) scale(.75);opacity:0}
+.g-giftbox-hint{font-size:12px;color:var(--g-muted);text-align:center;margin:0 0 18px}
+.g-cake{position:relative;width:210px;height:150px;margin:22px auto 6px;cursor:pointer}
+.g-cake:focus-visible{outline:3px solid var(--g-primary);outline-offset:8px;border-radius:16px}
+.g-cake-tier{
+  position:absolute;left:0;right:0;bottom:0;height:78px;border-radius:16px 16px 10px 10px;
+  background:linear-gradient(180deg,var(--g-primary-soft),var(--g-primary));
+  box-shadow:inset 0 -12px 18px rgba(0,0,0,.12);
+}
+.g-cake-icing{
+  position:absolute;left:-4px;right:-4px;bottom:66px;height:20px;border-radius:14px;
+  background:var(--g-surface-strong);
+}
+.g-cake-candles{position:absolute;left:0;right:0;bottom:80px;display:flex;justify-content:center;gap:18px}
+.g-candle-mini{width:8px;height:28px;border-radius:3px;background:var(--g-secondary);position:relative}
+.g-candle-mini::after{
+  content:"";position:absolute;left:50%;top:-12px;width:8px;height:13px;transform:translateX(-50%);
+  border-radius:50% 50% 50% 50%/60% 60% 40% 40%;
+  background:radial-gradient(circle at 50% 70%,#fff6c4,#ffb03a 55%,#ff6a00 100%);
+  animation:g-flicker 1.1s ease-in-out infinite;
+  transition:opacity .35s ease;
+}
+.g-cake[data-out="true"] .g-candle-mini::after{opacity:0;animation:none}
+.g-emotion{display:flex;align-items:center;gap:12px;margin:18px 0}
+.g-emotion-track{flex:1;height:10px;border-radius:999px;background:var(--g-border);overflow:hidden}
+.g-emotion-fill{
+  display:block;height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,var(--g-primary),var(--g-secondary));
+  transition:width .55s cubic-bezier(.2,.8,.3,1);
+}
+.g-emotion-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--g-muted);min-width:86px;text-align:right}
+.g-env-status{
+  display:inline-block;margin-top:10px;font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--g-muted);border:1px solid var(--g-border);
+  border-radius:999px;padding:3px 9px;
+}
+.g-env-status[data-available="true"]{color:var(--g-primary);border-color:var(--g-primary)}
+.g-env-audio{margin-top:12px}
+.g-env-lock{margin-top:10px;font-size:12px;color:var(--g-muted)}
+.g-dodge{transition:transform .28s cubic-bezier(.2,.8,.3,1)}
+.g-answer-chosen{font-size:12px;color:var(--g-primary);margin-top:10px;font-weight:600}
+.g-btn[data-chosen="true"]{border-color:var(--g-primary);box-shadow:0 0 0 1px var(--g-primary) inset}
+.g-polaroid img{aspect-ratio:4/5}
+.g-timer-4{grid-template-columns:repeat(4,1fr)}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
   .g-screen{animation:none}
@@ -610,6 +680,37 @@ export const GIFT_RUNTIME_SCRIPT = String.raw`
     window.setInterval(render, 1000);
   });
 
+  all("[data-elapsed-parts]").forEach(function (el) {
+    var target = new Date(el.getAttribute("data-elapsed-parts"));
+    var parts = {
+      days: el.querySelector('[data-part="days"]'),
+      hours: el.querySelector('[data-part="hours"]'),
+      minutes: el.querySelector('[data-part="minutes"]'),
+      seconds: el.querySelector('[data-part="seconds"]')
+    };
+    if (isNaN(target.getTime())) {
+      ["days", "hours", "minutes", "seconds"].forEach(function (key) {
+        if (parts[key]) parts[key].textContent = "—";
+      });
+      var warning = doc.querySelector("[data-elapsed-warning]");
+      if (warning) warning.hidden = false;
+      return;
+    }
+    function renderParts() {
+      var diff = Math.abs(Date.now() - target.getTime());
+      var days = Math.floor(diff / 86400000);
+      var hours = Math.floor((diff % 86400000) / 3600000);
+      var minutes = Math.floor((diff % 3600000) / 60000);
+      var seconds = Math.floor((diff % 60000) / 1000);
+      if (parts.days) parts.days.textContent = String(days);
+      if (parts.hours) parts.hours.textContent = pad(hours);
+      if (parts.minutes) parts.minutes.textContent = pad(minutes);
+      if (parts.seconds) parts.seconds.textContent = pad(seconds);
+    }
+    renderParts();
+    window.setInterval(renderParts, 1000);
+  });
+
   all("[data-countdown]").forEach(function (el) {
     var target = new Date(el.getAttribute("data-countdown"));
     if (isNaN(target.getTime())) {
@@ -643,6 +744,7 @@ export const GIFT_RUNTIME_SCRIPT = String.raw`
           nextClue.setAttribute("data-found", "true");
           nextClue.setAttribute("aria-label", "Clue revealed");
           nextClue.innerHTML = '<span class="g-clue-reveal">' + nextClue.getAttribute("data-hint") + "</span>";
+          found += 1;
           update();
         }
       });
@@ -664,6 +766,82 @@ export const GIFT_RUNTIME_SCRIPT = String.raw`
       });
     });
     update();
+  });
+
+  /* -------------------------------------------------------- gift box open */
+  all("[data-giftbox]").forEach(function (box) {
+    function openBox() {
+      if (box.getAttribute("data-opened") === "true") return;
+      box.setAttribute("data-opened", "true");
+      box.setAttribute("aria-expanded", "true");
+      confetti();
+      notify("box-opened", null);
+      var target = box.getAttribute("data-box-target");
+      if (target) {
+        window.setTimeout(function () { showScreen(target); }, reduceMotion ? 80 : 900);
+      }
+    }
+    box.addEventListener("click", openBox);
+    box.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openBox();
+      }
+    });
+  });
+
+  /* ------------------------------------------- playful (but escapable) no */
+  all("[data-dodge]").forEach(function (btn) {
+    var moves = 0;
+    function dodge() {
+      if (reduceMotion || moves >= 2) return;
+      moves += 1;
+      var x = (moves % 2 === 0 ? 1 : -1) * (16 + Math.round(Math.random() * 12));
+      var y = -(6 + Math.round(Math.random() * 10));
+      btn.style.transform = "translate(" + x + "px," + y + "px)";
+    }
+    btn.addEventListener("pointerenter", dodge);
+    btn.addEventListener("focus", dodge);
+    // Keyboard and screen-reader users always get a stationary, working button.
+    btn.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") btn.style.transform = "";
+    });
+  });
+
+  /* --------------------------------------------------- apology progress */
+  all("[data-apology]").forEach(function (root) {
+    var buttons = all("[data-answer]", root);
+    var total = Number(root.getAttribute("data-questions")) || 2;
+    var answered = {};
+    var fill = root.querySelector("[data-emotion-fill]");
+    var label = root.querySelector("[data-emotion-label]");
+    function render() {
+      var count = Object.keys(answered).length;
+      if (fill) fill.style.width = Math.round((count / total) * 100) + "%";
+      if (label) label.textContent = count + " / " + total + " answered";
+    }
+    buttons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var question = btn.getAttribute("data-question") || "q";
+        answered[question] = btn.getAttribute("data-answer");
+        buttons.forEach(function (other) {
+          if ((other.getAttribute("data-question") || "q") === question) {
+            other.setAttribute("data-chosen", "false");
+            other.setAttribute("aria-pressed", "false");
+          }
+        });
+        btn.setAttribute("data-chosen", "true");
+        btn.setAttribute("aria-pressed", "true");
+        var note = root.querySelector('[data-answer-note="' + question + '"]');
+        if (note) {
+          note.hidden = false;
+          note.textContent = "You chose “" + answered[question] + "”. Nothing is expected of you.";
+        }
+        render();
+        notify("answered", { question: question, answer: answered[question] });
+      });
+    });
+    render();
   });
 
   notify("ready", { title: doc.title });

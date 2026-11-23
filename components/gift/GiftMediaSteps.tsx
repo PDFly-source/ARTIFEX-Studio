@@ -7,6 +7,7 @@ import type { GiftMedia, GiftProject } from '@/types/gift';
 import { Button } from '@/components/shared/ui';
 import {
   DEFAULT_MAX_RECORDING_MS,
+  MAX_IMAGE_DIMENSION,
   MAX_PHOTOS,
   formatBytes,
   isRecordingSupported,
@@ -25,12 +26,16 @@ export function GiftPhotoStep({
   onChange: (patch: Partial<GiftProject>) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const replaceRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
+
+  const totalBytes = project.photos.reduce((sum, photo) => sum + photo.byteSize, 0);
 
   const handleFiles = useCallback(
-    async (files: FileList | null) => {
+    async (files: FileList | null, targetIndex: number | null = null) => {
       if (!files || files.length === 0) return;
-      const remaining = MAX_PHOTOS - project.photos.length;
+      const remaining = targetIndex === null ? MAX_PHOTOS - project.photos.length : 1;
       if (remaining <= 0) {
         toast.error(`Only ${MAX_PHOTOS} photographs can be embedded in one gift.`);
         return;
@@ -45,9 +50,21 @@ export function GiftPhotoStep({
           if (result.warning) toast.warning(result.warning);
         }
       }
-      if (next.length > 0) onChange({ photos: [...project.photos, ...next] });
+      if (next.length > 0) {
+        if (targetIndex === null) {
+          onChange({ photos: [...project.photos, ...next] });
+        } else {
+          // Replace in place so the slot the recipient sees does not move.
+          onChange({
+            photos: project.photos.map((photo, index) => (index === targetIndex ? next[0] : photo)),
+          });
+          toast.success('Photograph replaced. The original file on your device is untouched.');
+        }
+      }
       setBusy(false);
+      setReplaceIndex(null);
       if (inputRef.current) inputRef.current.value = '';
+      if (replaceRef.current) replaceRef.current.value = '';
     },
     [onChange, project.photos]
   );
@@ -57,8 +74,8 @@ export function GiftPhotoStep({
       <div>
         <h3 className="text-sm font-semibold text-[var(--text-primary)]">Photographs</h3>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
-          Up to {MAX_PHOTOS} photos. Images are resized and re-encoded in your browser, then stored as data URLs.
-          Nothing is uploaded.
+          Up to {MAX_PHOTOS} photos. Images are resized to {MAX_IMAGE_DIMENSION}px and re-encoded in your browser
+          (WebP where supported, JPEG otherwise), then stored as data URLs. Nothing is uploaded.
         </p>
       </div>
 
@@ -67,24 +84,39 @@ export function GiftPhotoStep({
           <div
             key={photo.id}
             className="group relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
+            data-photo-slot={index + 1}
           >
-                  <img
-              src={photo.dataUrl}
-              alt={`Photograph ${index + 1}`}
-              className="h-36 w-full object-cover"
-            />
-            <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px] text-[var(--text-secondary)]">
-              <span className="truncate">{photo.name || `Photo ${index + 1}`}</span>
-              <span className="font-mono">{formatBytes(photo.byteSize)}</span>
+            <img src={photo.dataUrl} alt={`Photograph ${index + 1}`} className="h-36 w-full object-cover" />
+            <div className="px-2 py-1.5 text-[11px] text-[var(--text-secondary)]">
+              <div className="truncate">{photo.name || `Photo ${index + 1}`}</div>
+              <div className="mt-0.5 flex items-center justify-between gap-2 font-mono">
+                <span>
+                  {photo.width && photo.height ? `${photo.width}×${photo.height}` : photo.mimeType}
+                </span>
+                <span>{formatBytes(photo.byteSize)}</span>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onChange({ photos: project.photos.filter((p) => p.id !== photo.id) })}
-              className="absolute right-2 top-2 rounded-lg bg-black/60 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-              aria-label={`Remove photograph ${index + 1}`}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setReplaceIndex(index);
+                  replaceRef.current?.click();
+                }}
+                className="rounded-lg bg-black/60 p-1.5 text-white"
+                aria-label={`Replace photograph ${index + 1}`}
+              >
+                <ImagePlus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange({ photos: project.photos.filter((p) => p.id !== photo.id) })}
+                className="rounded-lg bg-black/60 p-1.5 text-white"
+                aria-label={`Remove photograph ${index + 1}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         ))}
 
@@ -109,10 +141,36 @@ export function GiftPhotoStep({
         className="hidden"
         onChange={(e) => handleFiles(e.target.files)}
       />
+      <input
+        ref={replaceRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => handleFiles(e.target.files, replaceIndex)}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+        <span>
+          {project.photos.length} of {MAX_PHOTOS} photos · {formatBytes(totalBytes)} embedded
+        </span>
+        {project.photos.length > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              onChange({ photos: [] });
+              toast.success('All photographs removed from this project.');
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Remove all
+          </Button>
+        )}
+      </div>
 
       <p className="text-[11px] text-[var(--text-secondary)]">
-        Large media can make a share link too long. Gift Studio will offer a standalone HTML or ZIP export instead
-        of dropping your photos.
+        Large media can make a share link too long. Gift Studio warns you before exporting an oversized file and
+        never drops your photos silently.
       </p>
     </div>
   );

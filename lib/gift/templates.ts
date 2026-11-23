@@ -1,4 +1,4 @@
-import type { GiftProject, GiftTemplateId } from '@/types/gift';
+import type { GiftEnvelope, GiftProject, GiftTemplateId } from '@/types/gift';
 import { escapeHtml, escapeMediaUrl, type GiftVariableMap } from '@/lib/gift/variables';
 
 /**
@@ -8,6 +8,11 @@ import { escapeHtml, escapeMediaUrl, type GiftVariableMap } from '@/lib/gift/var
  * documented `{{VARIABLE}}` placeholders plus escaped dynamic blocks (envelopes,
  * songs, clues). All personalisation is escaped before substitution, so creator
  * text can never become executable markup.
+ *
+ * Phase 2 adds the interactive depth the vault promised: a real gift box that
+ * opens, a cake whose candles go out, an apology meter that moves with the
+ * recipient's answers, envelope availability states, and a decline path that
+ * plays but never traps.
  */
 
 export interface GiftTemplateMeta {
@@ -27,8 +32,8 @@ export const GIFT_TEMPLATES: GiftTemplateMeta[] = [
     tagline: 'A question, a heartbeat, a yes.',
     category: 'Romantic',
     description:
-      'Romantic opening, animated proposal card, hold-to-unlock, confetti celebration and a scratch-to-reveal confession. A clear "not right now" path is always available.',
-    supports: ['Hold to unlock', 'Scratch card', 'Confetti', 'Date invitation'],
+      'Romantic opening, animated proposal card, hold-to-unlock, confetti celebration and a scratch-to-reveal confession. The playful “not right now” button still works on the first try, and a plain decline path is always visible.',
+    supports: ['Hold to unlock', 'Scratch card', 'Confetti', 'Date invitation', 'Escapable decline'],
     accent: '#C9436B',
   },
   {
@@ -37,7 +42,7 @@ export const GIFT_TEMPLATES: GiftTemplateMeta[] = [
     tagline: 'Every day since, counted.',
     category: 'Anniversary',
     description:
-      'Live elapsed-time counter, polaroid gallery, memory timeline, countdown to the next special date, hidden message and an optional voice note.',
+      'Live elapsed-time counter in days, hours, minutes and seconds, polaroid gallery, memory timeline, countdown to the next special date, hidden message and an optional voice note.',
     supports: ['Live counter', 'Polaroid gallery', 'Memory timeline', 'Countdown'],
     accent: '#A9762F',
   },
@@ -47,8 +52,8 @@ export const GIFT_TEMPLATES: GiftTemplateMeta[] = [
     tagline: 'A box that opens at midnight.',
     category: 'Birthday',
     description:
-      'Animated gift box, virtual cake, microphone candle blowing with a tap alternative, confetti, personalised wish card and photo memories.',
-    supports: ['Gift box', 'Mic candle + tap', 'Confetti', 'Voice note'],
+      'An animated gift box with a lifting lid, a virtual cake whose candles go out on tap or by blowing, confetti, a personalised wish card and photo memories.',
+    supports: ['Gift box', 'Cake + candles', 'Mic or tap', 'Confetti', 'Voice note'],
     accent: '#FF5E7A',
   },
   {
@@ -57,7 +62,7 @@ export const GIFT_TEMPLATES: GiftTemplateMeta[] = [
     tagline: 'Six letters for the days in between.',
     category: 'Long-Distance',
     description:
-      'Customisable envelopes for missing you, sad days, sleepless nights, motivation and your special day, with photos, audio and optional date-based availability.',
+      'Customisable envelopes for missing you, sad days, sleepless nights, motivation and your special day, with photos, audio availability states and optional date-based unlocking.',
     supports: ['6 envelopes', 'Photos & audio', 'Date locks', 'Custom titles'],
     accent: '#8B7BFF',
   },
@@ -67,7 +72,7 @@ export const GIFT_TEMPLATES: GiftTemplateMeta[] = [
     tagline: 'Side A: us.',
     category: 'Friendship',
     description:
-      'Cover art, playlist cards, your own audio files, play and pause controls, animated playback indicator and a memory note per song. Only user-supplied audio is embedded.',
+      'Cover art, playlist cards, your own audio files, play and pause controls, an animated playback indicator and a memory note per song. Only user-supplied audio is embedded.',
     supports: ['Playlist', 'Your audio', 'Memory notes', 'Cover art'],
     accent: '#22D3B8',
   },
@@ -77,8 +82,8 @@ export const GIFT_TEMPLATES: GiftTemplateMeta[] = [
     tagline: 'Say it properly this time.',
     category: 'Apology',
     description:
-      'A personal apology, reading progress, question cards with honest response options, an optional voice note and a closing message that never demands forgiveness.',
-    supports: ['Progress indicator', 'Question cards', 'Voice note', 'No pressure'],
+      'A personal apology, an emotional progress meter that moves as questions are answered, honest response buttons, an optional voice note and a closing screen that never demands forgiveness.',
+    supports: ['Live progress meter', 'Question cards', 'Voice note', 'No pressure'],
     accent: '#7657FF',
   },
 ];
@@ -213,6 +218,30 @@ function screen(id: string, content: string, active = false): string {
   )}">${content}</section>`;
 }
 
+/** Availability chip so an envelope never promises audio it does not carry. */
+function audioAvailability(audioDataUrl: string | null): string {
+  const available = Boolean(audioDataUrl);
+  return `<span class="g-env-status" data-available="${available ? 'true' : 'false'}">${
+    available ? 'Voice note attached' : 'No voice note'
+  }</span>`;
+}
+
+function envelopeBody(envelope: GiftEnvelope): string {
+  const photo = envelope.photoDataUrl
+    ? `<img class="g-photo g-mt" src="${escapeMediaUrl(envelope.photoDataUrl)}" alt="${escapeHtml(
+        envelope.title || 'Envelope photo'
+      )}" loading="lazy" />`
+    : '';
+  const audio = envelope.audioDataUrl
+    ? `<audio class="g-audio g-env-audio" controls preload="none" src="${escapeMediaUrl(envelope.audioDataUrl)}"></audio>`
+    : '<p class="g-locked-note">No audio was attached to this letter.</p>';
+  return `<div class="g-envelope-body">
+      <p class="g-body">${escapeHtml(envelope.body).replace(/\n/g, '<br />')}</p>
+      ${photo}
+      ${audio}
+    </div>`;
+}
+
 /* --------------------------------------------------------------- templates */
 
 function proposalTemplate(project: GiftProject): string {
@@ -247,9 +276,9 @@ ${screen(
       <p class="g-note">{{LOVE_NOTE}}</p>
       <div class="g-actions" style="justify-content:center">
         <button class="g-btn g-btn-primary" type="button" data-next="celebrate" data-confetti>Yes</button>
-        <button class="g-btn g-btn-ghost" type="button" data-next="decline">Not right now</button>
+        <button class="g-btn g-btn-ghost g-dodge" type="button" data-dodge data-next="decline">Not right now</button>
       </div>
-      <p class="g-locked-note">Either answer is completely okay. Nothing is assumed.</p>
+      <p class="g-locked-note">The second button may move once or twice, but it always works — and either answer is completely okay.</p>
     </div>`
 )}
 ${screen(
@@ -271,7 +300,7 @@ ${screen(
   `<div class="g-hero">
       <span class="g-heart-emoji" aria-hidden="true">💞</span>
       <h1 class="g-title">Yours, {{SENDER_NAME}}</h1>
-      <p class="g-sub">This little page will keep existing for as long as the link works. So will I.</p>
+      <p class="g-sub">This little page will keep existing for as long as the file or link works. So will I.</p>
       ${footerBlock(project)}
     </div>`
 )}
@@ -301,7 +330,7 @@ function anniversaryTemplate(project: GiftProject): string {
       (memory, index) => `<div class="g-card g-mt">
         <p class="g-eyebrow">Memory ${index + 1}</p>
         <h3 class="g-title g-title-sm">${escapeHtml(memory.title || 'A memory')}</h3>
-        <p class="g-body">${escapeHtml(memory.body)}</p>
+        <p class="g-body">${escapeHtml(memory.body).replace(/\n/g, '<br />')}</p>
         ${
           memory.photoDataUrl
             ? `<img class="g-photo g-mt" src="${escapeMediaUrl(memory.photoDataUrl)}" alt="${escapeHtml(
@@ -322,7 +351,13 @@ ${screen(
       <p class="g-sub">Every second of it, counted honestly.</p>
       <div class="g-card g-mt">
         <p class="g-eyebrow">Elapsed</p>
-        <p class="g-title g-title-sm" data-elapsed="${escapeHtml(project.specialDate)}">—</p>
+        <div class="g-timer g-timer-4" data-elapsed-parts="${escapeHtml(project.specialDate)}" role="timer" aria-label="Time elapsed since the relationship started">
+          <div class="g-timer-cell"><span class="g-timer-num" data-part="days">—</span><span class="g-timer-label">Days</span></div>
+          <div class="g-timer-cell"><span class="g-timer-num" data-part="hours">—</span><span class="g-timer-label">Hours</span></div>
+          <div class="g-timer-cell"><span class="g-timer-num" data-part="minutes">—</span><span class="g-timer-label">Minutes</span></div>
+          <div class="g-timer-cell"><span class="g-timer-num" data-part="seconds">—</span><span class="g-timer-label">Seconds</span></div>
+        </div>
+        <p class="g-locked-note" data-elapsed-warning hidden>That start date could not be read, so the counter stays blank. Edit the gift and pick a real date.</p>
         <div class="g-timer">
           <div class="g-timer-cell"><span class="g-timer-num" data-countdown="${escapeHtml(
             nextAnniversaryISO(project.specialDate)
@@ -381,7 +416,7 @@ ${screen(
       <h1 class="g-title">{{PARTNER_NAME}}</h1>
       <p class="g-sub">Do not open it early. Well, open it now.</p>
       <div class="g-actions g-center">
-        <button class="g-btn g-btn-primary" type="button" data-next="box" data-confetti>Open the box</button>
+        <button class="g-btn g-btn-primary" type="button" data-next="box" data-confetti>Go to the box</button>
       </div>
     </div>`,
   true
@@ -390,17 +425,39 @@ ${screen(
   'box',
   `<div class="g-card g-center">
       <p class="g-eyebrow">Happy birthday</p>
-      <h2 class="g-title">{{CUSTOM_TITLE|Make a wish}}</h2>
-      <div class="g-candle" data-candle-wrap="cake" data-out="false" data-threshold="0.14">
-        <div class="g-flame" data-candle-tap aria-label="Tap the flame to blow out the candle"></div>
-        <div class="g-candle-body"></div>
+      <h2 class="g-title g-title-sm">{{CUSTOM_TITLE|Make a wish}}</h2>
+      <button class="g-giftbox" type="button" data-giftbox data-opened="false" data-box-target="cake" aria-expanded="false" aria-label="Open the gift box">
+        <span class="g-giftbox-base" aria-hidden="true"></span>
+        <span class="g-giftbox-ribbon" aria-hidden="true"></span>
+        <span class="g-giftbox-lid" aria-hidden="true"></span>
+        <span class="g-giftbox-bow" aria-hidden="true">🎀</span>
+      </button>
+      <p class="g-giftbox-hint">Tap the box, or press Enter, to lift the lid.</p>
+      <div class="g-actions" style="justify-content:center">
+        <button class="g-btn g-btn-ghost" type="button" data-next="cake">Skip the box</button>
       </div>
-      <p class="g-sub" data-candle-status="cake">Blow at your microphone, or tap the flame.</p>
+    </div>`
+)}
+${screen(
+  'cake',
+  `<div class="g-card g-center">
+      <p class="g-eyebrow">The cake</p>
+      <h2 class="g-title g-title-sm">Blow out the candles</h2>
+      <div class="g-cake" data-candle-wrap="cake" data-candle-tap data-out="false" data-threshold="0.14" tabindex="0" role="button" aria-label="Tap the cake to blow out the candles">
+        <span class="g-cake-tier" aria-hidden="true"></span>
+        <span class="g-cake-icing" aria-hidden="true"></span>
+        <span class="g-cake-candles" aria-hidden="true">
+          <span class="g-candle-mini"></span>
+          <span class="g-candle-mini"></span>
+          <span class="g-candle-mini"></span>
+        </span>
+      </div>
+      <p class="g-sub" data-candle-status="cake">Tap the cake to blow out the candles, or use your microphone.</p>
       <div class="g-actions" style="justify-content:center">
         <button class="g-btn g-btn-primary" type="button" data-candle-mic="cake">Use microphone</button>
         <button class="g-btn g-btn-ghost" type="button" data-next="wish">Skip to the wish</button>
       </div>
-      <p class="g-locked-note">The microphone is only requested when you tap the button, audio is analysed on your device and never recorded or uploaded.</p>
+      <p class="g-locked-note">The microphone is only requested when you tap the button, audio is analysed on your device and never recorded or uploaded. Tapping always works.</p>
     </div>`
 )}
 ${screen(
@@ -437,46 +494,37 @@ function envelopesTemplate(project: GiftProject): string {
     { title: 'Open when you just want a voice', body: 'Press play. That is me, saying it out loud.' },
   ];
 
-  const envelopes = (project.envelopes.length ? project.envelopes : []).length
+  const source = project.envelopes.length
     ? project.envelopes
     : defaults.map((d, i) => ({
         id: `default-${i}`,
         title: d.title,
         body: d.body,
-        photoDataUrl: null as string | null,
-        audioDataUrl: null as string | null,
-        availableFrom: null as string | null,
+        photoDataUrl: null,
+        audioDataUrl: null,
+        availableFrom: null,
       }));
 
-  const cards = envelopes
+  const cards = source
     .slice(0, 8)
-    .map((env, index) => {
-      const locked = isFutureDate(env.availableFrom);
+    .map((envelope, index) => {
+      const locked = isFutureDate(envelope.availableFrom);
       const lockNote = locked
-        ? `<p class="g-locked-note">Opens on ${escapeHtml(formatDateLabel(env.availableFrom))}. Sealed until then.</p>`
-        : '';
-      return `<button class="g-envelope" type="button" data-envelope="env-${index}" data-open="false" data-locked="${
+        ? `<p class="g-env-lock">Sealed until ${escapeHtml(formatDateLabel(envelope.availableFrom))}</p>`
+        : envelope.availableFrom
+          ? `<p class="g-env-lock">Available since ${escapeHtml(formatDateLabel(envelope.availableFrom))}</p>`
+          : '';
+      return `<div class="g-envelope" role="button" tabindex="0" data-envelope="env-${index}" data-open="false" data-locked="${
         locked ? 'true' : 'false'
-      }" aria-expanded="false">
-        <span class="g-envelope-title">${escapeHtml(env.title || `Envelope ${index + 1}`)}</span>
-        <span class="g-envelope-hint">${locked ? 'Still sealed' : 'Tap to open'}</span>
-        <span class="g-envelope-body">
-          <span class="g-body">${escapeHtml(env.body)}</span>
-          ${
-            env.photoDataUrl
-              ? `<img class="g-photo g-mt" src="${escapeMediaUrl(env.photoDataUrl)}" alt="${escapeHtml(
-                  env.title
-                )}" loading="lazy" />`
-              : ''
-          }
-          ${
-            env.audioDataUrl
-              ? `<audio class="g-audio" controls preload="none" src="${escapeMediaUrl(env.audioDataUrl)}"></audio>`
-              : ''
-          }
-          ${lockNote}
-        </span>
-      </button>`;
+      }" aria-expanded="false" aria-label="${escapeHtml(envelope.title || `Envelope ${index + 1}`)}${
+        locked ? ' — sealed until its date' : ''
+      }">
+        <span class="g-envelope-title">${escapeHtml(envelope.title || `Envelope ${index + 1}`)}</span>
+        <span class="g-envelope-hint">${locked ? 'Not yet — come back on the date.' : 'Tap to open'}</span>
+        ${audioAvailability(envelope.audioDataUrl)}
+        ${lockNote}
+        ${envelopeBody(envelope)}
+      </div>`;
     })
     .join('');
 
@@ -538,6 +586,9 @@ function mixtapeTemplate(project: GiftProject): string {
           <span class="g-song-title">${escapeHtml(song.title || `Track ${index + 1}`)}</span>
           <span class="g-song-artist">${escapeHtml(song.artist)}</span>
           ${song.note ? `<div class="g-song-note">${escapeHtml(song.note)}</div>` : ''}
+          <span class="g-env-status" data-available="${song.audioDataUrl ? 'true' : 'false'}">${
+            song.audioDataUrl ? 'Audio attached' : 'No audio'
+          }</span>
           ${
             song.audioDataUrl
               ? `<audio class="g-audio" controls preload="none" data-audio="${id}" src="${escapeMediaUrl(
@@ -618,11 +669,11 @@ function apologyTemplate(project: GiftProject): string {
               (option) =>
                 `<button class="g-btn g-btn-ghost" type="button" data-answer="${escapeHtml(
                   option
-                )}">${escapeHtml(option)}</button>`
+                )}" data-question="q${index}" aria-pressed="false">${escapeHtml(option)}</button>`
             )
             .join('')}
         </div>
-        <p class="g-locked-note" data-answer-note="${index}" hidden>Answer noted. Nothing is expected of you.</p>
+        <p class="g-answer-chosen" data-answer-note="q${index}" hidden></p>
       </div>`
     )
     .join('');
@@ -659,8 +710,16 @@ ${screen(
       <p class="g-eyebrow">Your call</p>
       <h2 class="g-title g-title-sm">Two questions, no pressure</h2>
       <p class="g-sub">Answering is optional. So is forgiving me.</p>
+      <div data-apology data-questions="2">
+        <div class="g-emotion">
+          <div class="g-emotion-track" role="progressbar" aria-label="How far you have read" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
+            <span class="g-emotion-fill" data-emotion-fill></span>
+          </div>
+          <span class="g-emotion-label" data-emotion-label>0 / 2 answered</span>
+        </div>
+        ${cards}
+      </div>
     </div>
-    ${cards}
     <div class="g-card g-mt">
       <p class="g-eyebrow">One more thing</p>
       <p class="g-body">{{SECRET_MESSAGE}}</p>

@@ -151,13 +151,49 @@ engine:
   fields are preserved, and the artifact, version, collection and backup tables
   are untouched. `tests/db.migration.test.ts` proves it against fake-indexeddb.
 
+### Phase 2 — No-code personalizer & premium template vault
+
+Phase 2 turns the gift engine into a product a non-technical creator can finish
+without touching HTML:
+
+- **Ten-step wizard** — template, recipient, sender, messages, theme, photos,
+  voice note, privacy, preview, generate. Progress is mirrored to a local draft
+  so a refresh never loses typed work, and the Next button stays disabled while a
+  required field is invalid.
+- **Safe variable engine** — `{{PARTNER_NAME}}`, `{{SENDER_NAME}}`,
+  `{{SPECIAL_DATE}}`, `{{LOVE_NOTE}}`, `{{SECRET_MESSAGE}}`, `{{PHOTO_1..3}}`,
+  `{{VOICE_NOTE}}` and `{{CUSTOM_TITLE}}`. Text is HTML-escaped, media URLs are
+  scheme-checked (data URLs of the expected type only), unknown tokens are
+  removed, and `{{TOKEN|fallback}}` keeps optional fields optional.
+  `tests/gift.phase2.test.ts` runs a ten-payload XSS matrix plus the full render
+  path.
+- **Six interactive templates** — the proposal gains an escapable playful decline
+  button, the birthday box actually lifts its lid onto a cake whose candles go
+  out by tap or microphone, the anniversary counter renders days/hours/minutes/
+  seconds with an explicit invalid-date warning, envelopes state audio
+  availability and honour date locks, the mixtape only shows play controls where
+  audio exists, and the apology meter moves as questions are answered.
+- **Media pipeline** — dimension and size validation, canvas resize, WebP with a
+  JPEG fallback, in-place replace, remove and remove-all, with byte totals shown
+  per photo. Originals on disk are never modified and nothing is uploaded.
+- **Export validation** — `validateGiftExport()` inspects the real standalone
+  document before download: doctype, inline styles, template marker, unresolved
+  placeholders, external network references, embedded media count, and a large
+  package warning (4 MB) with a hard 24 MB limit. Blocking errors stop the export
+  instead of shipping a broken file.
+- **Isolation** — previews and receiver mode run in an iframe with
+  `allow-scripts` and no `allow-same-origin`, so gift content never reaches the
+  app's IndexedDB, storage or DOM.
+
 ### Tests
 
 ```bash
-npm run test:unit       # pure logic: payload, crypto, rendering, migrations
-npm run test:migration  # real Dexie v3 -> v4 upgrade on fake-indexeddb
-npm run test:e2e        # full browser suite against the static export
-npm test                # all three, in order
+npm run test:unit        # pure logic: payload, crypto, rendering, migrations
+npm run test:migration   # real Dexie v3 -> v4 upgrade on fake-indexeddb
+npm run test:phase2      # Phase 2: XSS matrix, six templates, export validation
+npm run test:e2e         # Phase 1 browser suite against the static export
+npm run test:e2e:phase2  # per-template Phase 2 browser suite
+npm test                 # all five, in order
 ```
 
 `npm run test:e2e` serves `out/` and drives a local Chrome through
@@ -167,3 +203,9 @@ navigation, the personalizer, exports, share links, receiver mode, encryption,
 one-view, ZIP packages, QR share cards, collections, the detail view, export
 history, search and sort, delete confirmation, offline reload, and the existing
 artifact workspace.
+
+`npm run test:e2e:phase2` walks all six templates through create, personalise,
+preview, interact, save, export, then opens each exported file from disk to prove
+it renders offline, responds to its controls, carries its media and has no
+horizontal overflow at 390 px. It also covers hostile input through the real UI,
+empty optional fields, ZIP contents and the export-check panel.
