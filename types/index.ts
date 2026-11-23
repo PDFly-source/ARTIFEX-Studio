@@ -291,15 +291,49 @@ export interface WorkspaceBackupPayload {
 
 export type ConflictStrategy = 'skip' | 'replace' | 'duplicate';
 
+/** Merge keeps the current workspace; replace swaps it out entirely. */
+export type RestoreMode = 'merge' | 'replace';
+
+/** A full pre-restore copy of the workspace, kept in IndexedDB. */
+export interface RecoverySnapshot {
+  id: string;
+  label: string;
+  createdAt: number;
+  artifactCount: number;
+  versionCount: number;
+  byteSize: number;
+  /** Serialized WorkspaceBackupPayload (checksummed, restorable as-is). */
+  payloadJson: string;
+}
+
 export interface BackupImportPreview {
   valid: boolean;
   error?: string;
   checksumVerified: boolean;
+  checksumExpected?: string;
+  checksumActual?: string;
   exportedAt?: number;
+  appVersion?: string;
+  fileName?: string;
+  fileSizeBytes?: number;
   artifactCount: number;
   versionCount: number;
   collectionCount: number;
   tagCount: number;
+  smartRuleCount?: number;
+  settingsIncluded?: boolean;
+  /** Artifact IDs that already exist in this workspace. */
   duplicateIds: string[];
+  /** IDs repeated inside the backup file itself (a corrupted/edited file). */
+  internalDuplicateIds?: string[];
+  /** Versions whose artifact is missing from the backup. */
+  orphanVersionIds?: string[];
+  /** Artifacts pointing at a collection that is neither in the backup nor local. */
+  missingCollectionRefs?: string[];
+  /** Non-fatal notes shown in the restore panel. */
+  warnings?: string[];
+  /** Bytes needed on top of current usage, when the browser reports it. */
+  estimatedBytes?: number;
+  quotaAvailableBytes?: number;
   payload?: WorkspaceBackupPayload;
 }

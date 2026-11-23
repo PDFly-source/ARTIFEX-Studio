@@ -6,6 +6,7 @@ import type {
   ActivityEvent,
   BackupRecord,
   Collection,
+  RecoverySnapshot,
   SessionDraft,
   SmartCollectionRule,
   TagRecord,
@@ -53,6 +54,7 @@ export class ArtifexDatabase extends Dexie {
   activities!: Table<ActivityEvent, string>;
   smartRules!: Table<SmartCollectionRule, string>;
   sessionDrafts!: Table<SessionDraft, string>;
+  recoverySnapshots!: Table<RecoverySnapshot, string>;
 
   constructor() {
     super('ArtifexStudioDB');
@@ -70,6 +72,11 @@ export class ArtifexDatabase extends Dexie {
       activities: 'id, type, artifactId, createdAt',
       smartRules: 'id, name, createdAt',
       sessionDrafts: 'id, artifactId, updatedAt',
+    });
+
+    // v2: pre-restore recovery snapshots (safe replace + undo history).
+    this.version(2).stores({
+      recoverySnapshots: 'id, createdAt',
     });
   }
 }

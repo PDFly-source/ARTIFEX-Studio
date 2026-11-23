@@ -12,8 +12,14 @@ import {
 import { computeSha256Hex, generateArtifactThumbnail } from '@/lib/utils/htmlAnalysis';
 import type {
   Artifact,
+  ArtifactVersion,
   BackupImportPreview,
+  Collection,
   ConflictStrategy,
+  RecoverySnapshot,
+  RestoreMode,
+  SmartCollectionRule,
+  TagRecord,
   WorkspaceBackupPayload,
 } from '@/types';
 
@@ -157,7 +163,8 @@ export async function exportArtifactsAsZip(
   });
 }
 
-export async function exportFullWorkspaceBackup(options?: {
+/** Builds a checksummed backup payload without touching the filesystem. */
+export async function buildWorkspaceBackupPayload(options?: {
   includeSettings?: boolean;
 }): Promise<WorkspaceBackupPayload> {
   const db = getDb();
@@ -189,6 +196,13 @@ export async function exportFullWorkspaceBackup(options?: {
     data,
   };
 
+  return payload;
+}
+
+export async function exportFullWorkspaceBackup(options?: {
+  includeSettings?: boolean;
+}): Promise<WorkspaceBackupPayload> {
+  const payload = await buildWorkspaceBackupPayload(options);
   const jsonString = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
   const dateTag = new Date().toISOString().slice(0, 10);
@@ -198,216 +212,495 @@ export async function exportFullWorkspaceBackup(options?: {
   await recordBackupHistory({
     name: filename,
     format: 'json',
-    artifactCount: artifacts.length,
-    versionCount: versions.length,
+    artifactCount: payload.data.artifacts.length,
+    versionCount: payload.data.versions.length,
     byteSize: blob.size,
-    checksum,
+    checksum: payload.checksum,
   });
 
   return payload;
 }
 
+const BACKUP_SCHEMA = 'artifex-studio-backup';
+const BACKUP_SCHEMA_VERSION = 1;
+/** Refuse absurdly large files before reading them into memory. */
+export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+
+function emptyPreview(error: string, extra?: Partial<BackupImportPreview>): BackupImportPreview {
+  return {
+    valid: false,
+    error,
+    checksumVerified: false,
+    artifactCount: 0,
+    versionCount: 0,
+    collectionCount: 0,
+    tagCount: 0,
+    smartRuleCount: 0,
+    duplicateIds: [],
+    internalDuplicateIds: [],
+    orphanVersionIds: [],
+    missingCollectionRefs: [],
+    warnings: [],
+    ...extra,
+  };
+}
+
+/**
+ * Reads a picked file and validates it as an ARTIFEX Studio backup.
+ * The extension is only a hint: the parsed contents decide.
+ */
+export async function parseBackupFile(file: File): Promise<BackupImportPreview> {
+  const meta = { fileName: file.name, fileSizeBytes: file.size };
+
+  if (file.size === 0) {
+    return emptyPreview('That file is empty (0 bytes). Pick a workspace backup .json file.', meta);
+  }
+  if (file.size > MAX_BACKUP_BYTES) {
+    return emptyPreview(
+      `That file is ${(file.size / (1024 * 1024)).toFixed(1)} MB, which is larger than the ${MAX_BACKUP_BYTES / (1024 * 1024)} MB backup limit.`,
+      meta
+    );
+  }
+  if (!/\.json$/i.test(file.name)) {
+    const looksZip = /\.zip$/i.test(file.name);
+    const looksHtml = /\.html?$/i.test(file.name);
+    return emptyPreview(
+      looksZip
+        ? 'That is a ZIP bundle, not a workspace backup. Use "Import ZIP" to bring those .html files in.'
+        : looksHtml
+          ? 'That is an HTML file, not a workspace backup. Use "Import HTML" to add it as an artifact.'
+          : 'Unsupported file type. A workspace restore needs the checksummed .json backup produced by "Export JSON Backup".',
+      meta
+    );
+  }
+
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    return emptyPreview('The file could not be read from disk. Try picking it again.', meta);
+  }
+
+  return validateAndPreviewWorkspaceBackup(text, meta);
+}
+
 export async function validateAndPreviewWorkspaceBackup(
-  rawText: string
+  rawText: string,
+  meta?: { fileName?: string; fileSizeBytes?: number }
 ): Promise<BackupImportPreview> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return {
-      valid: false,
-      error: 'Invalid JSON syntax. File may be corrupted or truncated.',
-      checksumVerified: false,
-      artifactCount: 0,
-      versionCount: 0,
-      collectionCount: 0,
-      tagCount: 0,
-      duplicateIds: [],
-    };
+    return emptyPreview(
+      'Invalid JSON syntax. The file may be truncated, corrupted, or not a backup at all.',
+      meta
+    );
   }
 
-  if (!parsed || typeof parsed !== 'object') {
-    return {
-      valid: false,
-      error: 'Backup payload must be a JSON object.',
-      checksumVerified: false,
-      artifactCount: 0,
-      versionCount: 0,
-      collectionCount: 0,
-      tagCount: 0,
-      duplicateIds: [],
-    };
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return emptyPreview('This file does not contain a backup object.', meta);
   }
 
   const candidate = parsed as Partial<WorkspaceBackupPayload>;
-  if (candidate.schema !== 'artifex-studio-backup' || candidate.schemaVersion !== 1) {
-    return {
-      valid: false,
-      error: 'Unsupported backup schema or version. Expected ARTIFEX Studio Backup v1.',
-      checksumVerified: false,
-      artifactCount: 0,
-      versionCount: 0,
-      collectionCount: 0,
-      tagCount: 0,
-      duplicateIds: [],
-    };
+
+  if (candidate.schema !== BACKUP_SCHEMA) {
+    return emptyPreview(
+      typeof candidate.schema === 'string'
+        ? `Unsupported backup format "${candidate.schema}". Expected an ARTIFEX Studio backup.`
+        : 'This JSON is not an ARTIFEX Studio backup (missing schema marker).',
+      meta
+    );
+  }
+  if (candidate.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+    return emptyPreview(
+      `Unsupported backup version ${String(candidate.schemaVersion)}. This build restores version ${BACKUP_SCHEMA_VERSION}.`,
+      meta
+    );
+  }
+  if (!candidate.data || typeof candidate.data !== 'object') {
+    return emptyPreview('Backup data is missing.', meta);
   }
 
-  if (
-    !candidate.data ||
-    !Array.isArray(candidate.data.artifacts) ||
-    !Array.isArray(candidate.data.versions) ||
-    !Array.isArray(candidate.data.collections) ||
-    !Array.isArray(candidate.data.tags)
-  ) {
-    return {
-      valid: false,
-      error: 'Backup data structure is incomplete (missing artifacts, versions, collections, or tags).',
-      checksumVerified: false,
-      artifactCount: 0,
-      versionCount: 0,
-      collectionCount: 0,
-      tagCount: 0,
-      duplicateIds: [],
-    };
+  const data = candidate.data;
+  for (const key of ['artifacts', 'versions', 'collections', 'tags'] as const) {
+    if (!Array.isArray(data[key])) {
+      return emptyPreview(`Backup is incomplete: "${key}" is missing or not a list.`, meta);
+    }
+  }
+  if (data.smartRules !== undefined && !Array.isArray(data.smartRules)) {
+    return emptyPreview('Backup is malformed: "smartRules" must be a list.', meta);
+  }
+  if (data.settings !== undefined && (typeof data.settings !== 'object' || data.settings === null)) {
+    return emptyPreview('Backup is malformed: "settings" must be an object.', meta);
   }
 
-  // Validate individual artifact records
-  for (const art of candidate.data.artifacts) {
-    if (
-      !art ||
-      typeof art.id !== 'string' ||
-      typeof art.title !== 'string' ||
-      typeof art.source !== 'string'
-    ) {
-      return {
-        valid: false,
-        error: 'One or more artifact entries in this backup are malformed.',
-        checksumVerified: false,
-        artifactCount: 0,
-        versionCount: 0,
-        collectionCount: 0,
-        tagCount: 0,
-        duplicateIds: [],
-      };
+  const isId = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+
+  // --- record level validation -------------------------------------------------
+  const internalDuplicateIds: string[] = [];
+  const seenArtifactIds = new Set<string>();
+
+  for (const [idx, art] of data.artifacts.entries()) {
+    if (!art || typeof art !== 'object') {
+      return emptyPreview(`Artifact #${idx + 1} is not an object.`, meta);
+    }
+    if (!isId(art.id)) {
+      return emptyPreview(`Artifact #${idx + 1} has no usable id.`, meta);
+    }
+    if (typeof art.title !== 'string' || art.title.trim() === '') {
+      return emptyPreview(`Artifact "${art.id}" has no title.`, meta);
+    }
+    if (typeof art.source !== 'string') {
+      return emptyPreview(`Artifact "${art.title}" has no HTML source.`, meta);
+    }
+    if (art.tags !== undefined && !Array.isArray(art.tags)) {
+      return emptyPreview(`Artifact "${art.title}" has malformed tags.`, meta);
+    }
+    if (seenArtifactIds.has(art.id)) internalDuplicateIds.push(art.id);
+    seenArtifactIds.add(art.id);
+  }
+
+  const seenVersionIds = new Set<string>();
+  const orphanVersionIds: string[] = [];
+  for (const [idx, ver] of data.versions.entries()) {
+    if (!ver || typeof ver !== 'object') {
+      return emptyPreview(`Version #${idx + 1} is not an object.`, meta);
+    }
+    if (!isId(ver.id)) {
+      return emptyPreview(`Version #${idx + 1} has no usable id.`, meta);
+    }
+    if (!isId(ver.artifactId)) {
+      return emptyPreview(`Version "${ver.id}" is not linked to an artifact.`, meta);
+    }
+    if (typeof ver.source !== 'string') {
+      return emptyPreview(`Version "${ver.id}" has no HTML source.`, meta);
+    }
+    if (seenVersionIds.has(ver.id)) internalDuplicateIds.push(ver.id);
+    seenVersionIds.add(ver.id);
+    if (!seenArtifactIds.has(ver.artifactId)) orphanVersionIds.push(ver.id);
+  }
+
+  const backupCollectionIds = new Set<string>();
+  for (const [idx, col] of data.collections.entries()) {
+    if (!col || !isId(col.id) || typeof col.name !== 'string') {
+      return emptyPreview(`Collection #${idx + 1} is malformed.`, meta);
+    }
+    if (backupCollectionIds.has(col.id)) internalDuplicateIds.push(col.id);
+    backupCollectionIds.add(col.id);
+  }
+
+  for (const [idx, tag] of data.tags.entries()) {
+    if (!tag || !isId(tag.id) || typeof tag.name !== 'string') {
+      return emptyPreview(`Tag #${idx + 1} is malformed.`, meta);
     }
   }
 
-  const expectedChecksum = await computeSha256Hex(JSON.stringify(candidate.data));
-  const checksumVerified = Boolean(candidate.checksum && candidate.checksum === expectedChecksum);
-
   const db = getDb();
+  const localCollectionIds = new Set((await db.collections.toArray()).map((c) => c.id));
+  const missingCollectionRefs: string[] = [];
+  for (const art of data.artifacts) {
+    if (
+      typeof art.collectionId === 'string' &&
+      art.collectionId.length > 0 &&
+      !backupCollectionIds.has(art.collectionId) &&
+      !localCollectionIds.has(art.collectionId)
+    ) {
+      missingCollectionRefs.push(art.id);
+    }
+  }
+
+  // --- checksum ----------------------------------------------------------------
+  const checksumActual = await computeSha256Hex(JSON.stringify(data));
+  const checksumVerified = Boolean(candidate.checksum && candidate.checksum === checksumActual);
+
   const existingIds = new Set((await db.artifacts.toArray()).map((a) => a.id));
-  const duplicateIds = candidate.data.artifacts
-    .filter((a) => existingIds.has(a.id))
-    .map((a) => a.id);
+  const duplicateIds = data.artifacts.filter((a) => existingIds.has(a.id)).map((a) => a.id);
+
+  const warnings: string[] = [];
+  if (!checksumVerified) {
+    warnings.push(
+      'SHA-256 checksum does not match this file. It was edited after export or damaged in transfer.'
+    );
+  }
+  if (internalDuplicateIds.length > 0) {
+    warnings.push(
+      `${internalDuplicateIds.length} record id(s) appear twice inside the backup; only the last copy of each is kept.`
+    );
+  }
+  if (orphanVersionIds.length > 0) {
+    warnings.push(
+      `${orphanVersionIds.length} version snapshot(s) point at artifacts that are not in the backup and will be ignored.`
+    );
+  }
+  if (missingCollectionRefs.length > 0) {
+    warnings.push(
+      `${missingCollectionRefs.length} artifact(s) reference a collection that does not exist here; they will be restored unfiled.`
+    );
+  }
+
+  // --- storage headroom --------------------------------------------------------
+  let estimatedBytes: number | undefined;
+  let quotaAvailableBytes: number | undefined;
+  if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+      estimatedBytes = new TextEncoder().encode(rawText).length;
+      if (typeof est.quota === 'number' && typeof est.usage === 'number') {
+        quotaAvailableBytes = Math.max(0, est.quota - est.usage);
+      }
+    } catch {
+      // Quota reporting is best effort.
+    }
+  }
 
   return {
     valid: true,
     checksumVerified,
+    checksumExpected: candidate.checksum,
+    checksumActual,
     exportedAt: candidate.exportedAt,
-    artifactCount: candidate.data.artifacts.length,
-    versionCount: candidate.data.versions.length,
-    collectionCount: candidate.data.collections.length,
-    tagCount: candidate.data.tags.length,
+    appVersion: candidate.appVersion,
+    fileName: meta?.fileName,
+    fileSizeBytes: meta?.fileSizeBytes,
+    // Counts are de-duplicated, so the preview matches what will really land.
+    artifactCount: new Set(data.artifacts.map((a) => a.id)).size,
+    versionCount: new Set(
+      data.versions
+        .filter((v) => new Set(data.artifacts.map((a) => a.id)).has(v.artifactId))
+        .map((v) => v.id)
+    ).size,
+    collectionCount: new Set(data.collections.map((c) => c.id)).size,
+    tagCount: new Set(data.tags.map((t) => t.name.toLowerCase())).size,
+    smartRuleCount: new Set((data.smartRules ?? []).map((r) => r.id)).size,
+    settingsIncluded: Boolean(data.settings),
     duplicateIds,
+    internalDuplicateIds,
+    orphanVersionIds,
+    missingCollectionRefs,
+    warnings,
+    estimatedBytes,
+    quotaAvailableBytes,
     payload: candidate as WorkspaceBackupPayload,
   };
 }
 
+/**
+ * Snapshots the current workspace so a Replace restore can be undone.
+ * Written and committed before the destructive transaction starts.
+ */
+export async function createRecoverySnapshot(label: string): Promise<RecoverySnapshot> {
+  const db = getDb();
+  const payload = await buildWorkspaceBackupPayload({ includeSettings: true });
+  const payloadJson = JSON.stringify(payload);
+  const snapshot: RecoverySnapshot = {
+    id: createId('rec'),
+    label,
+    createdAt: Date.now(),
+    artifactCount: payload.data.artifacts.length,
+    versionCount: payload.data.versions.length,
+    byteSize: new TextEncoder().encode(payloadJson).length,
+    payloadJson,
+  };
+  await db.recoverySnapshots.put(snapshot);
+
+  // Keep the five most recent snapshots so storage cannot grow without bound.
+  const all = await db.recoverySnapshots.orderBy('createdAt').reverse().toArray();
+  for (const stale of all.slice(5)) {
+    await db.recoverySnapshots.delete(stale.id);
+  }
+  return snapshot;
+}
+
+export async function listRecoverySnapshots(): Promise<RecoverySnapshot[]> {
+  const db = getDb();
+  return db.recoverySnapshots.orderBy('createdAt').reverse().toArray();
+}
+
+export async function downloadRecoverySnapshot(snapshotId: string): Promise<void> {
+  const db = getDb();
+  const snapshot = await db.recoverySnapshots.get(snapshotId);
+  if (!snapshot) throw new Error('Recovery snapshot not found.');
+  const stamp = new Date(snapshot.createdAt).toISOString().replace(/[:.]/g, '-');
+  triggerFileDownload(
+    new Blob([snapshot.payloadJson], { type: 'application/json;charset=utf-8' }),
+    `artifex-recovery-${stamp}.json`
+  );
+}
+
+export async function deleteRecoverySnapshot(snapshotId: string): Promise<void> {
+  await getDb().recoverySnapshots.delete(snapshotId);
+}
+
+export interface RestoreResult {
+  mode: RestoreMode;
+  imported: number;
+  replaced: number;
+  skipped: number;
+  removed: number;
+  recoverySnapshotId?: string;
+}
+
+/**
+ * Restores a validated backup.
+ *
+ * merge   - keeps existing records; artifacts resolve per conflict strategy.
+ * replace - removes all local artifacts/versions/collections/tags/rules inside a
+ *           single read-write transaction, then writes the backup. Settings are
+ *           only overwritten when explicitly requested.
+ *
+ * Either way the write happens in one Dexie transaction, so a failure leaves the
+ * previous workspace intact instead of half-restored.
+ */
 export async function restoreWorkspaceBackup(
   payload: WorkspaceBackupPayload,
-  conflictStrategy: ConflictStrategy,
-  options?: { restoreSettings?: boolean }
-): Promise<{ imported: number; skipped: number; replaced: number }> {
+  options: {
+    mode?: RestoreMode;
+    conflictStrategy?: ConflictStrategy;
+    restoreSettings?: boolean;
+    /** Set false when the caller already made a snapshot. */
+    createRecoverySnapshot?: boolean;
+  } = {}
+): Promise<RestoreResult> {
+  const mode: RestoreMode = options.mode ?? 'merge';
+  const conflictStrategy: ConflictStrategy = options.conflictStrategy ?? 'skip';
+  const restoreSettings = Boolean(options.restoreSettings);
   const db = getDb();
+
+  let recoverySnapshotId: string | undefined;
+  if (mode === 'replace' && options.createRecoverySnapshot !== false) {
+    const snapshot = await createRecoverySnapshot('Before replace restore');
+    recoverySnapshotId = snapshot.id;
+  }
+
+  // De-duplicate inside the backup first so id conflicts cannot break the write.
+  const artifacts = new Map<string, Artifact>();
+  for (const art of payload.data.artifacts) artifacts.set(art.id, art);
+  const versionsByArtifact = new Map<string, ArtifactVersion[]>();
+  for (const ver of payload.data.versions) {
+    if (!artifacts.has(ver.artifactId)) continue; // orphan snapshot
+    const list = versionsByArtifact.get(ver.artifactId) ?? [];
+    list.push(ver);
+    versionsByArtifact.set(ver.artifactId, list);
+  }
+  const collections = new Map<string, Collection>();
+  for (const col of payload.data.collections) collections.set(col.id, col);
+  const tags = new Map<string, TagRecord>();
+  for (const tag of payload.data.tags) tags.set(tag.name.toLowerCase(), tag);
+  const rules = new Map<string, SmartCollectionRule>();
+  for (const rule of payload.data.smartRules ?? []) rules.set(rule.id, rule);
+
+  const normalizeArtifact = (art: Artifact, overrides: Partial<Artifact> = {}): Artifact => {
+    const collectionId =
+      art.collectionId && collections.has(art.collectionId) ? art.collectionId : null;
+    return {
+      ...art,
+      ...overrides,
+      collectionId,
+      metadata: buildArtifactMetadata(art.source, art.metadata),
+      thumbnail: art.thumbnail || generateArtifactThumbnail(art.title, art.source),
+    };
+  };
+
   let imported = 0;
-  let skipped = 0;
   let replaced = 0;
+  let skipped = 0;
+  let removed = 0;
 
   await db.transaction(
     'rw',
-    [db.artifacts, db.versions, db.collections, db.tags, db.smartRules, db.settings, db.activities],
+    [
+      db.artifacts,
+      db.versions,
+      db.collections,
+      db.tags,
+      db.smartRules,
+      db.settings,
+      db.activities,
+    ],
     async () => {
-      // Collections & tags (merge without overwriting existing IDs unless missing)
-      for (const col of payload.data.collections) {
-        const exists = await db.collections.get(col.id);
+      if (mode === 'replace') {
+        removed = await db.artifacts.count();
+        await db.artifacts.clear();
+        await db.versions.clear();
+        await db.collections.clear();
+        await db.tags.clear();
+        await db.smartRules.clear();
+      }
+
+      // Collections: replace writes all; merge keeps local records with the same id.
+      for (const col of collections.values()) {
+        const exists = mode === 'merge' ? await db.collections.get(col.id) : undefined;
         if (!exists) await db.collections.put(col);
       }
 
-      const existingTags = new Set(
+      // Tags are de-duplicated case-insensitively by name.
+      const knownTagNames = new Set(
         (await db.tags.toArray()).map((t) => t.name.toLowerCase())
       );
-      for (const tag of payload.data.tags) {
-        if (!existingTags.has(tag.name.toLowerCase())) {
-          await db.tags.put(tag);
-          existingTags.add(tag.name.toLowerCase());
+      for (const tag of tags.values()) {
+        if (!knownTagNames.has(tag.name.toLowerCase())) {
+          const idTaken = await db.tags.get(tag.id);
+          await db.tags.put(idTaken ? { ...tag, id: createId('tag') } : tag);
+          knownTagNames.add(tag.name.toLowerCase());
         }
       }
 
-      if (Array.isArray(payload.data.smartRules)) {
-        for (const rule of payload.data.smartRules) {
-          const exists = await db.smartRules.get(rule.id);
-          if (!exists) await db.smartRules.put(rule);
-        }
+      for (const rule of rules.values()) {
+        const exists = mode === 'merge' ? await db.smartRules.get(rule.id) : undefined;
+        if (!exists) await db.smartRules.put(rule);
       }
 
-      for (const art of payload.data.artifacts) {
-        const existing = await db.artifacts.get(art.id);
-        const artVersions = payload.data.versions.filter((v) => v.artifactId === art.id);
+      for (const art of artifacts.values()) {
+        const artVersions = versionsByArtifact.get(art.id) ?? [];
+        const existing = mode === 'merge' ? await db.artifacts.get(art.id) : undefined;
 
-        if (existing) {
-          if (conflictStrategy === 'skip') {
-            skipped++;
-            continue;
-          }
-          if (conflictStrategy === 'replace') {
-            await db.artifacts.put({
-              ...art,
-              metadata: buildArtifactMetadata(art.source, art.metadata),
-              thumbnail: art.thumbnail || generateArtifactThumbnail(art.title, art.source),
-            });
-            await db.versions.where('artifactId').equals(art.id).delete();
-            if (artVersions.length > 0) await db.versions.bulkPut(artVersions);
-            replaced++;
-            continue;
-          }
-          if (conflictStrategy === 'duplicate') {
-            const newId = createId('art');
-            const remappedVersions = artVersions.map((v) => ({
-              ...v,
-              id: createId('ver'),
-              artifactId: newId,
-            }));
-            await db.artifacts.put({
-              ...art,
-              id: newId,
-              title: `${art.title} (Imported)`,
-              currentVersionId:
-                remappedVersions[remappedVersions.length - 1]?.id ?? null,
-              metadata: buildArtifactMetadata(art.source, art.metadata),
-            });
-            if (remappedVersions.length > 0) {
-              await db.versions.bulkPut(remappedVersions);
-            }
-            imported++;
-            continue;
-          }
-        } else {
-          await db.artifacts.put({
-            ...art,
-            metadata: buildArtifactMetadata(art.source, art.metadata),
-            thumbnail: art.thumbnail || generateArtifactThumbnail(art.title, art.source),
-          });
-          if (artVersions.length > 0) {
-            await db.versions.bulkPut(artVersions);
-          }
+        if (!existing) {
+          await db.artifacts.put(normalizeArtifact(art));
+          if (artVersions.length > 0) await db.versions.bulkPut(artVersions);
           await ensureTagsExist(art.tags || []);
           imported++;
+          continue;
         }
+
+        if (conflictStrategy === 'skip') {
+          skipped++;
+          continue;
+        }
+
+        if (conflictStrategy === 'replace') {
+          await db.artifacts.put(normalizeArtifact(art));
+          await db.versions.where('artifactId').equals(art.id).delete();
+          if (artVersions.length > 0) await db.versions.bulkPut(artVersions);
+          await ensureTagsExist(art.tags || []);
+          replaced++;
+          continue;
+        }
+
+        // 'duplicate': keep the local artifact and import a renamed copy.
+        const newId = createId('art');
+        const remappedVersions = artVersions.map((v) => ({
+          ...v,
+          id: createId('ver'),
+          artifactId: newId,
+        }));
+        const remappedCurrent =
+          remappedVersions.find((v) => v.id && v.versionNumber === artVersions.find((av) => av.id === art.currentVersionId)?.versionNumber)?.id ??
+          remappedVersions[remappedVersions.length - 1]?.id ??
+          null;
+        await db.artifacts.put(
+          normalizeArtifact(art, {
+            id: newId,
+            title: `${art.title} (Imported)`,
+            currentVersionId: remappedCurrent,
+          })
+        );
+        if (remappedVersions.length > 0) await db.versions.bulkPut(remappedVersions);
+        await ensureTagsExist(art.tags || []);
+        imported++;
       }
 
-      if (options?.restoreSettings && payload.data.settings) {
+      if (restoreSettings && payload.data.settings) {
         await db.settings.put({ ...payload.data.settings, id: 'default' });
       }
     }
@@ -415,10 +708,13 @@ export async function restoreWorkspaceBackup(
 
   await logActivity({
     type: 'import',
-    summary: `Restored backup (${imported} imported, ${replaced} replaced, ${skipped} skipped)`,
+    summary:
+      mode === 'replace'
+        ? `Replaced workspace from backup (${imported} artifact${imported === 1 ? '' : 's'} restored, ${removed} removed)`
+        : `Merged backup (${imported} imported, ${replaced} replaced, ${skipped} skipped)`,
   });
 
-  return { imported, skipped, replaced };
+  return { mode, imported, replaced, skipped, removed, recoverySnapshotId };
 }
 
 export async function importHtmlFiles(files: FileList | File[]): Promise<Artifact[]> {

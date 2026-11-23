@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
   Archive,
@@ -9,19 +10,25 @@ import {
   FileArchive,
   FileCode2,
   FileJson,
+  History,
+  RotateCcw,
   ShieldCheck,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, EmptyState } from '@/components/shared/ui';
 import {
+  deleteRecoverySnapshot,
+  downloadRecoverySnapshot,
   exportArtifactsAsZip,
   exportFullWorkspaceBackup,
   exportSingleArtifactHtml,
   importHtmlFiles,
   importZipArchive,
+  listRecoverySnapshots,
+  parseBackupFile,
   restoreWorkspaceBackup,
-  validateAndPreviewWorkspaceBackup,
 } from '@/lib/backup/backupService';
 import { formatBytes, formatRelativeTime } from '@/lib/search/searchEngine';
 import type {
@@ -29,6 +36,8 @@ import type {
   BackupImportPreview,
   BackupRecord,
   ConflictStrategy,
+  RecoverySnapshot,
+  RestoreMode,
   WorkspaceSettings,
 } from '@/types';
 
@@ -53,7 +62,17 @@ export function BackupRestoreView({
   const [importPreview, setImportPreview] = useState<BackupImportPreview | null>(null);
   const [conflictStrategy, setConflictStrategy] = useState<ConflictStrategy>('skip');
   const [restoreSettingsFlag, setRestoreSettingsFlag] = useState(false);
+  const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge');
+  const [checksumAcknowledged, setChecksumAcknowledged] = useState(false);
+  const [replaceAcknowledged, setReplaceAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Live from IndexedDB, so a new snapshot appears without manual refreshing.
+  const snapshots = useLiveQuery(
+    () => listRecoverySnapshots(),
+    [],
+    [] as RecoverySnapshot[]
+  );
 
   const handleExportWorkspace = async () => {
     setBusy(true);
@@ -103,35 +122,105 @@ export function BackupRestoreView({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    setChecksumAcknowledged(false);
+    setReplaceAcknowledged(false);
+    setRestoreMode('merge');
+    setConflictStrategy('skip');
+    setRestoreSettingsFlag(false);
+    setImportPreview(null);
+    setBusy(true);
     try {
-      const text = await file.text();
-      const preview = await validateAndPreviewWorkspaceBackup(text);
+      const preview = await parseBackupFile(file);
       setImportPreview(preview);
       if (!preview.valid) {
-        toast.error(preview.error || 'Backup validation failed.');
+        toast.error(preview.error || 'This file is not a valid ARTIFEX Studio backup.');
+      } else {
+        toast.success(
+          `Backup validated: ${preview.artifactCount} artifact(s), ${preview.versionCount} version(s), ${preview.collectionCount} collection(s).`
+        );
       }
-    } catch {
-      toast.error('Could not read backup file.');
+    } catch (err) {
+      toast.error((err as Error).message || 'Could not read that backup file.');
+    } finally {
+      setBusy(false);
     }
   };
 
+  const canRestore = Boolean(
+    importPreview?.valid &&
+      importPreview.payload &&
+      (importPreview.checksumVerified || checksumAcknowledged) &&
+      (restoreMode === 'merge' || replaceAcknowledged)
+  );
+
   const handleConfirmRestore = async () => {
-    if (!importPreview?.valid || !importPreview.payload) return;
+    if (!importPreview?.valid || !importPreview.payload || !canRestore) return;
     setBusy(true);
     try {
-      const res = await restoreWorkspaceBackup(
-        importPreview.payload,
+      const res = await restoreWorkspaceBackup(importPreview.payload, {
+        mode: restoreMode,
         conflictStrategy,
-        { restoreSettings: restoreSettingsFlag }
-      );
+        restoreSettings: restoreSettingsFlag,
+      });
+      const summary =
+        res.mode === 'replace'
+          ? `Workspace replaced: ${res.imported} artifact(s) restored, ${res.removed} previous record(s) removed.`
+          : `Merge complete: ${res.imported} imported, ${res.replaced} replaced, ${res.skipped} skipped.`;
       toast.success(
-        `Restore complete: ${res.imported} imported, ${res.replaced} replaced, ${res.skipped} skipped.`
+        res.recoverySnapshotId
+          ? `${summary} A recovery snapshot of your previous workspace was saved.`
+          : summary
       );
       setImportPreview(null);
-    } catch {
-      toast.error('Restore failed without corrupting existing data.');
+      setReplaceAcknowledged(false);
+      setChecksumAcknowledged(false);
+    } catch (err) {
+      toast.error(
+        (err as Error).message ||
+          'Restore failed. The transaction rolled back, so your existing workspace is unchanged.'
+      );
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleDownloadSnapshot = async (snapshotId: string) => {
+    try {
+      await downloadRecoverySnapshot(snapshotId);
+      toast.success('Recovery snapshot downloaded.');
+    } catch (err) {
+      toast.error((err as Error).message || 'Could not download that snapshot.');
+    }
+  };
+
+  const handleRestoreSnapshot = async (snapshot: RecoverySnapshot) => {
+    try {
+      const preview = await parseBackupFile(
+        new File([snapshot.payloadJson], `recovery-${snapshot.id}.json`, {
+          type: 'application/json',
+        })
+      );
+      if (!preview.valid) {
+        toast.error(preview.error || 'That recovery snapshot could not be read.');
+        return;
+      }
+      setImportPreview(preview);
+      setRestoreMode('replace');
+      setChecksumAcknowledged(!preview.checksumVerified);
+      setReplaceAcknowledged(false);
+      toast.success('Recovery snapshot loaded into the restore panel.');
+    } catch {
+      toast.error('Could not load that recovery snapshot.');
+    }
+  };
+
+  const handleDeleteSnapshot = async (snapshotId: string) => {
+    try {
+      await deleteRecoverySnapshot(snapshotId);
+      toast.success('Recovery snapshot deleted.');
+    } catch {
+      toast.error('Could not delete that snapshot.');
     }
   };
 
@@ -350,7 +439,7 @@ export function BackupRestoreView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <Button variant="primary" onClick={() => jsonInputRef.current?.click()} disabled={busy}>
               <FileJson className="h-4 w-4" />
-              Restore JSON
+              Import Backup (.json)
             </Button>
             <Button variant="secondary" onClick={() => zipInputRef.current?.click()} disabled={busy}>
               <FileArchive className="h-4 w-4" />
@@ -369,66 +458,160 @@ export function BackupRestoreView({
                 <div className="flex items-start gap-2.5 text-xs text-[var(--status-error)]">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold">Corrupted or Invalid Backup Detected</p>
-                    <p className="mt-1 text-[var(--text-secondary)]">
-                      {importPreview.error}
+                    <p className="font-semibold">Backup rejected</p>
+                    <p className="mt-1 text-[var(--text-secondary)]">{importPreview.error}</p>
+                    <p className="mt-1.5 text-[var(--text-secondary)]">
+                      Nothing was imported. Your existing workspace is unchanged.
                     </p>
                   </div>
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                      <ShieldCheck className="h-4 w-4 text-[var(--status-success)]" />
-                      Backup Structure Validated
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                        <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--status-success)]" />
+                        Backup Structure Validated
+                      </div>
+                      <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">
+                        {importPreview.fileName || 'backup.json'}
+                        {importPreview.fileSizeBytes !== undefined
+                          ? ` · ${formatBytes(importPreview.fileSizeBytes)}`
+                          : ''}
+                        {importPreview.exportedAt
+                          ? ` · exported ${new Date(importPreview.exportedAt).toLocaleString()}`
+                          : ''}
+                        {importPreview.appVersion ? ` · app v${importPreview.appVersion}` : ''}
+                      </p>
                     </div>
                     <span
-                      className={`text-xs font-medium ${
+                      className={`shrink-0 text-right text-xs font-medium ${
                         importPreview.checksumVerified
                           ? 'text-[var(--status-success)]'
                           : 'text-[var(--status-warning)]'
                       }`}
                     >
                       {importPreview.checksumVerified
-                        ? 'SHA-256 Checksum Verified'
-                        : 'Checksum Mismatch (Edited File)'}
+                        ? 'SHA-256 checksum verified'
+                        : 'Checksum mismatch'}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
-                    <div className="rounded-lg bg-[var(--bg-surface)] p-2 border border-[var(--border-subtle)]">
-                      <div className="text-[var(--text-secondary)]">Artifacts</div>
-                      <div className="text-base font-semibold text-[var(--text-primary)]">
-                        {importPreview.artifactCount}
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs tabular-nums">
+                    {(
+                      [
+                        ['Artifacts', importPreview.artifactCount],
+                        ['Versions', importPreview.versionCount],
+                        ['Collections', importPreview.collectionCount],
+                        ['Tags', importPreview.tagCount],
+                        ['Smart rules', importPreview.smartRuleCount ?? 0],
+                        ['Settings', importPreview.settingsIncluded ? 'Yes' : 'No'],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div
+                        key={label}
+                        className="rounded-lg bg-[var(--bg-surface)] p-2 border border-[var(--border-subtle)]"
+                      >
+                        <div className="text-[var(--text-secondary)]">{label}</div>
+                        <div className="text-base font-semibold text-[var(--text-primary)]">
+                          {value}
+                        </div>
                       </div>
-                    </div>
-                    <div className="rounded-lg bg-[var(--bg-surface)] p-2 border border-[var(--border-subtle)]">
-                      <div className="text-[var(--text-secondary)]">Versions</div>
-                      <div className="text-base font-semibold text-[var(--text-primary)]">
-                        {importPreview.versionCount}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-[var(--bg-surface)] p-2 border border-[var(--border-subtle)]">
-                      <div className="text-[var(--text-secondary)]">Collections</div>
-                      <div className="text-base font-semibold text-[var(--text-primary)]">
-                        {importPreview.collectionCount}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-[var(--bg-surface)] p-2 border border-[var(--border-subtle)]">
-                      <div className="text-[var(--text-secondary)]">Tags</div>
-                      <div className="text-base font-semibold text-[var(--text-primary)]">
-                        {importPreview.tagCount}
-                      </div>
-                    </div>
+                    ))}
                   </div>
 
-                  {importPreview.duplicateIds.length > 0 && (
+                  {!importPreview.checksumVerified && (
                     <div className="rounded-lg border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-3 space-y-2 text-xs">
                       <p className="font-semibold text-[var(--status-warning)]">
-                        {importPreview.duplicateIds.length} Duplicate Artifact ID(s) Detected
+                        Checksum does not match this file
+                      </p>
+                      <p className="break-all font-mono text-[10px] text-[var(--text-secondary)]">
+                        expected {importPreview.checksumExpected?.slice(0, 16) || '(none)'}…
+                        {' · '}
+                        actual {importPreview.checksumActual?.slice(0, 16)}…
+                      </p>
+                      <label className="inline-flex items-start gap-2 cursor-pointer text-[var(--text-primary)]">
+                        <input
+                          type="checkbox"
+                          checked={checksumAcknowledged}
+                          onChange={(e) => setChecksumAcknowledged(e.target.checked)}
+                          className="mt-0.5 accent-[var(--accent-primary)]"
+                        />
+                        I understand this file was edited or damaged and want to restore it anyway.
+                      </label>
+                    </div>
+                  )}
+
+                  {(importPreview.warnings?.length ?? 0) > 0 && (
+                    <ul className="space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--text-secondary)]">
+                      {importPreview.warnings?.map((warning) => (
+                        <li key={warning} className="flex items-start gap-1.5">
+                          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-[var(--status-warning)]" />
+                          <span>{warning}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {importPreview.estimatedBytes !== undefined &&
+                    importPreview.quotaAvailableBytes !== undefined &&
+                    importPreview.quotaAvailableBytes < importPreview.estimatedBytes && (
+                      <p className="rounded-lg border border-[var(--status-error)]/40 bg-[var(--status-error)]/10 p-3 text-xs text-[var(--status-error)]">
+                        Not enough browser storage: this backup needs about{' '}
+                        {formatBytes(importPreview.estimatedBytes)} but only{' '}
+                        {formatBytes(importPreview.quotaAvailableBytes)} is free. Free space by
+                        deleting artifacts or exporting, then try again.
+                      </p>
+                    )}
+
+                  {/* Restore mode */}
+                  <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                      How should this backup be applied?
+                    </div>
+                    <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--text-primary)]">
+                      <input
+                        type="radio"
+                        name="restore-mode"
+                        checked={restoreMode === 'merge'}
+                        onChange={() => setRestoreMode('merge')}
+                        className="mt-0.5 accent-[var(--accent-primary)]"
+                      />
+                      <span>
+                        <span className="font-medium">Merge into current workspace</span>
+                        <span className="block text-[var(--text-secondary)]">
+                          Keeps your existing artifacts. Collections and tags are matched by id or
+                          name, versions follow their artifact, and nothing is deleted.
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--text-primary)]">
+                      <input
+                        type="radio"
+                        name="restore-mode"
+                        checked={restoreMode === 'replace'}
+                        onChange={() => setRestoreMode('replace')}
+                        className="mt-0.5 accent-[var(--accent-primary)]"
+                      />
+                      <span>
+                        <span className="font-medium">Replace existing workspace</span>
+                        <span className="block text-[var(--text-secondary)]">
+                          Removes the {artifacts.length} artifact(s) currently stored here and
+                          restores the backup instead. A recovery snapshot of the current workspace
+                          is saved first so you can go back.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
+                  {restoreMode === 'merge' && importPreview.duplicateIds.length > 0 && (
+                    <div className="rounded-lg border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-3 space-y-2 text-xs">
+                      <p className="font-semibold text-[var(--status-warning)]">
+                        {importPreview.duplicateIds.length} artifact id(s) already exist here
                       </p>
                       <p className="text-[var(--text-secondary)]">
-                        Existing artifacts will never be silently overwritten. Choose how to resolve conflicts:
+                        Existing artifacts are never silently overwritten. Choose how to resolve
+                        them:
                       </p>
                       <div className="flex flex-wrap gap-3 text-[var(--text-primary)]">
                         {(
@@ -438,7 +621,10 @@ export function BackupRestoreView({
                             ['replace', 'Replace existing'],
                           ] as const
                         ).map(([val, label]) => (
-                          <label key={val} className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <label
+                            key={val}
+                            className="inline-flex items-center gap-1.5 cursor-pointer"
+                          >
                             <input
                               type="radio"
                               name="conflict-strategy"
@@ -453,7 +639,7 @@ export function BackupRestoreView({
                     </div>
                   )}
 
-                  {importPreview.payload?.data.settings && (
+                  {importPreview.settingsIncluded && (
                     <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
                       <input
                         type="checkbox"
@@ -465,13 +651,40 @@ export function BackupRestoreView({
                     </label>
                   )}
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    <Button size="sm" variant="outline" onClick={() => setImportPreview(null)}>
-                      Cancel
+                  {restoreMode === 'replace' && (
+                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--status-error)]/40 bg-[var(--status-error)]/10 p-3 text-xs text-[var(--text-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={replaceAcknowledged}
+                        onChange={(e) => setReplaceAcknowledged(e.target.checked)}
+                        className="mt-0.5 accent-[var(--accent-primary)]"
+                      />
+                      I understand every artifact, version, collection and tag currently in this
+                      browser will be replaced by the backup.
+                    </label>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setImportPreview(null);
+                        setChecksumAcknowledged(false);
+                        setReplaceAcknowledged(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Cancel restore
                     </Button>
-                    <Button size="sm" variant="primary" onClick={handleConfirmRestore} disabled={busy}>
+                    <Button
+                      size="sm"
+                      variant={restoreMode === 'replace' ? 'danger' : 'primary'}
+                      onClick={handleConfirmRestore}
+                      disabled={busy || !canRestore}
+                    >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Confirm Restore
+                      {restoreMode === 'replace' ? 'Replace & Restore' : 'Confirm Restore'}
                     </Button>
                   </div>
                 </>
@@ -481,10 +694,78 @@ export function BackupRestoreView({
 
           {!importPreview && (
             <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-xs text-[var(--text-secondary)]">
-              Select a workspace backup <span className="font-mono">.json</span> file to preview contents, verify SHA-256 checksum integrity, and resolve any ID conflicts before restoring.
+              Pick a workspace backup <span className="font-mono">.json</span> file to preview its contents, verify the SHA-256 checksum, and choose between merging into or replacing this workspace before anything is written.
             </div>
           )}
         </div>
+      </div>
+
+      {/* Recovery Snapshots */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            Recovery Snapshots
+          </h2>
+          <span className="text-xs text-[var(--text-secondary)]">
+            Automatic pre-restore copies of this workspace, kept locally (max 5)
+          </span>
+        </div>
+        {snapshots.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-center text-xs text-[var(--text-secondary)]">
+            No recovery snapshots yet. One is captured automatically before every
+            <span className="font-medium text-[var(--text-primary)]"> Replace </span>
+            restore, and you can download or restore it at any time.
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
+            {snapshots.map((snapshot) => (
+              <div
+                key={snapshot.id}
+                className="flex flex-wrap items-center justify-between gap-3 p-3.5"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <History className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-secondary)]" />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-[var(--text-primary)]">
+                      {snapshot.label}
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      {new Date(snapshot.createdAt).toLocaleString()} ({formatRelativeTime(snapshot.createdAt)}) ·{' '}
+                      {snapshot.artifactCount} artifact(s) · {snapshot.versionCount} version(s) ·{' '}
+                      {formatBytes(snapshot.byteSize)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => handleDownloadSnapshot(snapshot.id)}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleRestoreSnapshot(snapshot)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Load
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDeleteSnapshot(snapshot.id)}
+                    aria-label={`Delete recovery snapshot ${snapshot.label}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Backup History Table */}

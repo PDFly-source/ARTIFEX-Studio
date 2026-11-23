@@ -13,3 +13,6 @@ coverage/
 # Next.js build cache
 .next/
 next-env.d.ts.bak
+
+# TypeScript incremental build info
+*.tsbuildinfo
