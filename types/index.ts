@@ -23,6 +23,7 @@ export type WorkspaceScreen =
   | 'storage'
   | 'privacy'
   | 'trash'
+  | 'gifts'
   | 'settings';
 
 export interface ArtifactMetadata {

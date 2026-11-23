@@ -13,6 +13,7 @@ import type {
   TrashItem,
   WorkspaceSettings,
 } from '@/types';
+import type { GiftProject } from '@/types/gift';
 
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
   id: 'default',
@@ -55,6 +56,7 @@ export class ArtifexDatabase extends Dexie {
   smartRules!: Table<SmartCollectionRule, string>;
   sessionDrafts!: Table<SessionDraft, string>;
   recoverySnapshots!: Table<RecoverySnapshot, string>;
+  giftProjects!: Table<GiftProject, string>;
 
   constructor() {
     super('ArtifexStudioDB');
@@ -77,6 +79,12 @@ export class ArtifexDatabase extends Dexie {
     // v2: pre-restore recovery snapshots (safe replace + undo history).
     this.version(2).stores({
       recoverySnapshots: 'id, createdAt',
+    });
+
+    // v3: Gift & Surprise Studio projects. A new table only — existing artifact,
+    // version, collection and backup data is left exactly as it was.
+    this.version(3).stores({
+      giftProjects: 'id, title, templateId, updatedAt, isFavorite, collection, *tags',
     });
   }
 }

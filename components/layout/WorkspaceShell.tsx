@@ -13,6 +13,7 @@ import {
   Download,
   FileCode2,
   FolderKanban,
+  Gift,
   HardDrive,
   Heart,
   History,
@@ -56,14 +57,20 @@ import {
   ModalDialog,
   WorkspaceErrorBoundary,
 } from '@/components/shared/ui';
+import { GiftPersonalizer } from '@/components/gift/GiftPersonalizer';
+import { GiftShareModal } from '@/components/gift/GiftShareModal';
+import { GiftStudioView } from '@/components/gift/GiftStudioView';
 import { VersionHistoryView } from '@/components/versions/VersionHistoryView';
 import { usePWA } from '@/hooks/usePWA';
 import { withBasePath } from '@/lib/basePath';
 import { HTML5_STARTER_SOURCE } from '@/lib/utils/starterTemplate';
 import { exportFullWorkspaceBackup } from '@/lib/backup/backupService';
 import { DEFAULT_SETTINGS, getDb } from '@/lib/db/database';
+import { renderGiftDocument } from '@/lib/gift/render';
+import { createEmptyGiftProject, listGiftProjects } from '@/lib/gift/giftService';
 import {
   clearSessionDraft,
+  createArtifact,
   createId,
   getAllSessionDrafts,
   getSettings,
@@ -72,6 +79,7 @@ import {
   updateSettings,
 } from '@/lib/storage/workspaceService';
 import { writeLocalPrefs } from '@/lib/preferences/localPrefs';
+import type { GiftProject, GiftTemplateId } from '@/types/gift';
 import type {
   Artifact,
   SessionDraft,
@@ -110,6 +118,11 @@ export function WorkspaceShell() {
   const [versionArtifactId, setVersionArtifactId] = useState<string | null>(null);
   const [inspectorArtifactId, setInspectorArtifactId] = useState<string | null>(null);
   const [shareArtifact, setShareArtifact] = useState<Artifact | null>(null);
+
+  // Gift & Surprise Studio state
+  const [giftMode, setGiftMode] = useState<'studio' | 'personalize'>('studio');
+  const [activeGiftProject, setActiveGiftProject] = useState<GiftProject | null>(null);
+  const [giftShareProject, setGiftShareProject] = useState<GiftProject | null>(null);
 
   // Multi-tab studio state
   const [tabs, setTabs] = useState<WorkspaceTab[]>(() => [makeBlankTab()]);
@@ -209,6 +222,13 @@ export function WorkspaceShell() {
       [],
       []
     ) || [];
+
+  const giftCount =
+    useLiveQuery(
+      async () => (typeof window === 'undefined' ? 0 : (await listGiftProjects()).length),
+      [],
+      0
+    ) || 0;
 
   // Sync theme & accent to <html>
   useEffect(() => {
@@ -365,6 +385,43 @@ export function WorkspaceShell() {
     }
   }, []);
 
+  const handleCreateGift = useCallback((templateId: GiftTemplateId) => {
+    setActiveGiftProject(createEmptyGiftProject(templateId));
+    setGiftMode('personalize');
+    setScreen('gifts');
+    setMobileDrawerOpen(false);
+  }, []);
+
+  const handleEditGift = useCallback((project: GiftProject) => {
+    setActiveGiftProject(project);
+    setGiftMode('personalize');
+    setScreen('gifts');
+    setMobileDrawerOpen(false);
+  }, []);
+
+  const handleGiftSaved = useCallback((project: GiftProject) => {
+    setActiveGiftProject(project);
+  }, []);
+
+  const handleGiftToStudio = useCallback(
+    async (project: GiftProject) => {
+      try {
+        const artifact = await createArtifact({
+          title: project.customTitle || project.title,
+          description: `Gift experience (${project.templateId}) exported from Gift & Surprise Studio.`,
+          source: renderGiftDocument(project, { standalone: true }),
+          collectionId: null,
+          tags: ['gift', project.templateId],
+          kind: 'import',
+        });
+        handleOpenInStudio(artifact);
+      } catch {
+        // Surfaces through the toast system in the caller; keep the shell stable.
+      }
+    },
+    [handleOpenInStudio]
+  );
+
   const handleUpdateTab = useCallback(
     (tabId: string, patch: Partial<WorkspaceTab>) => {
       setTabs((prev) =>
@@ -451,6 +508,7 @@ export function WorkspaceShell() {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'studio', label: 'Create Artifact', icon: Code2 },
     { id: 'library', label: 'Artifact Library', icon: FileCode2, count: artifacts.length },
+    { id: 'gifts', label: 'Gift Studio', icon: Gift, count: giftCount },
     { id: 'favorites', label: 'Favorites', icon: Heart, count: artifacts.filter((a) => a.isFavorite).length },
     { id: 'collections', label: 'Collections', icon: FolderKanban, count: collections.length },
     { id: 'versions', label: 'Version History', icon: History },
@@ -970,6 +1028,28 @@ export function WorkspaceShell() {
 
                 {screen === 'trash' && <TrashView trash={trash} />}
 
+                {screen === 'gifts' &&
+                  (giftMode === 'personalize' && activeGiftProject ? (
+                    <GiftPersonalizer
+                      key={activeGiftProject.id}
+                      project={activeGiftProject}
+                      onCancel={() => {
+                        setGiftMode('studio');
+                        setActiveGiftProject(null);
+                      }}
+                      onSaved={handleGiftSaved}
+                      onShare={(project) => setGiftShareProject(project)}
+                      onOpenInStudio={handleGiftToStudio}
+                    />
+                  ) : (
+                    <GiftStudioView
+                      onCreate={handleCreateGift}
+                      onEdit={handleEditGift}
+                      onShare={(project) => setGiftShareProject(project)}
+                      onOpenInStudio={handleGiftToStudio}
+                    />
+                  ))}
+
                 {screen === 'settings' && (
                   <SettingsView
                     settings={settings}
@@ -988,15 +1068,16 @@ export function WorkspaceShell() {
           </WorkspaceErrorBoundary>
         </main>
 
-        {/* Mobile Bottom Navigation Bar (Exact 4 destinations: Home, Library, Create, Settings) */}
+        {/* Mobile Bottom Navigation Bar (Home, Library, Gifts, Create, Settings) */}
         <nav
           aria-label="Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md lg:hidden pb-safe"
+          className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md lg:hidden pb-safe"
         >
           {(
             [
               ['dashboard', 'Home', Home],
               ['library', 'Library', FileCode2],
+              ['gifts', 'Gifts', Gift],
               ['studio', 'Create', Code2],
               ['settings', 'Settings', Settings],
             ] as Array<[WorkspaceScreen, string, React.ComponentType<{ className?: string }>]>
@@ -1040,6 +1121,13 @@ export function WorkspaceShell() {
         artifact={shareArtifact}
         open={Boolean(shareArtifact)}
         onOpenChange={(o) => !o && setShareArtifact(null)}
+      />
+
+      {/* Gift share & capsule modal */}
+      <GiftShareModal
+        open={Boolean(giftShareProject)}
+        onOpenChange={(o) => !o && setGiftShareProject(null)}
+        project={giftShareProject}
       />
 
       {/* iOS Safari Install Guide */}

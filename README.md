@@ -107,3 +107,26 @@ types/          Shared TypeScript types
 public/         Icons, manifest assets, service worker
 .github/        Pages deployment workflow
 ```
+
+## Gift & Surprise Studio
+
+`/gifts` adds a second product surface next to HTML5 artifacts: a no-code gift
+personalizer, six interactive templates, and a backend-free sharing format.
+
+- **Projects** live in their own IndexedDB table (`giftProjects`, Dexie v3) and
+  are never mixed into the artifact library. Any gift can still be opened in the
+  normal editor as a standalone HTML artifact.
+- **Sharing** uses a URL fragment (`#gift=<version>.<encoding>.<payload>`), so the
+  payload never reaches the static host in a request. Payloads are JSON,
+  compressed with `CompressionStream` when available, then Base64URL encoded.
+  Oversized gifts fall back to standalone HTML or ZIP export.
+- **Encryption** (optional) derives an AES-GCM key from a passphrase with PBKDF2
+  (SHA-256, 210k iterations, random salt + IV). The passphrase is never stored and
+  never placed in the URL.
+- **Expiry and one-view** are honest, browser-local features: expiry is checked
+  against the device clock and one-view uses device-local storage, so both can be
+  bypassed by another browser, cleared site data, or a changed clock.
+- **Media** is processed locally (canvas resize, WebP/JPEG, MediaRecorder). Nothing
+  is uploaded, and microphone access is only requested after an explicit action.
+
+Tests: `npx esbuild tests/gift.selftest.ts --bundle --platform=node --format=esm --alias:@=./ --outfile=/tmp/gift.selftest.mjs && node /tmp/gift.selftest.mjs`
