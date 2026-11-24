@@ -10,6 +10,7 @@ import {
 } from '@/lib/gift/payload';
 import { decryptGiftPayload, isEncryptedToken, parseEncryptedEnvelope } from '@/lib/gift/crypto';
 import { renderGiftDocument } from '@/lib/gift/render';
+import { GIFT_CHANNEL } from '@/lib/gift/runtime';
 import { getTemplateMeta } from '@/lib/gift/templates';
 import {
   getGiftViewRecord,
@@ -18,7 +19,21 @@ import {
 } from '@/lib/gift/giftService';
 import { Button, Input } from '@/components/shared/ui';
 
-type Stage = 'loading' | 'decoding' | 'passphrase' | 'ready' | 'sealed' | 'error';
+type Stage = 'loading' | 'decoding' | 'passphrase' | 'welcome' | 'ready' | 'sealed' | 'error';
+
+/**
+ * The only messages the gift document is allowed to send back. Anything else is
+ * dropped, so a crafted payload cannot drive the receiver UI.
+ */
+const ALLOWED_GIFT_EVENTS = new Set([
+  'ready',
+  'completed',
+  'box-opened',
+  'candle-out',
+  'envelope-opened',
+  'hunt-complete',
+  'answered',
+]);
 
 interface ReceiverError {
   title: string;
@@ -82,7 +97,9 @@ export function GiftReceiver({ onExit }: { onExit: () => void }) {
   const [unlocking, setUnlocking] = useState(false);
   const [passphraseError, setPassphraseError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [giftEvent, setGiftEvent] = useState<string | null>(null);
   const markedRef = useRef(false);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const token = initial.token;
 
   /* ------------------------------------------------------------ decode stage */
@@ -105,17 +122,23 @@ export function GiftReceiver({ onExit }: { onExit: () => void }) {
       return;
     }
 
+    // Stop at the welcome screen: one-view is only consumed when the recipient
+    // actually opens the gift, not when the link is merely decoded.
     setPayload(next);
-    setStage('ready');
-
-    if (next.oneView && !markedRef.current) {
-      markedRef.current = true;
-      markGiftViewed(next.id, next.oneViewSeconds ?? null);
-    }
-    if (next.oneView && next.oneViewSeconds) {
-      setRemaining(next.oneViewSeconds);
-    }
+    setStage('welcome');
   }, []);
+
+  const openGift = useCallback(() => {
+    if (!payload) return;
+    if (payload.oneView && !markedRef.current) {
+      markedRef.current = true;
+      markGiftViewed(payload.id, payload.oneViewSeconds ?? null);
+    }
+    if (payload.oneView && payload.oneViewSeconds) {
+      setRemaining(payload.oneViewSeconds);
+    }
+    setStage('ready');
+  }, [payload]);
 
   useEffect(() => {
     if (stageState !== 'decoding' || !token) return;
@@ -140,6 +163,24 @@ export function GiftReceiver({ onExit }: { onExit: () => void }) {
       cancelled = true;
     };
   }, [stageState, token, acceptPayload]);
+
+  /* --------------------------------------------- gift → receiver messaging */
+  useEffect(() => {
+    if (stageState !== 'ready') return;
+    const handler = (event: MessageEvent) => {
+      const frame = iframeRef.current;
+      // Only the gift frame we rendered may talk to this window.
+      if (!frame || event.source !== frame.contentWindow) return;
+      const data = event.data as { channel?: unknown; type?: unknown; detail?: unknown } | null;
+      if (!data || typeof data !== 'object') return;
+      if (data.channel !== GIFT_CHANNEL) return;
+      if (typeof data.type !== 'string' || !ALLOWED_GIFT_EVENTS.has(data.type)) return;
+      if (data.detail !== undefined && data.detail !== null && typeof data.detail !== 'object') return;
+      setGiftEvent(data.type);
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [stageState]);
 
   /* ------------------------------------------------------- one-view counter */
   useEffect(() => {
@@ -301,8 +342,52 @@ export function GiftReceiver({ onExit }: { onExit: () => void }) {
           </Center>
         )}
 
+        {stage === 'welcome' && project && (
+          <Center>
+            <div className="w-full max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-primary)]/15">
+                <Heart className="h-6 w-6 text-[var(--accent-primary)]" />
+              </span>
+              <p className="mt-3 text-[11px] uppercase tracking-[0.2em] text-[var(--text-secondary)]">
+                A special digital surprise
+              </p>
+              <h1 className="mt-1 text-xl font-semibold text-[var(--text-primary)]">
+                {project.recipientName ? `For ${project.recipientName}` : project.customTitle || project.title}
+              </h1>
+              {project.senderName && (
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">From {project.senderName}</p>
+              )}
+              <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {getTemplateMeta(project.templateId).name} · opened on this device, no account needed.
+              </p>
+              <Button variant="primary" className="mt-4 w-full" onClick={openGift} autoFocus>
+                Open your gift
+              </Button>
+              <div className="mt-3 space-y-1 text-left text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                {payload?.expiresAt && (
+                  <p>
+                    This gift is set to expire on {new Date(payload.expiresAt).toLocaleString()}. Expiry is
+                    checked against your device clock, so it is best-effort rather than server-enforced.
+                  </p>
+                )}
+                {payload?.oneView && (
+                  <p>
+                    One-view mode: this gift opens once in this browser
+                    {payload.oneViewSeconds ? ` and stays visible for ${payload.oneViewSeconds} seconds` : ''}.
+                    The record lives only on this device.
+                  </p>
+                )}
+                {!payload?.expiresAt && !payload?.oneView && (
+                  <p>This gift has no expiry and no view limit set by the sender.</p>
+                )}
+              </div>
+            </div>
+          </Center>
+        )}
+
         {stage === 'ready' && (
           <iframe
+            ref={iframeRef}
             title={project?.title ?? 'Gift'}
             srcDoc={giftHtml}
             sandbox="allow-scripts allow-popups"
@@ -310,6 +395,20 @@ export function GiftReceiver({ onExit }: { onExit: () => void }) {
           />
         )}
       </main>
+
+      {stage === 'ready' && giftEvent === 'completed' && (
+        <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+          <div className="mx-auto flex max-w-sm items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-success)]" />
+              Gift finished.
+            </span>
+            <Button size="sm" variant="ghost" onClick={exit}>
+              Close
+            </Button>
+          </div>
+        </div>
+      )}
 
       {stage === 'ready' && project?.branding.watermark && (
         <footer className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-center text-[10px] text-[var(--text-secondary)]">

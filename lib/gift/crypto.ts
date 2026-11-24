@@ -2,7 +2,10 @@ import type { GiftEnvelopePayload, GiftPayload } from '@/types/gift';
 import {
   base64UrlToBytes,
   bytesToBase64Url,
+  compressString,
+  decompressString,
   PAYLOAD_SCHEMA_VERSION,
+  supportsCompression,
   validatePayload,
 } from '@/lib/gift/payload';
 
@@ -16,6 +19,11 @@ import {
  *
  * This protects the payload itself. It cannot stop a recipient from copying
  * content after they unlock it, and it is not a substitute for HTTPS.
+ *
+ * Phase 3 compresses the plaintext before encrypting it (deflate-raw), so an
+ * encrypted link carries roughly the same data as an unencrypted one. The
+ * envelope records that with `z`, and links created before Phase 3 still open
+ * because the flag is optional.
  */
 
 export const PBKDF2_ITERATIONS = 210_000;
@@ -79,7 +87,20 @@ export async function encryptGiftPayload(
   const iv = cryptoApi.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(passphrase, salt, PBKDF2_ITERATIONS);
 
-  const plaintext = new TextEncoder().encode(JSON.stringify(payload));
+  const json = JSON.stringify(payload);
+  let plaintext: Uint8Array = new TextEncoder().encode(json);
+  let compressed = false;
+  if (supportsCompression()) {
+    try {
+      plaintext = await compressString(json);
+      compressed = true;
+    } catch {
+      // Compression is an optimisation: fall back to raw UTF-8 bytes.
+      plaintext = new TextEncoder().encode(json);
+      compressed = false;
+    }
+  }
+
   const cipher = await cryptoApi.subtle.encrypt(
     { name: 'AES-GCM', iv: iv as unknown as BufferSource },
     key,
@@ -94,6 +115,7 @@ export async function encryptGiftPayload(
     salt: toBase64(salt),
     iv: toBase64(iv),
     ct: toBase64(new Uint8Array(cipher)),
+    ...(compressed ? { z: true } : {}),
   };
 
   const token = `${PAYLOAD_SCHEMA_VERSION}.${ENCODING_ENCRYPTED}.${toBase64(
@@ -124,7 +146,7 @@ export function parseEncryptedEnvelope(token: string): GiftEnvelopePayload | nul
     ) {
       return null;
     }
-    return {
+    const envelope: GiftEnvelopePayload = {
       v: PAYLOAD_SCHEMA_VERSION,
       alg: 'AES-GCM',
       kdf: 'PBKDF2-SHA256',
@@ -132,7 +154,16 @@ export function parseEncryptedEnvelope(token: string): GiftEnvelopePayload | nul
       salt: parsed.salt,
       iv: parsed.iv,
       ct: parsed.ct,
+      ...(parsed.z === true ? { z: true } : {}),
     };
+    // Structural check before any key derivation: a wrong salt/IV length or a
+    // ciphertext shorter than the GCM tag cannot be a valid envelope, so the
+    // receiver reports "damaged" instead of blaming the passphrase.
+    const salt = base64UrlToBytes(envelope.salt);
+    const iv = base64UrlToBytes(envelope.iv);
+    const ct = base64UrlToBytes(envelope.ct);
+    if (salt.byteLength !== 16 || iv.byteLength !== 12 || ct.byteLength < 17) return null;
+    return envelope;
   } catch {
     return null;
   }
@@ -168,7 +199,8 @@ export async function decryptGiftPayload(
       key,
       base64UrlToBytes(envelope.ct) as unknown as BufferSource
     );
-    const json = new TextDecoder().decode(new Uint8Array(plaintext));
+    const bytes = new Uint8Array(plaintext);
+    const json = envelope.z ? await decompressString(bytes) : new TextDecoder().decode(bytes);
     const payload = validatePayload(JSON.parse(json));
     if (!payload) {
       return {

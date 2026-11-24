@@ -208,5 +208,10 @@ export interface GiftEnvelopePayload {
   salt: string;
   iv: string;
   ct: string;
+  /**
+   * Present and true when the plaintext was deflate-compressed before it was
+   * encrypted. Older links omit it and decrypt as plain JSON.
+   */
+  z?: boolean;
   v: 2;
 }

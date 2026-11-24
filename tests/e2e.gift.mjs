@@ -123,6 +123,20 @@ async function typeInto(page, placeholder, value) {
   await page.type(selector, value);
 }
 
+/** Phase 3 added a welcome screen; open it before inspecting the gift. */
+async function openReceiverGift(page) {
+  const clicked = await page.evaluate(() => {
+    const button = Array.from(document.querySelectorAll('button')).find((node) =>
+      (node.textContent || '').includes('Open your gift')
+    );
+    if (!button) return false;
+    button.click();
+    return true;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  return clicked;
+}
+
 async function frameText(page) {
   const frames = page.frames().filter((frame) => frame !== page.mainFrame());
   let text = '';
@@ -312,6 +326,7 @@ async function run() {
     const receiverText = await receiver.evaluate(() => document.body.innerText);
     check('receiver mode hides the editor', !receiverText.includes('Workspace Tools') && !receiverText.includes('New Artifact'));
     check('receiver shows the gift title', /Will you be mine|E2E Gift/i.test(receiverText));
+    await openReceiverGift(receiver);
     const giftText = await frameText(receiver);
     check('gift renders in receiver mode', giftText.includes('Aria'), giftText.slice(0, 120));
 
@@ -433,6 +448,7 @@ async function run() {
       await passInput.type('artifex-test-2026');
       await clickText(encPage, 'Unlock');
       await new Promise((resolve) => setTimeout(resolve, 3000));
+      await openReceiverGift(encPage);
       const okText = await frameText(encPage);
       check('correct passphrase unlocks the gift', okText.includes('Aria'), okText.slice(0, 120));
     }
@@ -509,6 +525,7 @@ async function run() {
     await guest.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
     await guest.goto(bdayUrl, { waitUntil: 'networkidle2' });
     await new Promise((resolve) => setTimeout(resolve, 2500));
+    await openReceiverGift(guest);
     const bFrame = guest.frames().find((frame) => frame !== guest.mainFrame());
     check('birthday gift renders', Boolean(bFrame));
     if (bFrame) {

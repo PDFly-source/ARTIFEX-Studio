@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { GiftReceiver } from '@/components/gift/GiftReceiver';
-import { extractGiftToken } from '@/lib/gift/payload';
+import { FRAGMENT_PREFIX, extractGiftToken } from '@/lib/gift/payload';
 import { withBasePath } from '@/lib/basePath';
 
 /**
@@ -19,7 +19,10 @@ export function AppRoot() {
 
   useEffect(() => {
     const resolve = () => {
-      setMode(extractGiftToken(window.location.hash) ? 'gift' : 'app');
+      // Any `#gift=` fragment opens the receiver, including a damaged or empty
+      // one: landing in the dashboard would hide the problem from the recipient.
+      const hash = window.location.hash.replace(/^#/, '');
+      setMode(hash.startsWith(FRAGMENT_PREFIX) ? 'gift' : 'app');
     };
     resolve();
     window.addEventListener('hashchange', resolve);

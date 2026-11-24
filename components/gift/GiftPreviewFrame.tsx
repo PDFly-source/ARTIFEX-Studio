@@ -34,9 +34,15 @@ export function GiftPreviewFrame({
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      const data = event.data as { channel?: string; type?: string } | null;
-      if (!data || data.channel !== GIFT_CHANNEL) return;
-      if (typeof data.type !== 'string') return;
+      // The message must come from the exact frame we rendered, not any other
+      // window on the page, and it must match the documented schema.
+      const frame = iframeRef.current;
+      if (!frame || event.source !== frame.contentWindow) return;
+      const data = event.data as { channel?: string; type?: string; detail?: unknown } | null;
+      if (!data || typeof data !== 'object') return;
+      if (data.channel !== GIFT_CHANNEL) return;
+      if (typeof data.type !== 'string' || data.type.length > 40) return;
+      if (data.detail !== undefined && data.detail !== null && typeof data.detail !== 'object') return;
       if (data.type === 'ready') setReadyFor(srcDoc);
       onEvent?.(data.type);
     };

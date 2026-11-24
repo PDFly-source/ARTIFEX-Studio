@@ -185,15 +185,56 @@ without touching HTML:
   `allow-scripts` and no `allow-same-origin`, so gift content never reaches the
   app's IndexedDB, storage or DOM.
 
+### Phase 3 — Magic links, receiver mode & privacy engine
+
+Phase 3 completes the sharing engine. Everything still runs in the browser.
+
+- **Receiver mode.** Any `#gift=` fragment opens a full-screen experience instead
+  of the workspace, including a damaged or empty one, so a broken link shows a
+  clear error rather than dropping the recipient into the dashboard. The flow is
+  welcome screen (recipient, sender, expiry, one-view notice) → open → gift, with
+  loading, invalid-link, expired-link, wrong-passphrase, corrupted-payload and
+  sealed screens, plus an exit control that clears the fragment.
+- **Magic links.** Payloads live in the URL fragment, deflate-compressed with
+  `CompressionStream` when available and Base64URL encoded. The decoder is strict:
+  version, encoding marker, base64 alphabet, JSON shape, schema fields and a
+  decoded-size ceiling are all checked before anything renders. Over the link
+  limit the creator is offered standalone HTML or ZIP, and media is never
+  silently dropped.
+- **Encryption.** PBKDF2-SHA256 (210k iterations) derives an AES-GCM-256 key from
+  the passphrase; salt (16 bytes) and IV (12 bytes) are fresh for every export.
+  The plaintext is compressed *before* encryption, so private links stay close in
+  size to public ones. A structurally damaged envelope (wrong salt/IV length,
+  truncated ciphertext) is reported as damaged instead of pretending the
+  passphrase was wrong. The passphrase is never stored and never placed in the URL.
+- **Expiry.** `never`, `24h`, `3d`, `7d` and a custom timestamp are stored as an
+  explicit epoch millisecond in the payload and shown to both creator and
+  recipient. Enforcement is client-side and best-effort: a device clock or local
+  code can bypass it, and the UI says so.
+- **One-view.** A device-local record in `localStorage` marks the first open,
+  optionally starts the creator's countdown, and seals the gift on the next load.
+  It is per browser and per device; clearing site data, forwarding the link or
+  opening it elsewhere bypasses it. Nothing claims global revocation.
+- **QR share card.** The card encodes the real share URL (never a placeholder),
+  and both PNG and SVG downloads are available next to copy, native share and a
+  print-friendly layout. The Phase 3 suite decodes the downloaded PNG and asserts
+  it scans back to the exact link.
+- **Isolation.** Gift documents render in a sandboxed iframe with
+  `allow-scripts` and no `allow-same-origin`, so they cannot touch IndexedDB,
+  storage or the parent DOM. Messages are accepted only from that exact frame and
+  only when they match the documented channel and event schema.
+
 ### Tests
 
 ```bash
 npm run test:unit        # pure logic: payload, crypto, rendering, migrations
 npm run test:migration   # real Dexie v3 -> v4 upgrade on fake-indexeddb
 npm run test:phase2      # Phase 2: XSS matrix, six templates, export validation
+npm run test:phase3      # Phase 3: encoding, encryption, expiry, one-view, QR
 npm run test:e2e         # Phase 1 browser suite against the static export
 npm run test:e2e:phase2  # per-template Phase 2 browser suite
-npm test                 # all five, in order
+npm run test:e2e:phase3  # receiver mode, encryption, expiry, one-view, QR scans
+npm test                 # all seven, in order
 ```
 
 `npm run test:e2e` serves `out/` and drives a local Chrome through
@@ -209,3 +250,10 @@ preview, interact, save, export, then opens each exported file from disk to prov
 it renders offline, responds to its controls, carries its media and has no
 horizontal overflow at 390 px. It also covers hostile input through the real UI,
 empty optional fields, ZIP contents and the export-check panel.
+
+`npm run test:e2e:phase3` opens real generated links in fresh browser contexts:
+valid, empty, corrupted, truncated and unsupported-version links, the encrypted
+flow with a wrong and then correct passphrase, an expired gift, a one-view gift
+across a reload and across separate storage, the sandbox boundary (no IndexedDB,
+no parent DOM), a downloaded PNG QR decoded back to the exact URL, an SVG card,
+and the receiver at 390 px.
