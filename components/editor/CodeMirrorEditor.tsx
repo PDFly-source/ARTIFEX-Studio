@@ -41,6 +41,8 @@ import { oneDark } from '@codemirror/theme-one-dark';
 export interface CodeMirrorEditorHandle {
   openSearch: () => void;
   focus: () => void;
+  /** Insert text at every current selection, as one undoable transaction. */
+  insertText: (text: string) => void;
 }
 
 interface CodeMirrorEditorProps {
@@ -155,6 +157,14 @@ export const CodeMirrorEditor = React.forwardRef<
       },
       focus() {
         viewRef.current?.focus();
+      },
+      insertText(text: string) {
+        const view = viewRef.current;
+        if (!view || !text) return;
+        // replaceSelection handles every selection range, and dispatching keeps
+        // the change inside CodeMirror's history so undo/redo still works.
+        view.dispatch(view.state.replaceSelection(text));
+        view.focus();
       },
     }));
 

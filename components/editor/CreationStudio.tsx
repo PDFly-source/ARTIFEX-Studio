@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardPaste,
@@ -29,6 +29,11 @@ import {
   type CodeMirrorEditorHandle,
 } from '@/components/editor/CodeMirrorEditor';
 import { SandboxedPreview } from '@/components/preview/SandboxedPreview';
+import { QuickSymbolBar } from '@/components/editor/QuickSymbolBar';
+import { QuickStartGallery } from '@/components/onboarding/QuickStartGallery';
+import { completeOnboarding, markOnboardingSeen, readOnboarding } from '@/lib/utils/onboarding';
+import type { QuickStartTemplate } from '@/lib/utils/quickStartTemplates';
+import { HTML5_STARTER_SOURCE } from '@/lib/utils/starterTemplate';
 import {
   Button,
   ConfirmDialog,
@@ -99,6 +104,94 @@ export function CreationStudio({
 }: CreationStudioProps) {
   const activeTab = tabs.find((t) => t.tabId === activeTabId) || tabs[0];
   const editorRef = useRef<CodeMirrorEditorHandle>(null);
+  // Mobile keeps both panes mounted (so CodeMirror keeps its cursor and scroll)
+  // and only toggles which one is visible.
+  const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryFirstRun, setGalleryFirstRun] = useState(false);
+  const swipeRef = useRef<{ x: number; y: number; edge: boolean } | null>(null);
+  const pendingTemplateRef = useRef<QuickStartTemplate | null>(null);
+
+  // First launch: offer the gallery once. The flag is written immediately, so a
+  // reload never repeats it, and the gallery stays reachable from the editor.
+  useEffect(() => {
+    if (readOnboarding().completed) return;
+    markOnboardingSeen();
+    // Deferred so the effect does not cascade a render synchronously.
+    queueMicrotask(() => {
+      setGalleryFirstRun(true);
+      setGalleryOpen(true);
+    });
+  }, []);
+
+  // A template that needed a fresh tab is applied once that tab exists.
+  useEffect(() => {
+    const pending = pendingTemplateRef.current;
+    if (!pending) return;
+    pendingTemplateRef.current = null;
+    queueMicrotask(() => {
+      onUpdateTab(activeTabId, {
+        source: pending.source,
+        title: pending.name,
+        isDirty: true,
+      });
+    });
+  }, [activeTabId, onUpdateTab]);
+
+  const insertSymbol = (token: string) => {
+    editorRef.current?.insertText(token);
+  };
+
+  const handleGallerySelect = (template: QuickStartTemplate) => {
+    completeOnboarding();
+    setGalleryOpen(false);
+    setMobilePane('editor');
+    const pristine =
+      !activeTab.isDirty && activeTab.source.trim() === HTML5_STARTER_SOURCE.trim();
+    if (pristine) {
+      onUpdateTab(activeTab.tabId, {
+        source: template.source,
+        title: template.name,
+        isDirty: true,
+      });
+      return;
+    }
+    // Never overwrite unsaved work: the template opens in its own tab instead.
+    pendingTemplateRef.current = template;
+    onAddTab();
+  };
+
+  const handleGalleryBlank = () => {
+    completeOnboarding();
+    setGalleryOpen(false);
+    setMobilePane('editor');
+    if (activeTab.isDirty || activeTab.source.trim() !== HTML5_STARTER_SOURCE.trim()) {
+      onAddTab();
+    }
+  };
+
+  const handleTouchStart = (event: React.TouchEvent) => {
+    const touch = event.touches[0];
+    if (!touch) return;
+    const width = window.innerWidth;
+    swipeRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      // Only an edge swipe navigates, so text selection is never hijacked.
+      edge: touch.clientX < 28 || touch.clientX > width - 28,
+    };
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent) => {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch || !start.edge) return;
+    const dx = touch.clientX - start.x;
+    const dy = Math.abs(touch.clientY - start.y);
+    if (Math.abs(dx) < 60 || dy > 48) return;
+    setMobilePane(dx < 0 ? 'preview' : 'editor');
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
@@ -588,8 +681,35 @@ export function CreationStudio({
         </div>
       </div>
 
+      {layoutMode !== 'editor-only' && layoutMode !== 'preview-only' && (
+        <div
+          className="flex items-center gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 lg:hidden"
+          role="tablist"
+          aria-label="Editor and preview"
+        >
+          {(['editor', 'preview'] as const).map((pane) => (
+            <button
+              key={pane}
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === pane}
+              onClick={() => setMobilePane(pane)}
+              className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                mobilePane === pane
+                  ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              {pane === 'editor' ? 'Editor' : 'Preview'}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Main Split Workspace */}
       <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
         className={`flex-1 min-h-0 flex ${
           layoutMode === 'split-vertical'
             ? 'flex-col'
@@ -607,7 +727,9 @@ export function CreationStudio({
                       ? 'flex-1'
                       : layoutMode === 'split-vertical'
                         ? 'h-1/2 border-b border-[var(--border-subtle)]'
-                        : 'flex-1 lg:w-1/2 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]'
+                        : `flex-1 lg:w-1/2 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] ${
+                            mobilePane === 'preview' ? 'hidden lg:flex' : ''
+                          }`
                   }`
             }
           >
@@ -616,6 +738,17 @@ export function CreationStudio({
                 <span className="font-medium text-[var(--text-primary)] truncate">
                   HTML Source
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGalleryFirstRun(false);
+                    setGalleryOpen(true);
+                  }}
+                  className="shrink-0 rounded-md border border-[var(--border-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  aria-label="Open quick start gallery"
+                >
+                  Quick start
+                </button>
                 <span className="text-[var(--text-secondary)]">·</span>
                 <button
                   type="button"
@@ -685,6 +818,7 @@ export function CreationStudio({
                 <span>{activeTab.isDirty ? 'Unsaved changes' : 'Saved locally'}</span>
               </div>
             </div>
+            <QuickSymbolBar onInsert={insertSymbol} className="lg:hidden" />
           </div>
         )}
 
@@ -696,7 +830,7 @@ export function CreationStudio({
                 ? 'flex-1'
                 : layoutMode === 'split-vertical'
                   ? 'h-1/2'
-                  : 'flex-1 lg:w-1/2'
+                  : `flex-1 lg:w-1/2 ${mobilePane === 'editor' ? 'hidden lg:block' : ''}`
             }`}
           >
             <SandboxedPreview
@@ -868,6 +1002,13 @@ export function CreationStudio({
           if (closeConfirmTabId) onCloseTab(closeConfirmTabId);
           setCloseConfirmTabId(null);
         }}
+      />
+      <QuickStartGallery
+        open={galleryOpen}
+        onOpenChange={setGalleryOpen}
+        onSelectTemplate={handleGallerySelect}
+        onBlank={handleGalleryBlank}
+        firstRun={galleryFirstRun}
       />
     </div>
   );

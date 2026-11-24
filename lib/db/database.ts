@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type {
   Artifact,
   ArtifactAsset,
+  ArtifactThumbnailRecord,
   ArtifactVersion,
   ActivityEvent,
   BackupRecord,
@@ -59,6 +60,7 @@ export class ArtifexDatabase extends Dexie {
   recoverySnapshots!: Table<RecoverySnapshot, string>;
   giftProjects!: Table<GiftProject, string>;
   giftCollections!: Table<GiftCollection, string>;
+  thumbnails!: Table<ArtifactThumbnailRecord, string>;
 
   constructor() {
     super('ArtifexStudioDB');
@@ -105,6 +107,12 @@ export class ArtifexDatabase extends Dexie {
           backfillGiftProjectRecord(record as Record<string, unknown>);
         });
       });
+
+    // v5: cached artifact thumbnails. Additive table only; artifacts, versions,
+    // collections, gift projects and backups are untouched.
+    this.version(5).stores({
+      thumbnails: 'artifactId, updatedAt',
+    });
   }
 }
 

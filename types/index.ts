@@ -338,3 +338,13 @@ export interface BackupImportPreview {
   quotaAvailableBytes?: number;
   payload?: WorkspaceBackupPayload;
 }
+
+/** Cached, generated artifact thumbnail (see lib/preview/thumbnail.ts). */
+export interface ArtifactThumbnailRecord {
+  artifactId: string;
+  hash: string;
+  version: number;
+  svg: string;
+  title: string;
+  updatedAt: number;
+}

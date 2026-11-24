@@ -47,6 +47,7 @@ import {
   softDeleteArtifacts,
   updateArtifact,
 } from '@/lib/storage/workspaceService';
+import { ArtifactThumbnail } from '@/components/artifacts/ArtifactThumbnail';
 import type { Artifact, Collection, TagRecord } from '@/types';
 
 interface ArtifactLibraryViewProps {
@@ -457,9 +458,7 @@ export function ArtifactLibraryView({
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="h-full w-full flex items-center justify-center text-[var(--text-secondary)]">
-                        <FileCode2 className="h-8 w-8" />
-                      </div>
+                      <ArtifactThumbnail artifactId={art.id} source={art.source} alt={art.title} />
                     )}
                   </button>
                   <button

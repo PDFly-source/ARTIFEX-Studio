@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownToLine,
   Download,
   Maximize2,
   Minimize2,
@@ -61,6 +62,8 @@ export function SandboxedPreview({
   const [isLoading, setIsLoading] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(true);
+  const logContainerRef = useRef<HTMLDivElement>(null);
   const [consoleLogs, setConsoleLogs] = useState<PreviewConsoleEntry[]>([]);
   const [showScriptConfirm, setShowScriptConfirm] = useState(false);
 
@@ -111,6 +114,12 @@ export function SandboxedPreview({
 
   const errorCount = consoleLogs.filter((c) => c.level === 'error').length;
   const warnCount = consoleLogs.filter((c) => c.level === 'warn').length;
+
+  useEffect(() => {
+    if (!autoScroll || !showConsole) return;
+    const container = logContainerRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [consoleLogs, autoScroll, showConsole]);
 
   const viewportWidthStyle: React.CSSProperties =
     device === 'desktop'
@@ -233,6 +242,11 @@ export function SandboxedPreview({
           >
             <Terminal className="h-3.5 w-3.5" />
             <span className="tabular-nums">{consoleLogs.length}</span>
+            {warnCount > 0 && (
+              <span className="text-[var(--status-warning)] font-semibold tabular-nums">
+                ({warnCount} warn)
+              </span>
+            )}
             {errorCount > 0 && (
               <span className="text-[var(--status-error)] font-semibold tabular-nums">
                 ({errorCount} err)
@@ -395,16 +409,35 @@ export function SandboxedPreview({
                 {consoleLogs.length} entries · {warnCount} warnings · {errorCount} errors
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setConsoleLogs([])}
-              className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Clear
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAutoScroll((value) => !value)}
+                aria-pressed={autoScroll}
+                className={`inline-flex items-center gap-1 cursor-pointer ${
+                  autoScroll
+                    ? 'text-[var(--accent-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+                title="Follow new messages automatically"
+              >
+                <ArrowDownToLine className="h-3.5 w-3.5" />
+                Auto-scroll
+              </button>
+              <button
+                type="button"
+                onClick={() => setConsoleLogs([])}
+                className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear
+              </button>
+            </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-2 font-mono text-xs space-y-1">
+          <div
+            ref={logContainerRef}
+            className="flex-1 overflow-y-auto p-2 font-mono text-xs space-y-1"
+          >
             {scriptMode === 'safe-static' ? (
               <div className="p-2 text-[var(--text-secondary)]">
                 Console capture is idle while Safe Static mode is active. Switch to Sandboxed Scripts to observe runtime console messages and errors.
@@ -428,7 +461,10 @@ export function SandboxedPreview({
                   <span className="shrink-0 uppercase text-[10px] font-semibold opacity-75 pt-0.5 w-11">
                     {entry.level}
                   </span>
-                  <span className="flex-1 break-all whitespace-pre-wrap">{entry.message}</span>
+                  <span className="flex-1 break-all whitespace-pre-wrap">
+                    {entry.message}
+                    <span className="ml-2 text-[10px] opacity-60">{entry.source}</span>
+                  </span>
                   <span className="shrink-0 text-[10px] text-[var(--text-secondary)] tabular-nums">
                     {new Date(entry.timestamp).toLocaleTimeString()}
                   </span>
