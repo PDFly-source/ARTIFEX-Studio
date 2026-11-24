@@ -13,7 +13,9 @@ import puppeteer from 'puppeteer-core';
 
 const ROOT = path.join(process.cwd(), 'out');
 const PORT = 4177;
-const BASE = `http://127.0.0.1:${PORT}/ARTIFEX-Studio/`;
+// Set GIFT_BASE_URL to run the identical checks against a deployed site.
+const LIVE = process.env.GIFT_BASE_URL || '';
+const BASE = LIVE || `http://127.0.0.1:${PORT}/ARTIFEX-Studio/`;
 const CHROME = process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/google-chrome';
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -132,7 +134,7 @@ async function clickText(page, text) {
 }
 
 async function run() {
-  const server = await serve();
+  const server = LIVE ? null : await serve();
   const browser = await puppeteer.launch({
     executablePath: CHROME,
     headless: 'new',
@@ -283,7 +285,7 @@ async function run() {
     check('no unexpected console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   } finally {
     await browser.close();
-    server.close();
+    if (server) server.close();
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
