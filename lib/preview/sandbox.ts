@@ -1,6 +1,8 @@
 import type { PreviewConsoleEntry, ScriptPermissionMode } from '@/types';
+import { PREVIEW_CHANNEL } from '@/lib/preview/channel';
+import { buildInspectorScript } from '@/lib/preview/inspector';
 
-export const PREVIEW_CHANNEL = 'artifex-sandbox-preview';
+export { PREVIEW_CHANNEL };
 
 /**
  * Computes the strict iframe sandbox attribute.
@@ -102,8 +104,12 @@ export function buildSandboxedSrcDoc(params: {
 
   const bridge =
     scriptMode === 'sandboxed-scripts' ? buildConsoleBridgeScript(nonceToken) : '';
+  // The inspector shares the preview's sandbox: it can read its own document and
+  // nothing else. In Safe Static mode scripts are blocked, so it is not injected.
+  const inspector =
+    scriptMode === 'sandboxed-scripts' ? buildInspectorScript(nonceToken) : '';
 
-  const injection = `${cspMeta}${bridge}`;
+  const injection = `${cspMeta}${bridge}${inspector}`;
   if (!injection) return source;
 
   if (/<head(\s[^>]*)?>/i.test(source)) {

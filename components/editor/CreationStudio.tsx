@@ -30,6 +30,13 @@ import {
 } from '@/components/editor/CodeMirrorEditor';
 import { SandboxedPreview } from '@/components/preview/SandboxedPreview';
 import { QuickSymbolBar } from '@/components/editor/QuickSymbolBar';
+import { InspectorQuickEdit } from '@/components/editor/InspectorQuickEdit';
+import type { InspectedElement } from '@/lib/preview/inspector';
+import {
+  buildSourceIndex,
+  findSourceElement,
+  type SourceMatch,
+} from '@/lib/preview/sourceMap';
 import { QuickStartGallery } from '@/components/onboarding/QuickStartGallery';
 import { completeOnboarding, markOnboardingSeen, readOnboarding } from '@/lib/utils/onboarding';
 import type { QuickStartTemplate } from '@/lib/utils/quickStartTemplates';
@@ -110,6 +117,8 @@ export function CreationStudio({
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryFirstRun, setGalleryFirstRun] = useState(false);
   const swipeRef = useRef<{ x: number; y: number; edge: boolean } | null>(null);
+  const [inspected, setInspected] = useState<InspectedElement | null>(null);
+  const [inspectMatch, setInspectMatch] = useState<SourceMatch | null>(null);
   const pendingTemplateRef = useRef<QuickStartTemplate | null>(null);
 
   // First launch: offer the gallery once. The flag is written immediately, so a
@@ -137,6 +146,23 @@ export function CreationStudio({
       });
     });
   }, [activeTabId, onUpdateTab]);
+
+  const handleInspectElement = (element: InspectedElement) => {
+    const index = buildSourceIndex(activeTab.source);
+    const match = findSourceElement(index, element);
+    setInspected(element);
+    setInspectMatch(match);
+    if (match.element) editorRef.current?.revealLine(match.element.line);
+  };
+
+  const clearInspection = () => {
+    setInspected(null);
+    setInspectMatch(null);
+  };
+
+  const applyInspectorEdit = (change: { from: number; to: number; insert: string }) => {
+    editorRef.current?.applyChange(change);
+  };
 
   const insertSymbol = (token: string) => {
     editorRef.current?.insertText(token);
@@ -825,7 +851,7 @@ export function CreationStudio({
         {/* Sandboxed Live Preview Pane */}
         {layoutMode !== 'editor-only' && (
           <div
-            className={`min-h-[280px] min-w-0 ${
+            className={`relative min-h-[280px] min-w-0 ${
               layoutMode === 'preview-only'
                 ? 'flex-1'
                 : layoutMode === 'split-vertical'
@@ -833,6 +859,26 @@ export function CreationStudio({
                   : `flex-1 lg:w-1/2 ${mobilePane === 'editor' ? 'hidden lg:block' : ''}`
             }`}
           >
+            {inspected && (
+              <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
+                <span className="truncate font-mono text-[var(--text-primary)]" title={inspectMatch?.element?.path}>
+                  {inspectMatch?.element?.path ?? `<${inspected.tag}>`}
+                </span>
+                {inspectMatch?.element ? (
+                  <span className="shrink-0">line {inspectMatch.element.line}</span>
+                ) : (
+                  <span className="shrink-0 text-[var(--status-warning)]">no source match</span>
+                )}
+                <button
+                  type="button"
+                  onClick={clearInspection}
+                  className="ml-auto shrink-0 rounded px-1.5 py-0.5 hover:bg-[var(--bg-elevated)]"
+                  aria-label="Clear inspected element"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
             <SandboxedPreview
               source={activeTab.source}
               scriptMode={scriptMode}
@@ -842,7 +888,18 @@ export function CreationStudio({
               externalResourceCount={externalCount}
               title={activeTab.title || 'Live Preview'}
               onDownload={handleDownloadCurrent}
+              onInspect={handleInspectElement}
             />
+            {inspected && (
+              <InspectorQuickEdit
+                inspected={inspected}
+                element={inspectMatch?.element ?? null}
+                source={activeTab.source}
+                mappingWarning={inspectMatch?.reason}
+                onApply={applyInspectorEdit}
+                onClose={clearInspection}
+              />
+            )}
           </div>
         )}
       </div>

@@ -19,6 +19,12 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/shared/ui';
+import { MousePointerSquareDashed } from 'lucide-react';
+import {
+  buildInspectorCommand,
+  parseValidatedInspectorMessage,
+  type InspectedElement,
+} from '@/lib/preview/inspector';
 import {
   buildSandboxedSrcDoc,
   getSandboxAttribute,
@@ -40,6 +46,8 @@ interface SandboxedPreviewProps {
   title?: string;
   compact?: boolean;
   onConsoleUpdate?: (entries: PreviewConsoleEntry[]) => void;
+  /** Called when the creator picks an element while inspect mode is on. */
+  onInspect?: (element: InspectedElement) => void;
   /** Downloads the exact source shown in this preview as a standalone .html file. */
   onDownload?: () => void;
 }
@@ -54,6 +62,7 @@ export function SandboxedPreview({
   title = 'Sandboxed HTML Preview',
   compact = false,
   onConsoleUpdate,
+  onInspect,
   onDownload,
 }: SandboxedPreviewProps) {
   const [device, setDevice] = useState<PreviewDeviceMode>('desktop');
@@ -62,6 +71,8 @@ export function SandboxedPreview({
   const [isLoading, setIsLoading] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
+  const [inspectMode, setInspectMode] = useState(false);
+  const [inspected, setInspected] = useState<InspectedElement | null>(null);
   const [autoScroll, setAutoScroll] = useState(true);
   const logContainerRef = useRef<HTMLDivElement>(null);
   const [consoleLogs, setConsoleLogs] = useState<PreviewConsoleEntry[]>([]);
@@ -111,6 +122,27 @@ export function SandboxedPreview({
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [nonceToken]);
+
+  useEffect(() => {
+    const handleInspectMessage = (event: MessageEvent) => {
+      const element = parseValidatedInspectorMessage(
+        event,
+        iframeRef.current?.contentWindow,
+        nonceToken
+      );
+      if (!element) return;
+      setInspected(element);
+      onInspect?.(element);
+    };
+    window.addEventListener('message', handleInspectMessage);
+    return () => window.removeEventListener('message', handleInspectMessage);
+  }, [nonceToken, onInspect]);
+
+  useEffect(() => {
+    const frame = iframeRef.current?.contentWindow;
+    if (!frame) return;
+    frame.postMessage(buildInspectorCommand(nonceToken, inspectMode ? 'enable' : 'disable'), '*');
+  }, [inspectMode, nonceToken, srcDoc, reloadNonce]);
 
   const errorCount = consoleLogs.filter((c) => c.level === 'error').length;
   const warnCount = consoleLogs.filter((c) => c.level === 'warn').length;
@@ -228,6 +260,29 @@ export function SandboxedPreview({
                 <span>Scripts On</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (scriptMode !== 'sandboxed-scripts') return;
+              setInspectMode((value) => !value);
+            }}
+            aria-pressed={inspectMode}
+            disabled={scriptMode !== 'sandboxed-scripts'}
+            title={
+              scriptMode === 'sandboxed-scripts'
+                ? 'Inspect mode: click an element in the preview to edit it'
+                : 'Inspect mode needs Sandboxed Scripts, because Safe Static blocks all scripts'
+            }
+            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+              inspectMode
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            } ${scriptMode === 'sandboxed-scripts' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+          >
+            <MousePointerSquareDashed className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Inspect</span>
           </button>
 
           <button

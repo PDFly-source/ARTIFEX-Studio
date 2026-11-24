@@ -43,6 +43,10 @@ export interface CodeMirrorEditorHandle {
   focus: () => void;
   /** Insert text at every current selection, as one undoable transaction. */
   insertText: (text: string) => void;
+  /** Moves the cursor to a 1-based line and scrolls it into view. */
+  revealLine: (line: number) => void;
+  /** Applies one change as a single undoable editor transaction. */
+  applyChange: (change: { from: number; to: number; insert: string }) => void;
 }
 
 interface CodeMirrorEditorProps {
@@ -164,6 +168,24 @@ export const CodeMirrorEditor = React.forwardRef<
         // replaceSelection handles every selection range, and dispatching keeps
         // the change inside CodeMirror's history so undo/redo still works.
         view.dispatch(view.state.replaceSelection(text));
+      },
+      revealLine(line: number) {
+        const view = viewRef.current;
+        if (!view) return;
+        const target = Math.min(Math.max(1, Math.floor(line)), view.state.doc.lines);
+        const info = view.state.doc.line(target);
+        view.dispatch({ selection: { anchor: info.from }, scrollIntoView: true });
+      },
+      applyChange(change: { from: number; to: number; insert: string }) {
+        const view = viewRef.current;
+        if (!view) return;
+        const from = Math.max(0, Math.min(change.from, view.state.doc.length));
+        const to = Math.max(from, Math.min(change.to, view.state.doc.length));
+        view.dispatch({
+          changes: { from, to, insert: change.insert },
+          selection: { anchor: from + change.insert.length },
+          scrollIntoView: true,
+        });
         view.focus();
       },
     }));
