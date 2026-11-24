@@ -81,6 +81,14 @@ export interface GiftPrivacy {
   customExpiry: string | null;
 }
 
+/** Optional closing voucher / final surprise. Never a payment instrument. */
+export interface GiftVoucher {
+  enabled: boolean;
+  title: string;
+  code: string;
+  note: string;
+}
+
 export interface GiftBranding {
   watermark: boolean;
   creatorName: string;
@@ -140,6 +148,7 @@ export interface GiftProject {
   songs: GiftSong[];
   clues: GiftClue[];
   privacy: GiftPrivacy;
+  voucher: GiftVoucher;
   branding: GiftBranding;
   options: GiftOptions;
   tags: string[];

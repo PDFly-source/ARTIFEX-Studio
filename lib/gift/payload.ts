@@ -394,6 +394,7 @@ export function validatePayload(raw: unknown): GiftPayload | null {
   const privacyRaw = (p.privacy ?? {}) as Record<string, unknown>;
   const brandingRaw = (p.branding ?? {}) as Record<string, unknown>;
   const optionsRaw = (p.options ?? {}) as Record<string, unknown>;
+  const voucherRaw = (p.voucher ?? {}) as Record<string, unknown>;
 
   const project: GiftProject = {
     id: str(p.id, 64) || `gift-${Math.random().toString(36).slice(2, 10)}`,
@@ -453,6 +454,12 @@ export function validatePayload(raw: unknown): GiftPayload | null {
       creatorName: str(brandingRaw.creatorName, 120),
       logoDataUrl: dataUrlOrNull(brandingRaw.logoDataUrl),
       footer: str(brandingRaw.footer, 240),
+    },
+    voucher: {
+      enabled: bool(voucherRaw.enabled),
+      title: str(voucherRaw.title, 120),
+      code: str(voucherRaw.code, 40),
+      note: str(voucherRaw.note, 200),
     },
     options: {
       holdToUnlock: bool(optionsRaw.holdToUnlock),

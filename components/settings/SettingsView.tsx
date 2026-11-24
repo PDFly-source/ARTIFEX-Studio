@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import { Button, ConfirmDialog, ToggleSwitch } from '@/components/shared/ui';
 import { resetEntireWorkspace } from '@/lib/storage/workspaceService';
+import { LicenseCard } from '@/components/settings/LicenseCard';
 import type { AccentPreset, ThemeMode, WorkspaceSettings } from '@/types';
 
 const ACCENT_OPTIONS: Array<{ id: AccentPreset; label: string; swatch: string }> = [
@@ -408,6 +409,8 @@ export function SettingsView({
           Reset Everything
         </Button>
       </section>
+
+      <LicenseCard />
 
       <ConfirmDialog
         open={resetConfirmOpen}

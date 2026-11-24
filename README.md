@@ -257,3 +257,52 @@ flow with a wrong and then correct passphrase, an expired gift, a one-view gift
 across a reload and across separate storage, the sandbox boundary (no IndexedDB,
 no parent DOM), a downloaded PNG QR decoded back to the exact URL, an SVG card,
 and the receiver at 390 px.
+
+## Phase 4 — premium interactions, hardening and release
+
+### Interactions
+
+- **Heartbeat unlock** (`data-hold`): press and hold the glowing heart for three
+  seconds. A progress ring fills, the heart beats while held, releasing early
+  cancels, and `navigator.vibrate` is used only when the browser exposes it.
+  Scrolling is blocked only while the pointer is down. A plain
+  `data-hold-skip` button is the keyboard and screen-reader path; no biometric
+  or fingerprint API is involved.
+- **Birthday candle**: the microphone is requested only after the user presses
+  the blow button, the reason is stated first, and volume is measured locally
+  with an RMS threshold (`data-threshold`, default 0.14). Tracks stop the moment
+  the candle is out, on cancel and on unmount. Tap-to-extinguish always works,
+  and permission denial or an unsupported browser is explained instead of hidden.
+- **Voice note capsule**: MediaRecorder with a 15 second default cap, stop,
+  playback, pause, re-record, delete, duration readout, size limits, format
+  detection and local re-encode where the browser supports it. Recordings are
+  never uploaded; oversized packages fall back to ZIP instead of truncating.
+- **Scratch card**: HTML5 canvas with gold or silver surface, pointer and touch
+  scratching, progress calculation, reveal animation and an accessible reveal
+  button. The scratch layer is decoration, not cryptographic protection.
+- **Treasure hunt**: three configurable clues with heart/star objects, progress,
+  optional hints and a final reveal once all three are found.
+- **Voucher / final surprise**: an optional closing card the sender writes
+  themselves. The rendered gift states that ARTIFEX does not verify, redeem or
+  guarantee any value and that nothing there is a payment.
+- **Branding**: watermark, creator name, optional creator logo and footer, all
+  inlined into preview, standalone HTML, ZIP packages and QR share cards.
+
+### Local license architecture
+
+`lib/gift/license.ts` records an edition on the device from a manual code
+(`ARTIFEX-<EDITION>-<NONCE>-<CHECKSUM>`). The checksum is a public function of
+the code, so it is a convenience, never payment proof, and there is no server,
+subscription or transaction verification anywhere in the app. A future signed
+license would embed a public verification key here and keep the private signing
+key outside this repository.
+
+### Tests
+
+```bash
+npm run test          # every unit + browser suite
+npm run test:phase4   # phase 4 unit checks
+npm run test:e2e:phase4
+```
+
+Residual risks are documented in `SECURITY.md`.

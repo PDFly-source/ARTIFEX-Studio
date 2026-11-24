@@ -32,6 +32,7 @@ import { GIFT_THEME_ORDER, GIFT_THEMES } from '@/lib/gift/themes';
 import { validateGiftProject } from '@/lib/gift/variables';
 import { markGiftPreviewed, recordGiftExport, saveGiftProject } from '@/lib/gift/giftService';
 import { downloadGiftZip, exportGiftHtml, validateGiftExport } from '@/lib/gift/export';
+import { processImageFile } from '@/lib/gift/media';
 import { giftFileSlug, renderGiftDocument } from '@/lib/gift/render';
 
 const STEPS = [
@@ -905,6 +906,92 @@ function PrivacyStep({
             placeholder="Custom footer line (optional)"
             maxLength={240}
           />
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3">
+        <p className="text-xs font-semibold text-[var(--text-primary)]">Creator logo</p>
+        <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+          Optional, stored with the gift and inlined into exports. Nothing is uploaded.
+        </p>
+        <div className="mt-2 flex items-center gap-3">
+          {project.branding.logoDataUrl ? (
+            <img
+              src={project.branding.logoDataUrl}
+              alt="Creator logo preview"
+              className="h-10 w-auto rounded-md border border-[var(--border-subtle)]"
+            />
+          ) : null}
+          <label className="cursor-pointer rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]">
+            {project.branding.logoDataUrl ? 'Replace logo' : 'Upload logo'}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              aria-label="Upload creator logo"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                const result = await processImageFile(file);
+                if (!result.media) {
+                  toast.error(result.error ?? 'That image could not be read.');
+                  return;
+                }
+                onChange({ branding: { ...project.branding, logoDataUrl: result.media.dataUrl } });
+                toast.success('Logo added to this gift.');
+              }}
+            />
+          </label>
+          {project.branding.logoDataUrl ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onChange({ branding: { ...project.branding, logoDataUrl: null } })}
+            >
+              Remove
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3">
+        <p className="text-xs font-semibold text-[var(--text-primary)]">Final surprise / voucher</p>
+        <div className="mt-2 space-y-2">
+          <ToggleRow
+            label="Show a closing voucher"
+            description="A promise from the sender, not a payment instrument."
+            checked={project.voucher.enabled}
+            onChange={(v) => onChange({ voucher: { ...project.voucher, enabled: v } })}
+          />
+          {project.voucher.enabled ? (
+            <>
+              <Input
+                value={project.voucher.title}
+                onChange={(e) => onChange({ voucher: { ...project.voucher, title: e.target.value } })}
+                placeholder="e.g. One home-cooked dinner, on me"
+                aria-label="Voucher title"
+                maxLength={120}
+              />
+              <Input
+                value={project.voucher.code}
+                onChange={(e) => onChange({ voucher: { ...project.voucher, code: e.target.value } })}
+                placeholder="Optional code you issue, e.g. DINNER-2026"
+                aria-label="Voucher code"
+                maxLength={40}
+              />
+              <Input
+                value={project.voucher.note}
+                onChange={(e) => onChange({ voucher: { ...project.voucher, note: e.target.value } })}
+                placeholder="Optional line, e.g. Redeem any weekend this year"
+                aria-label="Voucher note"
+                maxLength={200}
+              />
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                ARTIFEX does not verify, redeem or guarantee vouchers. The gift states that the sender issues it.
+              </p>
+            </>
+          ) : null}
         </div>
       </div>
     </div>

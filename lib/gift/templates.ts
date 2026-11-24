@@ -212,6 +212,28 @@ function footerBlock(project: GiftProject): string {
   return `<footer class="g-footer">${logo}${creator}${footer}${watermark}</footer>`;
 }
 
+/**
+ * Closing voucher / final surprise. Rendered only when the creator enabled it,
+ * and always with a line that makes clear ARTIFEX issues and verifies nothing.
+ */
+function voucherBlock(project: GiftProject): string {
+  const voucher = project.voucher;
+  if (!voucher || !voucher.enabled || (!voucher.title && !voucher.code)) return '';
+  const sender = project.senderName ? escapeHtml(project.senderName) : 'the sender';
+  const title = voucher.title ? `<h2 class="g-title">${escapeHtml(voucher.title)}</h2>` : '';
+  const code = voucher.code
+    ? `<p class="g-voucher-code"><span>Code</span> <strong>${escapeHtml(voucher.code)}</strong></p>`
+    : '';
+  const note = voucher.note ? `<p class="g-sub">${escapeHtml(voucher.note)}</p>` : '';
+  return `<div class="g-voucher">
+      <p class="g-eyebrow">Final surprise</p>
+      ${title}
+      ${note}
+      ${code}
+      <p class="g-voucher-note">This voucher is offered by ${sender}. ARTIFEX Studio does not verify, redeem or guarantee any value, and nothing here is a payment.</p>
+    </div>`;
+}
+
 function screen(id: string, content: string, active = false): string {
   return `<section class="g-screen" data-screen="${id}" data-active="${active ? 'true' : 'false'}" aria-label="${escapeHtml(
     id
@@ -301,7 +323,7 @@ ${screen(
       <span class="g-heart-emoji" aria-hidden="true">💞</span>
       <h1 class="g-title">Yours, {{SENDER_NAME}}</h1>
       <p class="g-sub">This little page will keep existing for as long as the file or link works. So will I.</p>
-      ${footerBlock(project)}
+      ${voucherBlock(project)}${footerBlock(project)}
     </div>`
 )}
 ${screen(
@@ -402,7 +424,7 @@ ${screen(
       <h1 class="g-title">Here is to the next one.</h1>
       <p class="g-sub">With {{SENDER_NAME}}, still counting.</p>
       ${audioBlock(project, 'A voice note')}
-      ${footerBlock(project)}
+      ${voucherBlock(project)}${footerBlock(project)}
     </div>`
 )}`;
 }
@@ -479,7 +501,7 @@ ${screen(
       <p class="g-sub">From {{SENDER_NAME}}, with confetti.</p>
       ${audioBlock(project, 'Listen')}
       ${treasureHuntBlock(project)}
-      ${footerBlock(project)}
+      ${voucherBlock(project)}${footerBlock(project)}
     </div>`
 )}`;
 }
@@ -560,7 +582,7 @@ ${screen(
       <h1 class="g-title">Always, {{SENDER_NAME}}</h1>
       <p class="g-sub">{{SECRET_MESSAGE}}</p>
       ${audioBlock(project, 'One voice note')}
-      ${footerBlock(project)}
+      ${voucherBlock(project)}${footerBlock(project)}
     </div>`
 )}`;
 }
@@ -641,7 +663,7 @@ ${screen(
       <h1 class="g-title">Side B is us, later.</h1>
       <p class="g-sub">{{SECRET_MESSAGE}}</p>
       ${gallery(project)}
-      ${footerBlock(project)}
+      ${voucherBlock(project)}${footerBlock(project)}
     </div>`
 )}`;
 }
@@ -733,7 +755,7 @@ ${screen(
       <span class="g-heart-emoji" aria-hidden="true">🌱</span>
       <h1 class="g-title">Whatever you decide is fine.</h1>
       <p class="g-sub">I will not ask you to say it back. — {{SENDER_NAME}}</p>
-      ${footerBlock(project)}
+      ${voucherBlock(project)}${footerBlock(project)}
     </div>`
 )}
 ${screen(

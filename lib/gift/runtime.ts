@@ -113,6 +113,11 @@ body{
   border:2px solid var(--g-border);
 }
 .g-hold:focus-visible{outline:3px solid var(--g-primary);outline-offset:4px}
+.g-hold{touch-action:manipulation}
+.g-hold[data-holding="true"]{touch-action:none}
+.g-hold[data-holding="true"] .g-hold-heart{animation:g-heartbeat 1.1s ease-in-out infinite;filter:none}
+@keyframes g-heartbeat{0%,100%{transform:scale(1)}30%{transform:scale(1.12)}60%{transform:scale(1.04)}}
+.g-hold[data-holding="true"]{box-shadow:0 0 0 6px var(--g-primary-soft),0 0 34px var(--g-primary-soft)}
 .g-hold-heart{font-size:46px;filter:grayscale(.35);transition:filter .2s,transform .2s;pointer-events:none}
 .g-hold[data-progress="1"] .g-hold-heart{filter:none;transform:scale(1.06)}
 .g-hold-ring{position:absolute;inset:-2px;border-radius:50%;transform:rotate(-90deg);pointer-events:none}
@@ -180,6 +185,20 @@ body{
   text-align:center;font-size:11px;letter-spacing:.06em;color:var(--g-muted);
 }
 .g-footer strong{font-weight:600}
+.g-logo{display:block;margin:0 auto 10px;max-height:44px;width:auto;border-radius:8px}
+.g-voucher{
+  margin:26px 0 0;padding:22px 18px;border-radius:16px;text-align:center;
+  border:1px dashed var(--g-primary);background:var(--g-primary-soft);
+}
+.g-voucher .g-title{font-size:22px;margin:6px 0 4px}
+.g-voucher-code{
+  margin:14px 0 0;font-size:13px;letter-spacing:.08em;color:var(--g-muted);
+}
+.g-voucher-code strong{
+  display:inline-block;margin-left:6px;padding:4px 10px;border-radius:8px;
+  background:var(--g-surface-strong);color:var(--g-text);font-size:14px;letter-spacing:.14em;
+}
+.g-voucher-note{font-size:11px;line-height:1.5;color:var(--g-muted);margin:14px 0 0}
 .g-confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 .g-countdown{font-variant-numeric:tabular-nums;font-weight:600;color:var(--g-primary)}
 .g-audio{width:100%;margin:14px 0}
@@ -399,6 +418,14 @@ export const GIFT_RUNTIME_SCRIPT = String.raw`
       cancelAnimationFrame(raf);
       if (circle) circle.style.strokeDashoffset = String(circumference);
       el.setAttribute("data-progress", "0");
+      el.removeAttribute("data-holding");
+      doc.removeEventListener("touchmove", blockScroll, { passive: false });
+    }
+
+    // Scrolling is blocked only while the heart is actually being held, so the
+    // rest of the page stays scrollable.
+    function blockScroll(event) {
+      if (holding && event.cancelable) event.preventDefault();
     }
 
     function complete() {
@@ -421,6 +448,8 @@ export const GIFT_RUNTIME_SCRIPT = String.raw`
       holding = true;
       start = performance.now();
       el.setAttribute("data-progress", "1");
+      el.setAttribute("data-holding", "true");
+      doc.addEventListener("touchmove", blockScroll, { passive: false });
       if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) {} }
       raf = requestAnimationFrame(frame);
     }

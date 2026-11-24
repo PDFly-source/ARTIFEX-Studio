@@ -80,6 +80,12 @@ export function createEmptyGiftProject(
       logoDataUrl: null,
       footer: '',
     },
+    voucher: {
+      enabled: false,
+      title: '',
+      code: '',
+      note: '',
+    },
     options: {
       holdToUnlock: templateId === 'proposal',
       scratchCard: templateId === 'proposal' || templateId === 'birthday',
@@ -112,6 +118,12 @@ export function normaliseGiftProject(raw: Partial<GiftProject>): GiftProject {
     privacy: { ...base.privacy, ...(raw.privacy ?? {}) },
     branding: { ...base.branding, ...(raw.branding ?? {}) },
     options: { ...base.options, ...(raw.options ?? {}) },
+    voucher: {
+      enabled: Boolean(raw.voucher?.enabled),
+      title: typeof raw.voucher?.title === 'string' ? raw.voucher.title.slice(0, 120) : '',
+      code: typeof raw.voucher?.code === 'string' ? raw.voucher.code.slice(0, 40) : '',
+      note: typeof raw.voucher?.note === 'string' ? raw.voucher.note.slice(0, 200) : '',
+    },
     photos: Array.isArray(raw.photos) ? raw.photos : [],
     envelopes: Array.isArray(raw.envelopes) ? raw.envelopes : [],
     songs: Array.isArray(raw.songs) ? raw.songs : [],
