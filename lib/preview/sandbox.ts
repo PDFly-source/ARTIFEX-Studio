@@ -84,8 +84,10 @@ export function buildSandboxedSrcDoc(params: {
   scriptMode: ScriptPermissionMode;
   blockExternalResources: boolean;
   nonceToken: string;
+  /** Arms the visual inspector inside the frame when scripts are allowed. */
+  inspect?: boolean;
 }): string {
-  const { source, scriptMode, blockExternalResources, nonceToken } = params;
+  const { source, scriptMode, blockExternalResources, nonceToken, inspect = false } = params;
   const trimmed = source.trim();
 
   if (!trimmed) {
@@ -104,10 +106,11 @@ export function buildSandboxedSrcDoc(params: {
 
   const bridge =
     scriptMode === 'sandboxed-scripts' ? buildConsoleBridgeScript(nonceToken) : '';
-  // The inspector shares the preview's sandbox: it can read its own document and
-  // nothing else. In Safe Static mode scripts are blocked, so it is not injected.
+  // Inspect mode is baked into the document so the inspector is armed at load.
+  // A parent postMessage still toggles it live, but arming does not depend on
+  // the frame being addressable at the moment the toggle is pressed.
   const inspector =
-    scriptMode === 'sandboxed-scripts' ? buildInspectorScript(nonceToken) : '';
+    scriptMode === 'sandboxed-scripts' ? buildInspectorScript(nonceToken, inspect) : '';
 
   const injection = `${cspMeta}${bridge}${inspector}`;
   if (!injection) return source;

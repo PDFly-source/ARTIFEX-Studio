@@ -128,11 +128,12 @@ export function buildInspectorCommand(token: string, type: 'enable' | 'disable')
  * It only reads its own DOM. Outline drawing uses a single overlay div so the
  * page layout is never modified, and picking never mutates the document.
  */
-export function buildInspectorScript(token: string): string {
+export function buildInspectorScript(token: string, armed = false): string {
   return `<script data-artifex-inspector="true">
 (function() {
   var TOKEN = ${JSON.stringify(token)};
   var CHANNEL = ${JSON.stringify(PREVIEW_CHANNEL)};
+  var ARMED = ${armed ? 'true' : 'false'};
   var PICK = ${JSON.stringify(INSPECTOR_TYPES.pick)};
   var ENABLE = ${JSON.stringify(INSPECTOR_TYPES.enable)};
   var DISABLE = ${JSON.stringify(INSPECTOR_TYPES.disable)};
@@ -253,6 +254,8 @@ export function buildInspectorScript(token: string): string {
     if (data.type === ENABLE) setEnabled(true);
     else if (data.type === DISABLE) setEnabled(false);
   });
+
+  if (ARMED) setEnabled(true);
 
   window.addEventListener('scroll', function () {
     if (!enabled) return;

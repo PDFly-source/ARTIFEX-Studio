@@ -59,8 +59,17 @@ await page.evaluate(() => {
   });
 });
 
+const stateBefore = await page.evaluate(() => {
+  const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Inspect');
+  return b ? { disabled: b.disabled, pressed: b.getAttribute('aria-pressed'), title: b.title } : null;
+});
+console.log('inspect before click:', JSON.stringify(stateBefore));
 const enabled = await clickExact('Inspect');
 await sleep(600);
+console.log('inspect after click:', JSON.stringify(await page.evaluate(() => {
+  const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Inspect');
+  return b ? { disabled: b.disabled, pressed: b.getAttribute('aria-pressed') } : null;
+})));
 const handle = await page.$('iframe[data-artifex-preview]');
 const frame = handle ? await handle.contentFrame() : null;
 const clicked = frame

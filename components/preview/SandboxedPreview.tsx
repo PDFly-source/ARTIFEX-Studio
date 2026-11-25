@@ -92,8 +92,9 @@ export function SandboxedPreview({
         scriptMode,
         blockExternalResources,
         nonceToken,
+        inspect: inspectMode,
       }),
-    [source, scriptMode, blockExternalResources, nonceToken]
+    [source, scriptMode, blockExternalResources, nonceToken, inspectMode]
   );
 
   const sandboxAttr = getSandboxAttribute(scriptMode);
