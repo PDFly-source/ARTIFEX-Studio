@@ -363,6 +363,12 @@ export function ArtifactDetailView({
           onDeleted();
         }}
       />
+
+      <SmartUpdateDialog
+        artifact={artifact}
+        open={smartUpdateOpen}
+        onOpenChange={setSmartUpdateOpen}
+      />
     </div>
   );
 }

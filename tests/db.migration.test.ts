@@ -103,7 +103,8 @@ async function run() {
 
   const db = new ArtifexDatabase();
   await db.open();
-  check('database upgraded to version 4', db.verno === 4);
+  // v5 (artifact thumbnails) is additive and lands in the same upgrade path.
+  check('database upgraded to version 5', db.verno === 5);
   check('giftCollections table exists after upgrade', Boolean(db.tables.find((t) => t.name === 'giftCollections')));
 
   const gift = await db.giftProjects.get('gift_legacy');
@@ -143,7 +144,7 @@ async function run() {
   // --- 4. Re-open: the upgrade must not run twice or lose data -------------
   const reopened = new ArtifexDatabase();
   await reopened.open();
-  check('reopening keeps version 4', reopened.verno === 4);
+  check('reopening keeps version 5', reopened.verno === 5);
   check('reopening keeps the gift record', Boolean(await reopened.giftProjects.get('gift_legacy')));
   check('reopening keeps the collection', Boolean(await reopened.giftCollections.get('col_test')));
   reopened.close();

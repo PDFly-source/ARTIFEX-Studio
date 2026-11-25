@@ -19,6 +19,7 @@ import {
   Square,
   Tag,
   Trash2,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -48,6 +49,7 @@ import {
   updateArtifact,
 } from '@/lib/storage/workspaceService';
 import { ArtifactThumbnail } from '@/components/artifacts/ArtifactThumbnail';
+import { SmartUpdateDialog } from '@/components/merge/SmartUpdateDialog';
 import type { Artifact, Collection, TagRecord } from '@/types';
 
 interface ArtifactLibraryViewProps {
@@ -73,6 +75,7 @@ export function ArtifactLibraryView({
   onOpenDetail,
   onShareArtifact,
 }: ArtifactLibraryViewProps) {
+  const [smartUpdateArtifact, setSmartUpdateArtifact] = useState<Artifact | null>(null);
   const [rawQuery, setRawQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [collectionId, setCollectionId] = useState<string | 'all' | 'uncategorized'>(
@@ -575,6 +578,16 @@ export function ArtifactLibraryView({
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7"
+                        onClick={() => setSmartUpdateArtifact(art)}
+                        title="Smart Update / Evolve"
+                        aria-label={`Smart update ${art.title}`}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7"
                         onClick={() => handleDuplicate(art)}
                         title="Duplicate artifact"
                         aria-label="Duplicate artifact"
@@ -785,6 +798,16 @@ export function ArtifactLibraryView({
           </div>
         </form>
       </ModalDialog>
+
+      {smartUpdateArtifact && (
+        <SmartUpdateDialog
+          artifact={smartUpdateArtifact}
+          open={Boolean(smartUpdateArtifact)}
+          onOpenChange={(next) => {
+            if (!next) setSmartUpdateArtifact(null);
+          }}
+        />
+      )}
     </div>
   );
 }
