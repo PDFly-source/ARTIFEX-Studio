@@ -12,11 +12,13 @@ import {
   RefreshCw,
   Save,
   Share2,
+  Sparkles,
   Trash2,
   Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SandboxedPreview } from '@/components/preview/SandboxedPreview';
+import { SmartUpdateDialog } from '@/components/merge/SmartUpdateDialog';
 import {
   Button,
   ConfirmDialog,
@@ -66,6 +68,7 @@ export function ArtifactDetailView({
   onShare,
   onDeleted,
 }: ArtifactDetailViewProps) {
+  const [smartUpdateOpen, setSmartUpdateOpen] = useState(false);
   const [title, setTitle] = useState(artifact.title);
   const [description, setDescription] = useState(artifact.description);
   const [collectionId, setCollectionId] = useState(artifact.collectionId || '');
@@ -155,6 +158,10 @@ export function ArtifactDetailView({
           <Button variant="primary" size="sm" onClick={() => onOpenInStudio(artifact)}>
             <Edit3 className="h-3.5 w-3.5" />
             Edit in Studio
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setSmartUpdateOpen(true)} title="Merge a new feature into this artifact">
+            <Sparkles className="h-3.5 w-3.5" />
+            Smart Update
           </Button>
           <Button variant="secondary" size="sm" onClick={() => onOpenVersions(artifact.id)}>
             <History className="h-3.5 w-3.5" />

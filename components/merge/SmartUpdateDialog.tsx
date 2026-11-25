@@ -1,0 +1,293 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { AlertTriangle, ArrowRight, Check, Sparkles, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button, Input, ModalDialog, Textarea } from '@/components/shared/ui';
+import type { Artifact } from '@/types';
+import { buildMergePlan, validateMerge, type MergeTargetMode } from '@/lib/merge/plan';
+import { computeSideBySideDiff } from '@/lib/utils/diffEngine';
+import { updateArtifact } from '@/lib/storage/workspaceService';
+
+const MODES: Array<{ id: MergeTargetMode; label: string }> = [
+  { id: 'append', label: 'Append to end of body' },
+  { id: 'before', label: 'Insert before target' },
+  { id: 'after', label: 'Insert after target' },
+  { id: 'inside', label: 'Insert inside target' },
+  { id: 'replace', label: 'Replace target' },
+];
+
+export interface SmartUpdateDialogProps {
+  artifact: Artifact;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onApplied?: (artifact: Artifact) => void;
+}
+
+/**
+ * Smart Update / Evolve. Builds a merge plan, shows exactly what would change,
+ * and only writes when the user accepts. Nothing is written on open or on a
+ * failed plan.
+ */
+export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: SmartUpdateDialogProps) {
+  const [snippet, setSnippet] = useState('');
+  const [description, setDescription] = useState('');
+  const [mode, setMode] = useState<MergeTargetMode>('append');
+  const [selector, setSelector] = useState('');
+  const [namespace, setNamespace] = useState(true);
+  const [acceptRenames, setAcceptRenames] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const plan = useMemo(
+    () =>
+      buildMergePlan(artifact.source, snippet, {
+        target: { mode, selector: selector.trim() || undefined },
+        namespaceClasses: namespace,
+        acceptIdRenames: acceptRenames,
+      }),
+    [artifact.source, snippet, mode, selector, namespace, acceptRenames]
+  );
+
+  const validation = useMemo(() => (plan.ok ? validateMerge(plan) : { ok: false, problems: [] }), [plan]);
+  const diff = useMemo(
+    () => (plan.ok ? computeSideBySideDiff(artifact.source, plan.merged) : null),
+    [plan, artifact.source]
+  );
+
+  const reset = () => {
+    setSnippet('');
+    setDescription('');
+    setMode('append');
+    setSelector('');
+  };
+
+  const apply = async () => {
+    if (!plan.ok || !validation.ok) return;
+    setSaving(true);
+    try {
+      const { artifact: updated } = await updateArtifact(
+        artifact.id,
+        { source: plan.merged },
+        { createVersionSnapshot: true, versionKind: 'auto' }
+      );
+      toast.success(`Merged into "${updated.title}" and recorded a new version.`);
+      onApplied?.(updated);
+      reset();
+      onOpenChange(false);
+    } catch (error) {
+      toast.error((error as Error).message || 'The merge could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addedRows = diff ? diff.rows.filter((row) => row.type !== 'unchanged').length : 0;
+
+  return (
+    <ModalDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="⚡ Smart Update / Evolve"
+      description={`Merge a new feature into "${artifact.title}" without replacing working code. Nothing is saved until you accept.`}
+      maxWidth="max-w-4xl"
+    >
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+              New feature snippet (HTML, CSS, JS)
+            </label>
+            <Textarea
+              rows={7}
+              value={snippet}
+              onChange={(event) => setSnippet(event.target.value)}
+              placeholder={'<section class="countdown">…</section>\n<style>.countdown{…}</style>'}
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                What should change? (optional)
+              </label>
+              <Input
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="Add a countdown above the hero"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Target</label>
+              <select
+                value={mode}
+                onChange={(event) => setMode(event.target.value as MergeTargetMode)}
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 py-1.5 text-xs"
+              >
+                {MODES.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {mode !== 'append' && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  Target selector
+                </label>
+                <Input
+                  value={selector}
+                  onChange={(event) => setSelector(event.target.value)}
+                  placeholder="#hero, .site-footer, section"
+                  className="font-mono text-xs"
+                />
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <input type="checkbox" checked={namespace} onChange={(event) => setNamespace(event.target.checked)} />
+              Namespace incoming CSS when it collides
+            </label>
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                checked={acceptRenames}
+                onChange={(event) => setAcceptRenames(event.target.checked)}
+              />
+              Apply proposed duplicate-id renames
+            </label>
+          </div>
+        </div>
+
+        {!plan.ok && snippet.trim() && (
+          <div className="rounded-lg border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-3 text-xs">
+            <p className="flex items-center gap-1.5 font-semibold text-[var(--status-warning)]">
+              <AlertTriangle className="h-3.5 w-3.5" /> Merge stopped
+            </p>
+            <p className="mt-1 text-[var(--text-secondary)]">{plan.blockedReason}</p>
+            <p className="mt-1 text-[var(--text-secondary)]">The artifact is unchanged.</p>
+          </div>
+        )}
+
+        {plan.ok && (
+          <div className="space-y-3">
+            <div className="grid gap-2 sm:grid-cols-4">
+              {[
+                ['HTML', plan.html.snippet ? plan.html.mode : 'none'],
+                ['CSS rules', String(plan.css.collisions.length ? `${plan.css.snippet ? 'merge' : 'none'}` : plan.css.snippet ? 'append' : 'none')],
+                ['Added lines', `+${plan.summary.addedLines}`],
+                ['Diff rows', String(addedRows)],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2">
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">{label}</p>
+                  <p className="text-xs font-medium">{value}</p>
+                </div>
+              ))}
+            </div>
+
+            {plan.html.targetPath && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                Target element: <span className="font-mono">{plan.html.targetPath}</span>
+              </p>
+            )}
+
+            {plan.placeholders.length > 0 && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2 text-xs">
+                <p className="font-semibold">Placeholder decisions</p>
+                {plan.placeholders.map((decision, index) => (
+                  <p key={`${decision.label}-${index}`} className="text-[var(--text-secondary)]">
+                    {decision.decision === 'keep-original' ? 'Kept original:' : 'Needs a target:'} {decision.label}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {plan.idRenames.length > 0 && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2 text-xs">
+                <p className="font-semibold">Duplicate id renames</p>
+                {plan.idCollisions.map((collision) => (
+                  <p key={collision.id} className="font-mono text-[var(--text-secondary)]">
+                    {collision.id} <ArrowRight className="inline h-3 w-3" /> {collision.proposed} ({collision.references} references)
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {(plan.css.collisions.length > 0 || plan.js.collisions.length > 0) && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2 text-xs">
+                <p className="font-semibold">Collisions detected</p>
+                {plan.css.collisions.map((collision, index) => (
+                  <p key={`css-${collision.value}-${index}`} className="text-[var(--text-secondary)]">
+                    CSS {collision.kind}: <span className="font-mono">{collision.value}</span>
+                  </p>
+                ))}
+                {plan.js.collisions.map((collision, index) => (
+                  <p key={`js-${collision.value}-${index}`} className="text-[var(--text-secondary)]">
+                    JS {collision.kind}: <span className="font-mono">{collision.value}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {plan.warnings.length > 0 && (
+              <div className="rounded-lg border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-2 text-xs">
+                <p className="font-semibold text-[var(--status-warning)]">Warnings</p>
+                {plan.warnings.map((warning, index) => (
+                  <p key={`warn-${index}`} className="text-[var(--text-secondary)]">
+                    {warning}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {!validation.ok && (
+              <div className="rounded-lg border border-[var(--status-error)]/40 bg-[var(--status-error)]/10 p-2 text-xs">
+                <p className="font-semibold text-[var(--status-error)]">Static checks failed</p>
+                {validation.problems.map((problem) => (
+                  <p key={problem} className="text-[var(--text-secondary)]">
+                    {problem}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {diff && (
+              <div className="max-h-64 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2 font-mono text-[11px]">
+                {diff.rows.slice(0, 400).map((row, index) => (
+                  <div
+                    key={`row-${index}`}
+                    className={
+                      row.type === 'added'
+                        ? 'text-[var(--status-success)]'
+                        : row.type === 'removed'
+                          ? 'text-[var(--status-error)]'
+                          : row.type === 'modified'
+                            ? 'text-[var(--status-warning)]'
+                            : 'text-[var(--text-secondary)]'
+                    }
+                  >
+                    {row.type === 'added' ? '+ ' : row.type === 'removed' ? '- ' : row.type === 'modified' ? '~ ' : '  '}
+                    {row.rightText || row.leftText}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+            <X className="h-3.5 w-3.5" /> Cancel
+          </Button>
+          <Button
+            variant="primary"
+            onClick={apply}
+            disabled={!plan.ok || !validation.ok || saving}
+            title={!plan.ok ? plan.blockedReason : undefined}
+          >
+            {saving ? 'Saving…' : <><Check className="h-3.5 w-3.5" /> Accept merge</>}
+          </Button>
+        </div>
+      </div>
+    </ModalDialog>
+  );
+}

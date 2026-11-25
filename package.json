@@ -22,7 +22,8 @@
     "test:phase4": "esbuild tests/gift.phase4.test.ts --bundle --platform=node --format=esm --outfile=/tmp/gift.phase4.mjs --log-level=error && node /tmp/gift.phase4.mjs",
     "test:e2e:phase4": "node tests/e2e.phase4.mjs",
     "test:live:phase4": "GIFT_BASE_URL=https://pdfly-source.github.io/ARTIFEX-Studio/ node tests/e2e.phase4.mjs",
-    "test:workspace": "esbuild tests/workspace.phase1.test.ts --bundle --platform=node --format=esm --outfile=/tmp/workspace.phase1.mjs --log-level=error && node /tmp/workspace.phase1.mjs"
+    "test:workspace": "esbuild tests/workspace.phase1.test.ts --bundle --platform=node --format=esm --outfile=/tmp/workspace.phase1.mjs --log-level=error && node /tmp/workspace.phase1.mjs",
+    "test:merge": "esbuild tests/merge.engine.test.ts --bundle --platform=node --format=esm --outfile=/tmp/merge.engine.mjs --log-level=error && node /tmp/merge.engine.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
