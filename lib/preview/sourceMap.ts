@@ -199,6 +199,18 @@ export function findSourceElement(
   const tied = Boolean(runnerUp) && Math.abs(runnerUp.score - best.score) < 0.001;
 
   if (best.score <= 0) {
+    // A bare element (no id, no classes) carries nothing to score on. Fall back
+    // to position among the same tag and say so instead of refusing the match.
+    if (sameTag.length === 1) {
+      return { element: sameTag[0], ambiguous: false };
+    }
+    if (typeof target.ordinal === 'number' && sameTag[target.ordinal]) {
+      return {
+        element: sameTag[target.ordinal],
+        ambiguous: true,
+        reason: 'Matched by position because the element has no id or classes; check the highlighted tag.',
+      };
+    }
     return {
       element: null,
       ambiguous: true,

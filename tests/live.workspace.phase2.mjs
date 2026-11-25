@@ -89,8 +89,13 @@ try {
 
   console.log('\n== 3. Pick an element ==');
   check('inspect mode enabled', await clickExact(page, 'Inspect'));
-  await sleep(700);
-  const picked = frame
+  // Enabling inspect rebuilds the preview with the inspector armed, so the
+  // frame handle has to be re-acquired before clicking inside it.
+  await sleep(2200);
+  const armedHandle = await page.$('iframe[data-artifex-preview]');
+  const armedFrame = armedHandle ? await armedHandle.contentFrame() : null;
+  check('armed preview frame reachable', Boolean(armedFrame));
+  const picked = armedFrame
     ? await frame.evaluate(() => {
         const target =
           document.querySelector('h1') || document.querySelector('p') || document.body.firstElementChild;
