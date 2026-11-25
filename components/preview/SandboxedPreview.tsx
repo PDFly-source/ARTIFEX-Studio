@@ -447,7 +447,18 @@ export function SandboxedPreview({
             sandbox={sandboxAttr}
             referrerPolicy="no-referrer"
             srcDoc={srcDoc}
-            onLoad={() => setIsLoading(false)}
+            onLoad={() => {
+              setIsLoading(false);
+              // A srcDoc frame is not addressable before it loads, so the
+              // inspector command is also sent on every load.
+              const frame = iframeRef.current?.contentWindow;
+              if (frame) {
+                frame.postMessage(
+                  buildInspectorCommand(nonceToken, inspectMode ? 'enable' : 'disable'),
+                  '*'
+                );
+              }
+            }}
             className="h-full w-full border-0 bg-white"
           />
         </div>

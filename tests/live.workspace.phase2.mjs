@@ -60,16 +60,19 @@ try {
   check('inspect disabled in Safe Static mode', toggle.disabled === true, JSON.stringify(toggle));
 
   console.log('\n== 2. Sandboxed scripts + isolation ==');
-  const switched = await page.evaluate(() => {
+  const opened = await page.evaluate(() => {
     const node = Array.from(document.querySelectorAll('button')).find((b) =>
-      /sandboxed scripts/i.test(b.textContent || '')
+      /safe static/i.test(b.textContent || '')
     );
     if (!node) return false;
     node.click();
     return true;
   });
-  check('script mode control found', switched);
-  await sleep(2500);
+  check('script mode toggle found', opened);
+  await sleep(800);
+  const confirmed = await clickExact(page, 'Allow Sandboxed Scripts');
+  check('script mode confirmation accepted', confirmed);
+  await sleep(2600);
   const handle = await page.$('iframe[data-artifex-preview]');
   check('tagged preview iframe exists', Boolean(handle));
   const frame = handle ? await handle.contentFrame() : null;
