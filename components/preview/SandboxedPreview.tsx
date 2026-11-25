@@ -442,6 +442,7 @@ export function SandboxedPreview({
           <iframe
             key={`${reloadNonce}-${scriptMode}-${blockExternalResources}`}
             ref={iframeRef}
+            data-artifex-preview="true"
             title={title}
             sandbox={sandboxAttr}
             referrerPolicy="no-referrer"
