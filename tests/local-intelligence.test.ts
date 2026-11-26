@@ -36,7 +36,7 @@ function run() {
   check('FAQ accordion request matches accessible accordion patch', matchLocalUpgrades('Add expandable FAQ accordion', SOURCE)[0]?.id === 'accessible-accordions');
   check('selected text request matches copy selection patch', matchLocalUpgrades('Add copy selected text button', SOURCE)[0]?.id === 'copy-selected-text');
   check('keyboard shortcut request matches shortcut patch', matchLocalUpgrades('Add keyboard navigation shortcut', SOURCE)[0]?.id === 'keyboard-top-shortcut');
-\n  check('unknown requests are not guessed', matchLocalUpgrades('Invent a custom blockchain-powered holographic AI editor', SOURCE).length === 0);
+  check('unknown requests are not guessed', matchLocalUpgrades('Invent a custom blockchain-powered holographic AI editor', SOURCE).length === 0);
   const withToast = SOURCE + '<div id="artx-toast-region"></div>';
   check('already installed feature is excluded', !matchLocalUpgrades('Add toast notification', withToast).some((item) => item.id === 'toast-center'));
   check('empty prompt returns no matches', matchLocalUpgrades('   ', SOURCE).length === 0);
