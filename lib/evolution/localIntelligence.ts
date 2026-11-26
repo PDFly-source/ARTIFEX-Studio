@@ -39,7 +39,7 @@ const FEATURES: LocalFeature[] = [
     present: (s) => /artx-toast-region|artxToast/.test(s),
     build: () => `<div id="artx-toast-region" class="artx-toast-region" aria-live="polite" aria-atomic="false"></div>
 <style>
-.artx-toast-region{position:fixed;right:16px;top:16px;z-index:9999;display:grid;gap:8px;width:min( min(360px, calc(100vw - 32px)));pointer-events:none}
+.artx-toast-region{position:fixed;right:16px;top:16px;z-index:9999;display:grid;gap:8px;width:min(360px, calc(100vw - 32px));pointer-events:none}
 .artx-toast{padding:12px 14px;border-radius:12px;background:#172033;color:#fff;box-shadow:0 8px 28px #0003;font:500 14px/1.4 system-ui;pointer-events:auto;opacity:0;transform:translateY(-6px);animation:artx-toast-in .18s ease forwards}
 .artx-toast[data-type="error"]{background:#7f1d1d}.artx-toast[data-type="success"]{background:#14532d}
 @keyframes artx-toast-in{to{opacity:1;transform:none}}
@@ -186,7 +186,7 @@ export function matchLocalUpgrades(prompt: string, source: string, limit = 5): L
       if (request.includes(normalized)) return total + (normalized.includes(' ') ? 4 : 3);
       const words = normalized.split(' ');
       const overlap = words.filter((word) => tokens.has(word)).length;
-      return total + (overlap === words.length ? 2 : overlap > 0 ? 0.5 : 0);
+      return total + (overlap === words.length ? 2 : 0);
     }, 0);
     const alreadyPresent = feature.present(source);
     return {
