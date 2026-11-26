@@ -1,14 +1,60 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, FileCode2, Gift, Search, Sparkles, Star } from 'lucide-react';
+import {
+  ArrowUpRight, Check, Code2, Eye, FileCode2, Gift, Heart, LayoutGrid,
+  Monitor, Search, Smartphone, Sparkles, Star, Tablet, X
+} from 'lucide-react';
 import { Button, Input } from '@/components/shared/ui';
 import { QUICK_START_TEMPLATES } from '@/lib/utils/quickStartTemplates';
 import { GIFT_TEMPLATES } from '@/lib/gift/templates';
+import { buildSandboxedSrcDoc, getSandboxAttribute } from '@/lib/preview/sandbox';
 import type { QuickStartTemplate } from '@/lib/utils/quickStartTemplates';
 import type { GiftTemplateId } from '@/types/gift';
 
 type VaultKind = 'all' | 'artifact' | 'gift';
+type PreviewItem = { kind: 'artifact'; id: string; name: string; description: string; category: string; accent: string; source: string } | { kind: 'gift'; id: GiftTemplateId; name: string; description: string; category: string; accent: string; tagline: string; supports: string[] };
+type Device = 'mobile' | 'tablet' | 'desktop';
+
+const FAVORITES_KEY = 'artifex-template-vault-favorites';
+const WIDTHS: Record<Device, number> = { mobile: 390, tablet: 768, desktop: 1280 };
+
+function readFavorites(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  } catch { return []; }
+}
+
+function TemplateArtwork({ item, compact = false }: { item: PreviewItem; compact?: boolean }) {
+  const isGift = item.kind === 'gift';
+  return (
+    <div className={`relative flex h-full min-h-[156px] items-center justify-center overflow-hidden p-4 ${compact ? 'min-h-[132px]' : ''}`} style={{ background: `radial-gradient(circle at 78% 16%, ${item.accent}55, transparent 38%), linear-gradient(145deg, #101426, #20243a 62%, #111827)` }}>
+      <div className="absolute inset-0 opacity-[.12]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.2) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.2) 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
+      <div className={`relative w-full max-w-[310px] overflow-hidden rounded-xl border border-white/15 bg-white/95 p-3 text-slate-800 shadow-2xl ${isGift ? 'max-w-[250px] rounded-2xl text-center' : ''}`}>
+        {isGift ? (
+          <>
+            <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full text-lg" style={{ backgroundColor: item.accent + '20', color: item.accent }}>✦</div>
+            <div className="text-[8px] font-bold uppercase tracking-[.2em]" style={{ color: item.accent }}>{item.category} · A LITTLE SURPRISE</div>
+            <div className="mt-1 text-sm font-bold leading-tight">{item.name}</div>
+            <div className="mx-auto mt-2 h-px w-10" style={{ backgroundColor: item.accent }} />
+            <div className="mt-2 text-[9px] leading-relaxed text-slate-500">{item.tagline}</div>
+            <div className="mx-auto mt-3 inline-flex rounded-full px-3 py-1 text-[8px] font-semibold text-white" style={{ backgroundColor: item.accent }}>Open your gift</div>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2"><span className="text-[8px] font-bold tracking-wide text-slate-700">ARTIFEX / {item.category.toUpperCase()}</span><span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.accent }} /></div>
+            <div className="mt-3 text-sm font-bold leading-tight text-slate-800">{item.name}</div>
+            <div className="mt-1 text-[8px] text-slate-500">{item.description}</div>
+            <div className="mt-3 grid grid-cols-3 gap-1.5">{[0,1,2].map((n) => <div key={n} className="rounded-md border border-slate-200 bg-slate-50 p-2"><div className="h-1 w-5 rounded bg-slate-300"/><div className="mt-2 h-3 w-8 rounded" style={{ backgroundColor: item.accent + '55' }}/></div>)}</div>
+            <div className="mt-2 h-7 rounded-md" style={{ background: `linear-gradient(90deg, ${item.accent}22, ${item.accent}66)` }} />
+          </>
+        )}
+      </div>
+      <span className="absolute bottom-2 right-2 rounded-full border border-white/15 bg-black/30 px-2 py-1 text-[9px] font-medium text-white/80">{isGift ? 'GIFT EXPERIENCE' : 'HTML TEMPLATE'}</span>
+    </div>
+  );
+}
 
 export function TemplateVaultView({
   onUseArtifact,
@@ -21,10 +67,11 @@ export function TemplateVaultView({
   const [kind, setKind] = useState<VaultKind>('all');
   const [category, setCategory] = useState('All categories');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [favorites, setFavorites] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem('artifex-template-vault-favorites') || '[]'); }
-    catch { return []; }
-  });
+  const [favorites, setFavorites] = useState<string[]>(readFavorites);
+  const [sortBy, setSortBy] = useState<'featured' | 'name'>('featured');
+  const [preview, setPreview] = useState<PreviewItem | null>(null);
+  const [device, setDevice] = useState<Device>('mobile');
+  const [landscape, setLandscape] = useState(false);
 
   const categories = useMemo(() => {
     const values = new Set<string>();
@@ -34,16 +81,14 @@ export function TemplateVaultView({
   }, [kind]);
 
   const artifactRows = useMemo(() => QUICK_START_TEMPLATES.filter((item) => {
-    if (kind === 'gift') return false;
-    if (category !== 'All categories' && item.category !== category) return false;
+    if (kind === 'gift' || (category !== 'All categories' && item.category !== category)) return false;
     if (favoritesOnly && !favorites.includes('artifact:' + item.id)) return false;
     const needle = query.trim().toLowerCase();
     return !needle || [item.name, item.description, item.category].join(' ').toLowerCase().includes(needle);
   }), [category, favorites, favoritesOnly, kind, query]);
 
   const giftRows = useMemo(() => GIFT_TEMPLATES.filter((item) => {
-    if (kind === 'artifact') return false;
-    if (category !== 'All categories' && item.category !== category) return false;
+    if (kind === 'artifact' || (category !== 'All categories' && item.category !== category)) return false;
     if (favoritesOnly && !favorites.includes('gift:' + item.id)) return false;
     const needle = query.trim().toLowerCase();
     return !needle || [item.name, item.tagline, item.description, item.category, ...item.supports].join(' ').toLowerCase().includes(needle);
@@ -52,37 +97,86 @@ export function TemplateVaultView({
   const toggleFavorite = (key: string) => {
     setFavorites((current) => {
       const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
-      try { localStorage.setItem('artifex-template-vault-favorites', JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
   };
 
   const total = artifactRows.length + giftRows.length;
+  const previewSrc = preview?.kind === 'artifact'
+    ? buildSandboxedSrcDoc({ source: preview.source, scriptMode: 'safe-static', blockExternalResources: true, nonceToken: `vault_${preview.id}` })
+    : '';
+  const previewWidth = landscape && device === 'mobile' ? 844 : landscape && device === 'tablet' ? 1024 : WIDTHS[device];
+  const previewHeight = landscape && device === 'mobile' ? 390 : landscape && device === 'tablet' ? 768 : device === 'mobile' ? 780 : device === 'tablet' ? 900 : 820;
+
   return (
     <div className="artifex-template-vault space-y-6">
-      <header className="overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[linear-gradient(125deg,color-mix(in_srgb,var(--accent-primary)_15%,var(--bg-surface)),var(--bg-surface)_55%)] p-5 sm:p-7">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-[var(--accent-primary)]"><Sparkles className="h-4 w-4" /> ARTIFEX Template Vault</div>
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div><h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">Start with a great idea.</h1><p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">Explore ready-to-personalize gifts and standalone HTML starters in one local-first library.</p></div>
-          <div className="flex gap-2 text-xs text-[var(--text-secondary)]"><span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">{QUICK_START_TEMPLATES.length} HTML starters</span><span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">{GIFT_TEMPLATES.length} gift designs</span></div>
+      <header className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[linear-gradient(125deg,color-mix(in_srgb,var(--accent-primary)_17%,var(--bg-surface)),var(--bg-surface)_58%)] p-5 sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-[var(--accent-primary)]/10 blur-3xl" />
+        <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-[var(--accent-primary)]"><Sparkles className="h-4 w-4" /> ARTIFEX / TEMPLATE VAULT <span className="rounded-full border border-[var(--accent-primary)]/25 px-2 py-1 text-[9px] tracking-wider">CREATIVE LIBRARY</span></div>
+          <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl"><h1 className="text-3xl font-bold tracking-[-.055em] text-[var(--text-primary)] sm:text-4xl">Find a starting point.<br/><span className="text-[var(--accent-primary)]">Make it yours.</span></h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">A curated workspace for interactive HTML creations and thoughtful gift experiences. Preview first, then build locally.</p></div>
+            <div className="grid grid-cols-2 gap-2 sm:min-w-[250px]"><div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-3"><div className="text-xl font-bold tabular-nums text-[var(--text-primary)]">{QUICK_START_TEMPLATES.length}</div><div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">HTML starters</div></div><div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-3"><div className="text-xl font-bold tabular-nums text-[var(--text-primary)]">{GIFT_TEMPLATES.length}</div><div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">Gift designs</div></div></div>
+          </div>
         </div>
       </header>
 
-      <section className="artifex-panel space-y-3 rounded-2xl p-3 sm:p-4">
-        <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search templates, categories and capabilities..." className="pl-9" /></div>
+      <section className="artifex-panel space-y-3 rounded-2xl p-3 sm:p-4" aria-label="Template discovery controls">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search names, categories and features…" className="pl-9" /></div>
+          <select aria-label="Sort templates" value={sortBy} onChange={(event) => setSortBy(event.target.value as 'featured' | 'name')} className="min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 text-xs text-[var(--text-primary)]"><option value="featured">Featured order</option><option value="name">Name: A to Z</option></select>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          {([{id:'all',label:'All templates'},{id:'artifact',label:'HTML artifacts'},{id:'gift',label:'Gift experiences'}] as const).map((item) => <button key={item.id} type="button" onClick={() => {setKind(item.id);setCategory('All categories');}} className={`rounded-full border px-3 py-2 text-xs font-medium transition-colors ${kind===item.id?'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]':'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>{item.label}</button>)}
-          <select aria-label="Filter templates by category" value={category} onChange={(event) => setCategory(event.target.value)} className="min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 text-xs text-[var(--text-primary)]">{categories.map((item) => <option key={item}>{item}</option>)}</select>
+          {([{id:'all',label:'All templates'},{id:'artifact',label:'HTML artifacts'},{id:'gift',label:'Gift experiences'}] as const).map((item) => <button key={item.id} type="button" onClick={() => {setKind(item.id);setCategory('All categories');}} aria-pressed={kind===item.id} className={`min-h-10 rounded-full border px-3.5 text-xs font-semibold transition-colors ${kind===item.id?'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]':'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>{item.label}</button>)}
+          <select aria-label="Filter templates by category" value={category} onChange={(event) => setCategory(event.target.value)} className="min-h-10 max-w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 text-xs text-[var(--text-primary)]">{categories.map((item) => <option key={item}>{item}</option>)}</select>
           <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((value) => !value)} className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs ${favoritesOnly?'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]':'border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}><Star className={`h-3.5 w-3.5 ${favoritesOnly?'fill-current':''}`}/> Favorites</button>
-          <span className="ml-auto text-xs tabular-nums text-[var(--text-secondary)]">{total} results</span>
+          <span className="ml-auto self-center text-xs tabular-nums text-[var(--text-secondary)]">{total} templates</span>
         </div>
       </section>
 
-      {(kind === 'all' || kind === 'artifact') && artifactRows.length > 0 && <section className="space-y-3"><div className="flex items-center gap-2"><FileCode2 className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="text-base font-semibold text-[var(--text-primary)]">HTML artifact starters</h2><span className="text-xs text-[var(--text-secondary)]">{artifactRows.length}</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{artifactRows.map((item) => {const key='artifact:'+item.id;const favorite=favorites.includes(key);return <article key={item.id} className="flex min-h-48 flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--accent-primary)]/50 hover:shadow-lg"><div><div className="flex items-start justify-between gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{backgroundColor:item.accent+'20',color:item.accent}}><FileCode2 className="h-5 w-5"/></span><button type="button" aria-label={favorite?'Remove from favorites': 'Add to favorites'} aria-pressed={favorite} onClick={() => toggleFavorite(key)} className="rounded-lg p-2 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"><Star className={`h-4 w-4 ${favorite?'fill-current text-[var(--accent-primary)]':''}`}/></button></div><h3 className="mt-3 font-semibold text-[var(--text-primary)]">{item.name}</h3><p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{item.description}</p></div><div className="mt-4 flex items-center justify-between"><span className="rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]">{item.category}</span><Button size="sm" variant="secondary" onClick={() => onUseArtifact(item)}>Use template <ArrowUpRight className="h-3.5 w-3.5"/></Button></div></article>})}</div></section>}
+      {(kind === 'all' || kind === 'artifact') && artifactRows.length > 0 && (
+        <section className="space-y-3" aria-label="HTML artifact templates">
+          <div className="flex items-end justify-between gap-3"><div><div className="flex items-center gap-2"><Code2 className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="text-base font-bold text-[var(--text-primary)]">HTML artifact starters</h2></div><p className="mt-1 text-xs text-[var(--text-secondary)]">Standalone source · sandboxed live preview · ready for the editor</p></div><span className="text-xs text-[var(--text-secondary)]">{artifactRows.length} designs</span></div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{(sortBy === 'name' ? [...artifactRows].sort((a,b)=>a.name.localeCompare(b.name)) : artifactRows).map((item) => {
+            const key = 'artifact:' + item.id; const favorite = favorites.includes(key);
+            const row: PreviewItem = { kind:'artifact', id:item.id, name:item.name, description:item.description, category:item.category, accent:item.accent, source:item.source };
+            return <article key={item.id} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-[var(--bg-surface)] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--accent-primary)]/50">
+              <div className="relative h-[174px]"><TemplateArtwork item={row}/><button type="button" onClick={()=>toggleFavorite(key)} aria-label={favorite?'Remove from favorites':'Add to favorites'} aria-pressed={favorite} className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur hover:bg-black/55"><Star className={`h-4 w-4 ${favorite?'fill-current text-amber-300':''}`}/></button><span className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-semibold text-white backdrop-blur">{item.category.toUpperCase()}</span></div>
+              <div className="flex flex-1 flex-col p-4"><div className="flex items-start justify-between gap-2"><h3 className="font-bold text-[var(--text-primary)]">{item.name}</h3><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{backgroundColor:item.accent}}/></div><p className="mt-1.5 line-clamp-2 min-h-9 text-xs leading-relaxed text-[var(--text-secondary)]">{item.description}</p><div className="mt-4 grid grid-cols-2 gap-2"><Button size="sm" variant="outline" onClick={()=>{setPreview(row);setDevice('mobile');setLandscape(false);}}><Eye className="h-3.5 w-3.5"/> Preview</Button><Button size="sm" variant="primary" onClick={()=>onUseArtifact(item)}>Use template <ArrowUpRight className="h-3.5 w-3.5"/></Button></div></div>
+            </article>;
+          })}</div>
+        </section>
+      )}
 
-      {(kind === 'all' || kind === 'gift') && giftRows.length > 0 && <section className="space-y-3"><div className="flex items-center gap-2"><Gift className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="text-base font-semibold text-[var(--text-primary)]">Gift experiences</h2><span className="text-xs text-[var(--text-secondary)]">{giftRows.length}</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{giftRows.map((item) => {const key='gift:'+item.id;const favorite=favorites.includes(key);return <article key={item.id} className="flex min-h-52 flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--accent-primary)]/50 hover:shadow-lg"><div><div className="flex items-start justify-between gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{backgroundColor:item.accent+'20',color:item.accent}}><Gift className="h-5 w-5"/></span><button type="button" aria-label={favorite?'Remove from favorites':'Add to favorites'} aria-pressed={favorite} onClick={() => toggleFavorite(key)} className="rounded-lg p-2 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"><Star className={`h-4 w-4 ${favorite?'fill-current text-[var(--accent-primary)]':''}`}/></button></div><h3 className="mt-3 font-semibold text-[var(--text-primary)]">{item.name}</h3><p className="mt-1 text-xs italic text-[var(--text-secondary)]">{item.tagline}</p><p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--text-secondary)]">{item.description}</p></div><div className="mt-4 flex items-center justify-between gap-2"><span className="rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]">{item.category}</span><Button size="sm" variant="secondary" onClick={() => onUseGift(item.id)}>Create gift <ArrowUpRight className="h-3.5 w-3.5"/></Button></div></article>})}</div></section>}
+      {(kind === 'all' || kind === 'gift') && giftRows.length > 0 && (
+        <section className="space-y-3" aria-label="Gift experience templates">
+          <div className="flex items-end justify-between gap-3"><div><div className="flex items-center gap-2"><Gift className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="text-base font-bold text-[var(--text-primary)]">Gift experiences</h2></div><p className="mt-1 text-xs text-[var(--text-secondary)]">Personalised interactive moments · built in Gift Studio</p></div><span className="text-xs text-[var(--text-secondary)]">{giftRows.length} designs</span></div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{(sortBy === 'name' ? [...giftRows].sort((a,b)=>a.name.localeCompare(b.name)) : giftRows).map((item) => {
+            const key='gift:'+item.id; const favorite=favorites.includes(key);
+            const row: PreviewItem = {kind:'gift',id:item.id,name:item.name,description:item.description,category:item.category,accent:item.accent,tagline:item.tagline,supports:item.supports};
+            return <article key={item.id} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-[var(--bg-surface)] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--accent-primary)]/50">
+              <div className="relative h-[174px]"><TemplateArtwork item={row}/><button type="button" onClick={()=>toggleFavorite(key)} aria-label={favorite?'Remove from favorites':'Add to favorites'} aria-pressed={favorite} className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur hover:bg-black/55"><Star className={`h-4 w-4 ${favorite?'fill-current text-amber-300':''}`}/></button><span className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-semibold text-white backdrop-blur">{item.category.toUpperCase()}</span></div>
+              <div className="flex flex-1 flex-col p-4"><h3 className="font-bold text-[var(--text-primary)]">{item.name}</h3><p className="mt-1 text-xs font-medium" style={{color:item.accent}}>{item.tagline}</p><p className="mt-2 line-clamp-2 min-h-9 text-xs leading-relaxed text-[var(--text-secondary)]">{item.description}</p><div className="mt-3 flex flex-wrap gap-1">{item.supports.slice(0,3).map((tag)=><span key={tag} className="rounded-full border border-[var(--border-subtle)] px-2 py-1 text-[9px] text-[var(--text-secondary)]">{tag}</span>)}</div><div className="mt-auto grid grid-cols-2 gap-2 pt-4"><Button size="sm" variant="outline" onClick={()=>setPreview(row)}><Eye className="h-3.5 w-3.5"/> Preview</Button><Button size="sm" variant="primary" onClick={()=>onUseGift(item.id)}>Create gift <ArrowUpRight className="h-3.5 w-3.5"/></Button></div></div>
+            </article>;
+          })}</div>
+        </section>
+      )}
 
       {total === 0 && <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center"><Search className="mx-auto h-6 w-6 text-[var(--text-secondary)]"/><h2 className="mt-3 font-semibold text-[var(--text-primary)]">No templates found</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">Try another search or clear the active filters.</p><Button className="mt-4" variant="outline" onClick={() => {setQuery('');setKind('all');setCategory('All categories');setFavoritesOnly(false);}}>Clear filters</Button></div>}
+
+      {preview && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/75 p-2 backdrop-blur-sm sm:p-5" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)setPreview(null);}}>
+          <section role="dialog" aria-modal="true" aria-labelledby="vault-preview-title" className="flex max-h-[96dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl">
+            <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5"><div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-[.16em] text-[var(--accent-primary)]">Template preview studio</div><h2 id="vault-preview-title" className="truncate text-base font-bold text-[var(--text-primary)]">{preview.name}</h2></div><button type="button" onClick={()=>setPreview(null)} aria-label="Close preview" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]"><X className="h-4 w-4"/></button></header>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2 sm:px-5"><div className="flex flex-wrap gap-1.5">{([{id:'mobile',label:'Mobile',Icon:Smartphone},{id:'tablet',label:'Tablet',Icon:Tablet},{id:'desktop',label:'Desktop',Icon:Monitor}] as const).map((entry)=><button key={entry.id} type="button" onClick={()=>{setDevice(entry.id);setLandscape(false);}} aria-pressed={device===entry.id} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium ${device===entry.id?'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--text-primary)]':'border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}><entry.Icon className="h-3.5 w-3.5"/>{entry.label}</button>)}</div><div className="flex items-center gap-2"><button type="button" onClick={()=>setLandscape(v=>!v)} disabled={device==='desktop'} className="min-h-9 rounded-lg border border-[var(--border-subtle)] px-3 text-xs text-[var(--text-secondary)] disabled:opacity-40">{landscape?'Landscape':'Portrait'}</button><span className="font-mono text-[10px] text-[var(--text-secondary)]">{previewWidth} × {previewHeight}</span></div></div>
+            <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto bg-[var(--bg-main)] p-3 sm:p-5">
+              {preview.kind==='artifact' ? <div className="shrink-0 overflow-hidden rounded-[1.25rem] border-[5px] border-slate-800 bg-white shadow-2xl" style={{width:`min(${previewWidth}px, calc(100vw - 48px))`,height:`min(${previewHeight}px, 68dvh)`}}><iframe title={`Live preview of ${preview.name}`} sandbox={getSandboxAttribute('safe-static')} referrerPolicy="no-referrer" srcDoc={previewSrc} className="h-full w-full border-0 bg-white"/></div> : <div className="flex w-full max-w-xl flex-col items-center justify-center rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-center shadow-xl sm:p-8"><div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-2xl" style={{backgroundColor:preview.accent+'20',color:preview.accent}}>✦</div><div className="text-[10px] font-bold uppercase tracking-[.2em]" style={{color:preview.accent}}>{preview.category} · GIFT EXPERIENCE</div><h3 className="mt-3 text-2xl font-bold text-[var(--text-primary)]">{preview.name}</h3><p className="mt-2 text-sm text-[var(--text-secondary)]">{preview.tagline}</p><div className="my-5 h-px w-16" style={{backgroundColor:preview.accent}}/><p className="max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">{preview.description}</p><div className="mt-5 flex flex-wrap justify-center gap-2">{preview.supports.map((feature)=><span key={feature} className="rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">{feature}</span>)}</div><p className="mt-6 text-[10px] text-[var(--text-secondary)]">Design overview · Personalised content appears when you create this gift</p></div>}
+            </div>
+            <footer className="flex flex-col gap-2 border-t border-[var(--border-subtle)] p-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"><p className="text-[11px] text-[var(--text-secondary)]">{preview.kind==='artifact'?'Static sandbox preview · Scripts and external network requests are disabled for safety.':'Gift design overview · Create a gift to preview your personalised experience.'}</p><div className="flex gap-2"><Button variant="outline" onClick={()=>setPreview(null)}>Close</Button><Button variant="primary" onClick={()=>{if(preview.kind==='artifact'){const item=QUICK_START_TEMPLATES.find((entry)=>entry.id===preview.id);if(item)onUseArtifact(item);}else onUseGift(preview.id);setPreview(null);}}> {preview.kind==='artifact'?'Use template':'Create gift'} <ArrowUpRight className="h-3.5 w-3.5"/></Button></div></footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
