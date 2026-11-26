@@ -8,6 +8,7 @@ import { suggestRecipes } from '@/lib/evolution/recipes';
 import { getLocalUpgradeCatalog, matchLocalUpgrades } from '@/lib/evolution/localIntelligence';
 import { analyzeArtifactSource } from '@/lib/evolution/analyzeArtifact';
 import { inspectUpgradePatch } from '@/lib/evolution/patchPreflight';
+import { mapFunctionUpgrades } from '@/lib/evolution/functionMap';
 
 interface UpgradeAssistantPanelProps {
   source: string;
@@ -26,6 +27,7 @@ export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAss
   const recipes = useMemo(() => suggestRecipes(source, 10), [source]);
   const localCatalog = useMemo(() => getLocalUpgradeCatalog(source), [source]);
   const analysis = useMemo(() => analyzeArtifactSource(source), [source]);
+  const functionMap = useMemo(() => mapFunctionUpgrades(source, prompt), [source, prompt]);
 
   const findLocalFeature = () => {
     if (!prompt.trim()) {
@@ -113,6 +115,41 @@ export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAss
         )}
       </div>
 
+
+      <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold">Existing JavaScript function map</p>
+          <span className="text-[10px] text-[var(--text-secondary)]">{functionMap.functions.length} functions found</span>
+        </div>
+        {functionMap.functions.length === 0 ? (
+          <p className="text-[10px] text-[var(--text-secondary)]">No supported named function or arrow-function declarations were detected.</p>
+        ) : (
+          <div className="max-h-36 space-y-1 overflow-auto">
+            {functionMap.functions.slice(0, 30).map((item) => (
+              <div key={item.name + '-' + item.start} className="flex items-center justify-between gap-2 rounded bg-[var(--bg-hover)] px-2 py-1">
+                <span className="truncate font-mono text-[10px]">{item.name}</span>
+                <span className="shrink-0 text-[10px] text-[var(--text-secondary)]">L{item.startLine}–{item.endLine} · {item.kind}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {functionMap.duplicateExisting.length > 0 && (
+          <p className="text-[10px] text-amber-600">Ambiguous duplicate names: {functionMap.duplicateExisting.join(', ')}</p>
+        )}
+        {functionMap.candidates.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[10px] font-semibold text-amber-600">Potential targeted upgrades found in your request</p>
+            {functionMap.candidates.map((candidate) => (
+              <div key={candidate.name} className="rounded border border-[var(--status-warning)]/30 p-2">
+                <p className="font-mono text-[10px]">{candidate.name}</p>
+                <p className="text-[10px] text-[var(--text-secondary)]">Existing L{candidate.existing.startLine}–{candidate.existing.endLine} · proposed L{candidate.incoming.startLine}–{candidate.incoming.endLine}</p>
+                <p className="text-[10px] text-[var(--text-secondary)]">Same-name replacement candidate. It is not changed automatically.</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {functionMap.notes.slice(0, 2).map((note) => <p key={note} className="text-[10px] text-[var(--text-secondary)]">{note}</p>)}
+      </div>
 
       <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] p-3">
         <div className="flex items-center justify-between gap-2">
