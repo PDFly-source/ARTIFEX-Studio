@@ -17,6 +17,7 @@ import { updateArtifact } from '@/lib/storage/workspaceService';
 import { runStaticGuard } from '@/lib/safety/guard';
 import { runSmokeTest, type SmokeResult } from '@/lib/safety/smoke';
 import { createCheckpoint } from '@/lib/safety/checkpoints';
+import { UpgradeAssistantPanel } from '@/components/merge/UpgradeAssistantPanel';
 
 const MODES: Array<{ id: MergeTargetMode; label: string }> = [
   { id: 'append', label: 'Append to end of body' },
@@ -153,6 +154,11 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
       maxWidth="max-w-4xl"
     >
       <div className="space-y-4">
+        <UpgradeAssistantPanel source={artifact.source} onSnippetGenerated={(nextSnippet, nextDescription) => {
+          setSnippet(nextSnippet);
+          setDescription(nextDescription);
+          setSmoke(null);
+        }} />
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
