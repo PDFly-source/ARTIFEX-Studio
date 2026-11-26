@@ -3,7 +3,7 @@
 import React, { useMemo, useRef } from 'react';
 import {
   Archive, ArrowUpRight, Clock3, Code2, FileCode2, FolderKanban,
-  Heart, History, Layers3, Plus, ShieldCheck, Sparkles, Upload,
+  Heart, History, Layers3, Plus, Search, ShieldCheck, Sparkles, Upload,
   AlertCircle, MonitorSmartphone, Wrench, Database, HardDrive,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -23,11 +23,12 @@ interface DashboardViewProps {
   onOpenInStudio: (artifact: Artifact) => void;
   onOpenDetail: (artifact: Artifact) => void;
   onExportBackup: () => void;
+  onOpenGlobalSearch: () => void;
 }
 
 export function DashboardView({
   artifacts, collections, versionCount, activities, settings,
-  onNavigate, onCreateNew, onOpenInStudio, onOpenDetail, onExportBackup,
+  onNavigate, onCreateNew, onOpenInStudio, onOpenDetail, onExportBackup, onOpenGlobalSearch,
 }: DashboardViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const totalBytes = useMemo(() => artifacts.reduce((sum, a) => sum + (a.metadata.byteSize || 0), 0), [artifacts]);
@@ -74,6 +75,13 @@ export function DashboardView({
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-7 pb-4">
       <input ref={fileInputRef} type="file" accept=".html,.htm,.xhtml" multiple onChange={handleImport} className="hidden" />
+
+      <button type="button" onClick={onOpenGlobalSearch} className="group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-left shadow-sm transition-all hover:border-[var(--accent-primary)]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]" aria-label="Open global search and command center">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)] group-hover:text-[var(--accent-primary)]"><Search className="h-4 w-4" /></span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-[var(--text-primary)]">Search your workspace</span><span className="block truncate text-xs text-[var(--text-secondary)]">Artifacts, screens, collections and commands</span></span>
+        <kbd className="hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--text-secondary)] sm:inline-flex">Ctrl K</kbd>
+        <Search className="h-4 w-4 text-[var(--text-secondary)] sm:hidden" />
+      </button>
 
       <section className="artifex-gradient relative overflow-hidden rounded-[1.6rem] border border-[var(--border-subtle)] px-5 py-7 shadow-[var(--shadow-soft)] sm:px-8 sm:py-9">
         <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-[var(--accent-primary)]/15" />
