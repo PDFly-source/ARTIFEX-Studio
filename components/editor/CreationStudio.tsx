@@ -550,7 +550,7 @@ export function CreationStudio({
       )}
 
       {/* Multi-Artifact Tab Bar (Feature 11) */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 pt-1.5">
+      <div className="artifex-editor-tabs flex items-center gap-1 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 pt-1.5">
         {tabs.map((tab) => {
           const active = tab.tabId === activeTab.tabId;
           return (
@@ -604,7 +604,7 @@ export function CreationStudio({
       </div>
 
       {/* Studio Contextual Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+      <div className="artifex-editor-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <input
             ref={fileInputRef}
@@ -759,7 +759,7 @@ export function CreationStudio({
                   }`
             }
           >
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs">
+            <div className="artifex-pane-header flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-medium text-[var(--text-primary)] truncate">
                   HTML Source
@@ -830,7 +830,7 @@ export function CreationStudio({
             </div>
 
             {/* Quiet Editor Footer Metrics */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] text-[var(--text-secondary)] font-mono tabular-nums">
+            <div className="artifex-editor-status flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] text-[var(--text-secondary)] font-mono tabular-nums">
               <div className="flex items-center gap-3">
                 <span>
                   Ln {cursor.line}, Col {cursor.col}
