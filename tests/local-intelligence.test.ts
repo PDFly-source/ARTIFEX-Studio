@@ -47,7 +47,8 @@ function run() {
   check('scroll reveal request matches reveal animation patch', matchLocalUpgrades('Add scroll reveal animations', SOURCE)[0]?.id === 'scroll-reveal');
   check('native share request matches share patch', matchLocalUpgrades('Add a native share button', SOURCE)[0]?.id === 'native-share');
   check('bookmark request matches local bookmark patch', matchLocalUpgrades('Add save for later bookmarks', SOURCE)[0]?.id === 'local-bookmarks');
-\n  check('unknown requests are not guessed', matchLocalUpgrades('Invent a custom blockchain-powered holographic AI editor', SOURCE).length === 0);
+
+  check('unknown requests are not guessed', matchLocalUpgrades('Invent a custom blockchain-powered holographic AI editor', SOURCE).length === 0);
   const withToast = SOURCE + '<div id="artx-toast-region"></div>';
   check('already installed feature is excluded', !matchLocalUpgrades('Add toast notification', withToast).some((item) => item.id === 'toast-center'));
   check('empty prompt returns no matches', matchLocalUpgrades('   ', SOURCE).length === 0);
