@@ -20,6 +20,7 @@ import { UpgradeAssistantPanel } from '@/components/merge/UpgradeAssistantPanel'
 import { analyzeArtifactDependencies } from '@/lib/evolution/dependencyMapper';
 import { buildMinimalPatch } from '@/lib/evolution/minimalPatch';
 import { buildFunctionReplacement } from '@/lib/evolution/functionReplacement';
+import { runUpgradeGuardian } from '@/lib/evolution/upgradeGuardian';
 
 const MODES: Array<{ id: MergeTargetMode; label: string }> = [
   { id: 'append', label: 'Append to end of body' },
@@ -101,6 +102,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     () => (canCompose ? analyzeArtifactDependencies(artifact.source, targetedFunctionName ? snippet : partialPatch.operations.map((operation) => operation.preview).join('\n')) : null),
     [canCompose, artifact.source, snippet, targetedFunctionName, partialPatch]
   );
+  const guardian = useMemo(() => canCompose ? runUpgradeGuardian(artifact.source, composed) : null, [canCompose, artifact.source, composed]);
   const diff = useMemo(
     () => (canCompose ? computeSideBySideDiff(artifact.source, composed) : null),
     [canCompose, artifact.source, composed]
@@ -139,6 +141,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
 
   const apply = async () => {
     if (!canCompose || !validation.ok) return;
+    if (guardian && !guardian.canProceed) { toast.error('Resolve critical Upgrade Guardian findings before applying.'); return; }
     if (guard && guard.errors.length) {
       toast.error('Resolve the blocking issues before applying this merge.');
       return;
@@ -271,6 +274,26 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
             </label>
           </div>
         </div>
+
+        {guardian && (
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold">Upgrade Guardian · Features 5–10</p>
+              <span className={guardian.canProceed ? "text-[var(--status-success)]" : "text-[var(--status-error)]"}>{guardian.counts.critical} critical · {guardian.counts.warning} warnings · {guardian.regression.passed}/{guardian.regression.checks} static checks passed</span>
+            </div>
+            <p className="mt-1 text-[var(--text-secondary)]">Breakage simulation · DOM/CSS intelligence · feature preservation · conflict resolution · regression checks · version guardian</p>
+            <div className="mt-2 space-y-2">
+              {guardian.findings.map((finding) => (
+                <div key={finding.id} className="rounded-md border border-[var(--border-subtle)] p-2">
+                  <div className="flex items-center justify-between gap-2"><span className="font-medium">{finding.title}</span><span className={finding.severity === "critical" ? "text-[var(--status-error)]" : finding.severity === "warning" ? "text-[var(--status-warning)]" : "text-[var(--text-secondary)]"}>{finding.severity.toUpperCase()}</span></div>
+                  <p className="mt-1 text-[var(--text-secondary)]">{finding.detail}</p>
+                  <p className="mt-1 break-all font-mono text-[10px]">{finding.evidence}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-[10px] text-[var(--text-secondary)]">Source fingerprints: {guardian.baselineFingerprint} → {guardian.proposedFingerprint}. Analysis does not modify existing data. A checksummed recovery checkpoint and version snapshot are created before applying. Static checks are heuristic; browser smoke testing is still required.</p>
+          </div>
+        )}
 
         {!plan.ok && snippet.trim() && (
           <div className="rounded-lg border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-3 text-xs">
@@ -555,8 +578,8 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
           <Button
             variant="primary"
             onClick={apply}
-            disabled={!plan.ok || !partialPatch.ok || !validation.ok || saving}
-            title={!plan.ok ? plan.blockedReason : undefined}
+            disabled={!canCompose || !validation.ok || Boolean(guardian && !guardian.canProceed) || saving}
+            title={guardian && !guardian.canProceed ? 'Resolve critical Upgrade Guardian findings first.' : !canCompose ? (functionReplacement?.reason || plan.blockedReason) : undefined}
           >
             {saving ? 'Saving…' : <><Check className="h-3.5 w-3.5" /> Accept merge</>}
           </Button>
