@@ -186,7 +186,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
           <div className="rounded-lg border border-[var(--status-warning)]/40 bg-[var(--bg-hover)] p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold">Targeted replacement: <code>{targetedFunctionName}</code></p>
-              <Button size="xs" variant="ghost" onClick={() => { setTargetedFunctionName(null); setSmoke(null); }}>Use normal merge</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setTargetedFunctionName(null); setSmoke(null); }}>Use normal merge</Button>
             </div>
             {functionReplacement?.ok ? (
               <>
