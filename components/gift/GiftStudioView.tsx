@@ -313,24 +313,24 @@ export function GiftStudioView({
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-4 pb-5 sm:space-y-5">
       {/* Hero */}
-      <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-gradient-to-br from-[var(--accent-primary)]/15 via-[var(--bg-surface)] to-[var(--bg-surface)] p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <section className="relative isolate overflow-hidden rounded-[1.5rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[0_18px_55px_-38px_var(--accent-primary)] sm:p-6"><div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-[var(--accent-primary)]/15 blur-3xl" />
+        <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
               <Gift className="h-3.5 w-3.5" />
               Gift &amp; Surprise Studio
             </p>
-            <h1 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+            <h1 className="mt-2 max-w-2xl text-[1.45rem] font-bold leading-[1.16] tracking-[-0.035em] text-[var(--text-primary)] sm:text-3xl">
               Create a memory. Personalize a surprise. Share the moment.
             </h1>
-            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--text-secondary)]">
               Six original interactive gifts, a no-code personalizer, encrypted links and offline exports. Everything
               runs in this browser — no server, no account, no uploads.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <Button variant="primary" onClick={() => onCreate('proposal')}>
               <Plus className="h-4 w-4" />
               Create a New Surprise
@@ -353,7 +353,7 @@ export function GiftStudioView({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-5 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-secondary)]" />
             <Input
@@ -380,7 +380,7 @@ export function GiftStudioView({
 
       {/* Dashboard destinations */}
       <section aria-label="Gift Studio destinations">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
           <DashTile
             icon={Plus}
             label="Create a New Surprise"
@@ -1043,7 +1043,7 @@ function DashTile({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`flex min-h-[64px] flex-col justify-between rounded-xl border p-3 text-left transition-colors ${
+      className={`group flex min-h-[92px] flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 sm:min-h-[104px] sm:p-4 ${
         active
           ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12'
           : accent
@@ -1051,11 +1051,11 @@ function DashTile({
             : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)]/50'
       }`}
     >
-      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-primary)]">
-        <Icon className="h-3.5 w-3.5 shrink-0" />
+      <span className="flex items-center gap-2 text-xs font-semibold leading-snug text-[var(--text-primary)] sm:text-sm">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-secondary)] transition-colors group-hover:bg-[var(--accent-primary)]/15"><Icon className="h-4 w-4" /></span>
         <span className="truncate">{label}</span>
       </span>
-      <span className="mt-1 truncate text-[10px] text-[var(--text-secondary)]">{hint}</span>
+      <span className="mt-2 truncate pl-10 text-[11px] font-medium text-[var(--text-secondary)]">{hint}</span>
     </button>
   );
 }
@@ -1095,7 +1095,7 @@ function StatCard({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-sm sm:p-4">
       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">
         <Icon className="h-3 w-3" />
         {label}
