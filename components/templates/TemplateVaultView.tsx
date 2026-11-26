@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight, Check, Code2, Eye, FileCode2, Gift, Heart, LayoutGrid,
   Monitor, Search, Smartphone, Sparkles, Star, Tablet, X
@@ -67,7 +67,10 @@ export function TemplateVaultView({
   const [kind, setKind] = useState<VaultKind>('all');
   const [category, setCategory] = useState('All categories');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [favorites, setFavorites] = useState<string[]>(readFavorites);
+  const [favorites, setFavorites] = useState<string[]>([]);
+
+  // Load browser-only favorites after hydration to keep server/client markup identical.
+  useEffect(() => { setFavorites(readFavorites()); }, []);
   const [sortBy, setSortBy] = useState<'featured' | 'name'>('featured');
   const [preview, setPreview] = useState<PreviewItem | null>(null);
   const [device, setDevice] = useState<Device>('mobile');
