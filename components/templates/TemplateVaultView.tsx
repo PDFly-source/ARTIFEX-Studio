@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ArrowUpRight, Check, Code2, Eye, FileCode2, Gift, Heart, LayoutGrid,
   Monitor, Search, Smartphone, Sparkles, Star, Tablet, X
@@ -17,6 +17,7 @@ type PreviewItem = { kind: 'artifact'; id: string; name: string; description: st
 type Device = 'mobile' | 'tablet' | 'desktop';
 
 const FAVORITES_KEY = 'artifex-template-vault-favorites';
+const FAVORITES_EVENT = 'artifex-template-vault-favorites-change';
 const WIDTHS: Record<Device, number> = { mobile: 390, tablet: 768, desktop: 1280 };
 
 function readFavorites(): string[] {
@@ -24,6 +25,21 @@ function readFavorites(): string[] {
     const value: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
   } catch { return []; }
+}
+
+function subscribeFavorites(onChange: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('storage', onChange);
+  window.addEventListener(FAVORITES_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener(FAVORITES_EVENT, onChange);
+  };
+}
+
+function getFavoritesSnapshot() {
+  try { return typeof window === 'undefined' ? '[]' : window.localStorage.getItem(FAVORITES_KEY) || '[]'; }
+  catch { return '[]'; }
 }
 
 function TemplateArtwork({ item, compact = false }: { item: PreviewItem; compact?: boolean }) {
@@ -67,10 +83,13 @@ export function TemplateVaultView({
   const [kind, setKind] = useState<VaultKind>('all');
   const [category, setCategory] = useState('All categories');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [favorites, setFavorites] = useState<string[]>([]);
-
-  // Load browser-only favorites after hydration to keep server/client markup identical.
-  useEffect(() => { setFavorites(readFavorites()); }, []);
+  const favoritesSnapshot = useSyncExternalStore(subscribeFavorites, getFavoritesSnapshot, () => '[]');
+  const favorites = useMemo(() => {
+    try {
+      const parsed: unknown = JSON.parse(favoritesSnapshot);
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+    } catch { return []; }
+  }, [favoritesSnapshot]);
   const [sortBy, setSortBy] = useState<'featured' | 'name'>('featured');
   const [preview, setPreview] = useState<PreviewItem | null>(null);
   const [device, setDevice] = useState<Device>('mobile');
@@ -98,11 +117,12 @@ export function TemplateVaultView({
   }), [category, favorites, favoritesOnly, kind, query]);
 
   const toggleFavorite = (key: string) => {
-    setFavorites((current) => {
-      const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
-      try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(next)); } catch {}
-      return next;
-    });
+    const current = readFavorites();
+    const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(FAVORITES_EVENT));
+    } catch {}
   };
 
   const total = artifactRows.length + giftRows.length;
