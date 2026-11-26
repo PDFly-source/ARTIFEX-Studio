@@ -27,8 +27,9 @@
     "test:ci": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:merge && npm run test:safety && npm run test:evolution && npm run test:local-upgrade && npm run test:safety",
     "test:safety": "esbuild tests/safety.guard.test.ts --bundle --platform=node --format=esm --outfile=/tmp/safety.guard.mjs --log-level=error && node /tmp/safety.guard.mjs",
     "test:evolution": "esbuild tests/evolution.test.ts --bundle --platform=node --format=esm --outfile=/tmp/evolution.mjs --log-level=error && node /tmp/evolution.mjs",
-    "test:local-upgrade": "esbuild tests/local-intelligence.test.ts --bundle --platform=node --format=esm --outfile=/tmp/local-intelligence.mjs --log-level=error && node /tmp/local-intelligence.mjs && npm run test:artifact-analysis",
-    "test:artifact-analysis": "esbuild tests/artifact-analysis.test.ts --bundle --platform=node --format=esm --outfile=/tmp/artifact-analysis.mjs --log-level=error && node /tmp/artifact-analysis.mjs"
+    "test:local-upgrade": "esbuild tests/local-intelligence.test.ts --bundle --platform=node --format=esm --outfile=/tmp/local-intelligence.mjs --log-level=error && node /tmp/local-intelligence.mjs && npm run test:artifact-analysis && npm run test:patch-preflight",
+    "test:artifact-analysis": "esbuild tests/artifact-analysis.test.ts --bundle --platform=node --format=esm --outfile=/tmp/artifact-analysis.mjs --log-level=error && node /tmp/artifact-analysis.mjs",
+    "test:patch-preflight": "esbuild tests/patch-preflight.test.ts --bundle --platform=node --format=esm --outfile=/tmp/patch-preflight.mjs --log-level=error && node /tmp/patch-preflight.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
