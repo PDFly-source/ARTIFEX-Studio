@@ -255,3 +255,77 @@
 @media (prefers-reduced-motion: reduce) {
   .artifex-library article { transition: none; }
 }
+
+
+/* Phase 3 — cohesive premium workspace screens */
+.artifex-backups, .artifex-collections, .artifex-inspectors,
+.artifex-device-lab, .artifex-settings, .artifex-storage, .artifex-versions {
+  color: var(--text-primary);
+}
+.artifex-backups h1, .artifex-collections h1, .artifex-inspectors h1,
+.artifex-device-lab h1, .artifex-settings h1, .artifex-storage h1,
+.artifex-versions h1 {
+  font-weight: 750;
+  letter-spacing: -.05em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.artifex-backups section, .artifex-collections section,
+.artifex-inspectors section, .artifex-device-lab section,
+.artifex-settings section, .artifex-storage section,
+.artifex-versions section {
+  border-color: var(--border-subtle);
+  border-radius: 1.1rem;
+  box-shadow: var(--shadow-soft);
+}
+.artifex-backups button, .artifex-collections button,
+.artifex-inspectors button, .artifex-device-lab button,
+.artifex-settings button, .artifex-storage button,
+.artifex-versions button {
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
+}
+.artifex-backups input, .artifex-backups select,
+.artifex-collections input, .artifex-collections select,
+.artifex-inspectors select, .artifex-device-lab select,
+.artifex-settings input, .artifex-settings select,
+.artifex-storage input, .artifex-storage select,
+.artifex-versions input, .artifex-versions select {
+  border-radius: .75rem;
+}
+.artifex-collections article, .artifex-inspectors article,
+.artifex-versions article {
+  border-radius: 1rem;
+  border-color: var(--border-subtle);
+}
+.artifex-inspectors [role="tablist"] {
+  gap: .35rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.artifex-inspectors [role="tab"] {
+  border-radius: .7rem .7rem 0 0;
+}
+.artifex-device-lab iframe {
+  border-radius: 1rem;
+  background: white;
+  box-shadow: 0 12px 36px -22px rgba(0,0,0,.3);
+}
+.artifex-settings section, .artifex-storage section,
+.artifex-backups section {
+  padding: clamp(1rem, 2.2vw, 1.5rem);
+}
+@media (max-width: 640px) {
+  .artifex-backups, .artifex-collections, .artifex-inspectors,
+  .artifex-device-lab, .artifex-settings, .artifex-storage, .artifex-versions {
+    padding-bottom: 1rem;
+  }
+  .artifex-backups section, .artifex-collections section,
+  .artifex-inspectors section, .artifex-device-lab section,
+  .artifex-settings section, .artifex-storage section,
+  .artifex-versions section { border-radius: .9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-backups button, .artifex-collections button,
+  .artifex-inspectors button, .artifex-device-lab button,
+  .artifex-settings button, .artifex-storage button,
+  .artifex-versions button { transition: none; }
+}
