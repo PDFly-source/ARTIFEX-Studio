@@ -497,7 +497,6 @@ const SYNONYMS: Record<string, string[]> = {
   focus: ['focus mode', 'reading mode'],
   sticky: ['sticky header', 'sticky navigation'],
   animation: ['scroll reveal', 'reveal on scroll'],
-  share: ['native share', 'share button'],
   bookmark: ['save for later', 'reading list'],
 };
 
