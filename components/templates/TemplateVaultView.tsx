@@ -112,6 +112,7 @@ export function TemplateVaultView({
   }, [favoritesSnapshot]);
   const [sortBy, setSortBy] = useState<'featured' | 'name'>('featured');
   const [preview, setPreview] = useState<PreviewItem | null>(null);
+  const [inspection, setInspection] = useState<Inspection | null>(null);
   const [device, setDevice] = useState<Device>('mobile');
   const [landscape, setLandscape] = useState(false);
   const [customAccent, setCustomAccent] = useState('#e879a8');
