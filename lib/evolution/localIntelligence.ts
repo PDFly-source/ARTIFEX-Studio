@@ -326,7 +326,7 @@ details.artx-accordion-style[open] summary{margin-bottom:10px}
     title: 'Export table to CSV',
     description: 'Adds a button to download the first data table as a CSV file.',
     benefit: 'Move visible table data into spreadsheet apps without a server or library.',
-    keywords: ['export table csv', 'download csv', 'table csv', 'spreadsheet export', 'export data table'],
+    keywords: ['export table to csv', 'export csv', 'export table csv', 'download csv', 'table csv', 'spreadsheet export', 'export data table'],
     conflicts: ['Exports the first table only; check whether it is the intended data table.'],
     present: (s) => /artx-table-csv-export/.test(s),
     build: () => `<button id="artx-table-csv-export" type="button">Export table as CSV</button>
@@ -408,7 +408,7 @@ details.artx-accordion-style[open] summary{margin-bottom:10px}
     title: 'Sticky element helper',
     description: 'Makes elements marked with data-artx-sticky stay near the top while scrolling.',
     benefit: 'Keep a chosen navigation strip or toolbar available on long pages.',
-    keywords: ['sticky header', 'sticky navigation', 'sticky toolbar', 'sticky element', 'fixed nav on scroll'],
+    keywords: ['sticky', 'sticky header', 'sticky navigation', 'sticky toolbar', 'sticky element', 'fixed nav on scroll'],
     conflicts: ['Only elements explicitly marked data-artx-sticky are affected; check stacking and mobile space.'],
     present: (s) => /artx-sticky-helper/.test(s),
     build: () => `<style>[data-artx-sticky].artx-sticky-helper{position:sticky;top:0;z-index:1000}</style>
