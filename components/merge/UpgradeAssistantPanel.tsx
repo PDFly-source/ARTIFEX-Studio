@@ -7,6 +7,7 @@ import { Button, Textarea } from '@/components/shared/ui';
 import { suggestRecipes } from '@/lib/evolution/recipes';
 import { getLocalUpgradeCatalog, matchLocalUpgrades } from '@/lib/evolution/localIntelligence';
 import { analyzeArtifactSource } from '@/lib/evolution/analyzeArtifact';
+import { inspectUpgradePatch } from '@/lib/evolution/patchPreflight';
 
 interface UpgradeAssistantPanelProps {
   source: string;
@@ -64,20 +65,28 @@ export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAss
         {searched && matches.length > 0 && (
           <div className="space-y-2">
             <p className="text-xs font-semibold">Matched local capabilities</p>
-            {matches.map((match) => (
-              <div key={match.id} className="rounded-lg border border-[var(--border-subtle)] p-2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-semibold">{match.title}</span>
-                  <span className="text-[10px] text-[var(--text-secondary)]">Match {Math.round(match.score * 10) / 10}</span>
+            {matches.map((match) => {
+              const preflight = inspectUpgradePatch(source, match.snippet);
+              const statusClass = preflight.level === 'blocked' ? 'text-red-500' : preflight.level === 'review' ? 'text-amber-600' : 'text-emerald-600';
+              return (
+                <div key={match.id} className="rounded-lg border border-[var(--border-subtle)] p-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-semibold">{match.title}</span>
+                    <span className="text-[10px] text-[var(--text-secondary)]">Match {Math.round(match.score * 10) / 10}</span>
+                  </div>
+                  <p className="mt-1 text-[10px] text-[var(--text-secondary)]">{match.benefit}</p>
+                  <p className={`mt-1 text-[10px] font-semibold ${statusClass}`}>Patch preflight: {preflight.level === 'blocked' ? 'Blocked' : preflight.level === 'review' ? 'Review required' : 'No static blockers'} · {preflight.estimatedBytes} bytes · {preflight.scriptCount} scripts</p>
+                  {preflight.findings.filter((finding) => finding.level !== 'info' || finding.id === 'manual-review').map((finding) => (
+                    <p key={finding.id} className={`mt-1 text-[10px] ${finding.level === 'error' ? 'text-red-500' : finding.level === 'warning' ? 'text-amber-600' : 'text-[var(--text-secondary)]'}`}>{finding.title}: {finding.detail}</p>
+                  ))}
+                  {match.conflicts.length > 0 && <p className="mt-1 text-[10px] text-amber-600">Feature notes: {match.conflicts.join(' ')}</p>}
+                  <Button size="sm" variant="secondary" className="mt-2 w-full" disabled={preflight.level === 'blocked'}
+                    onClick={() => choose(match.snippet, match.title)}>
+                    <Zap className="h-3 w-3" /> {preflight.level === 'blocked' ? 'Blocked by preflight' : 'Prepare this patch'}
+                  </Button>
                 </div>
-                <p className="mt-1 text-[10px] text-[var(--text-secondary)]">{match.benefit}</p>
-                {match.conflicts.length > 0 && <p className="mt-1 text-[10px] text-amber-600">Review: {match.conflicts.join(' ')}</p>}
-                <Button size="sm" variant="secondary" className="mt-2 w-full"
-                  onClick={() => choose(match.snippet, match.title)}>
-                  <Zap className="h-3 w-3" /> Prepare this patch
-                </Button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -152,19 +161,24 @@ export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAss
           <span className="text-[10px] text-[var(--text-secondary)]">{localCatalog.length} feature patches</span>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          {localCatalog.map((feature) => (
-            <button key={feature.id} type="button"
-              onClick={() => choose(feature.snippet, feature.title)}
-              className="rounded-lg border border-[var(--border-subtle)] p-2 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)]">
-              <span className="block text-xs font-semibold">{feature.title}</span>
-              <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">{feature.benefit}</span>
-            </button>
-          ))}
+          {localCatalog.map((feature) => {
+            const preflight = inspectUpgradePatch(source, feature.snippet);
+            const statusClass = preflight.level === 'blocked' ? 'text-red-500' : preflight.level === 'review' ? 'text-amber-600' : 'text-emerald-600';
+            return (
+              <button key={feature.id} type="button" disabled={preflight.level === 'blocked'}
+                onClick={() => choose(feature.snippet, feature.title)}
+                className="rounded-lg border border-[var(--border-subtle)] p-2 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50">
+                <span className="block text-xs font-semibold">{feature.title}</span>
+                <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">{feature.benefit}</span>
+                <span className={`mt-1 block text-[10px] font-semibold ${statusClass}`}>Preflight: {preflight.level === 'blocked' ? 'Blocked' : preflight.level === 'review' ? 'Review required' : 'No static blockers'}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
-        Local Intelligence does not generate arbitrary code like a large language model. It understands supported requests through offline intent matching and builds known feature patches locally. Synonym matching and a read-only source analyzer help identify existing capabilities and common integration risks. Unknown requests are not guessed. Every patch remains a proposal and must pass the existing merge preview, safety checks and your approval before the artifact changes.
+        Local Intelligence does not generate arbitrary code like a large language model. It understands supported requests through offline intent matching and builds known feature patches locally. Synonym matching and a read-only source analyzer help identify existing capabilities and common integration risks. Unknown requests are not guessed. A patch preflight now blocks empty/duplicate-ID or dangerous-code patches and flags global styles, inline handlers and missing target markers for review. This remains a static check, not a runtime sandbox. Every patch remains a proposal and must pass the existing merge preview, safety checks and your approval before the artifact changes.
       </p>
     </section>
   );
