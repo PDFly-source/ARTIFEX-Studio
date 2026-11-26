@@ -412,3 +412,59 @@
 @media (prefers-reduced-motion: reduce) {
   .artifex-gifts article { transition: none; }
 }
+
+
+/* Phase 6C–6D — unified template vault and premium artifact library */
+.artifex-template-vault { min-width: 0; }
+.artifex-template-vault article {
+  min-width: 0;
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+}
+.artifex-template-vault article:hover { box-shadow: var(--shadow-elevated); }
+.artifex-template-vault button, .artifex-template-vault select { touch-action: manipulation; }
+.artifex-library { min-width: 0; }
+.artifex-library h1 {
+  font-weight: 780;
+  letter-spacing: -.055em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.artifex-library .artifex-panel {
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-surface) 96%, var(--accent-primary));
+  box-shadow: var(--shadow-soft);
+}
+.artifex-library article,
+.artifex-library [data-artifact-card] {
+  border-color: var(--border-subtle);
+  border-radius: 1.15rem;
+  box-shadow: var(--shadow-soft);
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.artifex-library article:hover,
+.artifex-library [data-artifact-card]:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-subtle));
+  box-shadow: var(--shadow-elevated);
+}
+.artifex-library input:not([type="checkbox"]),
+.artifex-library select {
+  min-height: 44px;
+  border-radius: .85rem;
+}
+.artifex-library button { touch-action: manipulation; }
+.artifex-library button[aria-label="Grid view"],
+.artifex-library button[aria-label="List view"] { border-radius: .8rem; }
+@media (max-width: 640px) {
+  .artifex-template-vault { padding-bottom: 1rem; }
+  .artifex-template-vault header { border-radius: 1.2rem; }
+  .artifex-library { padding-bottom: 1rem; }
+  .artifex-library .artifex-panel { padding: .85rem; }
+  .artifex-library article,
+  .artifex-library [data-artifact-card] { border-radius: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-template-vault article,
+  .artifex-library article,
+  .artifex-library [data-artifact-card] { transition: none; }
+}
