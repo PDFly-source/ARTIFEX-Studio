@@ -201,7 +201,7 @@ export function ArtifactLibraryView({
         : 'Artifact Library';
 
   return (
-    <div className="space-y-5">
+    <div className="artifex-library space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -248,7 +248,7 @@ export function ArtifactLibraryView({
       </div>
 
       {/* Search & Multi-Facet Filter Bar */}
-      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 space-y-3">
+      <div className="artifex-panel rounded-xl p-3.5 space-y-3">
         <div className="flex flex-col md:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-secondary)]" />

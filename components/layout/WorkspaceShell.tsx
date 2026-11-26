@@ -570,7 +570,7 @@ export function WorkspaceShell() {
               type="button"
               onClick={() => navigate(item.id)}
               title={collapsed ? item.label : undefined}
-              className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+              className={`flex w-full items-center justify-between gap-2.5 artifex-nav-item rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 active
                   ? 'bg-[var(--accent-primary)]/15 text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
@@ -638,7 +638,7 @@ export function WorkspaceShell() {
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-[var(--bg-main)] text-[var(--text-primary)]">
+    <div className="artifex-shell flex min-h-screen w-full bg-[var(--bg-main)] text-[var(--text-primary)]">
       <Toaster
         theme={resolvedDark ? 'dark' : 'light'}
         position="bottom-right"
@@ -647,7 +647,7 @@ export function WorkspaceShell() {
 
       {/* Desktop Collapsible Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[width] duration-200 sticky top-0 h-screen ${
+        className={`artifex-sidebar hidden lg:flex flex-col shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[width] duration-200 sticky top-0 h-screen ${
           sidebarCollapsed ? 'w-[64px]' : 'w-[248px]'
         }`}
       >
@@ -751,7 +751,7 @@ export function WorkspaceShell() {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-3 sm:px-6">
+        <header className="artifex-topbar sticky top-0 z-30 flex h-[60px] items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-3 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
