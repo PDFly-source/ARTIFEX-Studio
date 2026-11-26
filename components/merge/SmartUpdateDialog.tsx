@@ -135,8 +135,8 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
 
       const { artifact: updated } = await updateArtifact(
         artifact.id,
-        { source: composed },
-        { createVersionSnapshot: true, versionKind: 'auto' }
+        { source: partialPatch.merged },
+        { createVersionSnapshot: true, versionKind: 'auto', expectedSource: artifact.source }
       );
       toast.success(`Merged into "${updated.title}" and recorded a new version.`);
       onApplied?.(updated);
