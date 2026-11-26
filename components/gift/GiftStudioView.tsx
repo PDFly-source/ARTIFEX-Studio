@@ -322,7 +322,7 @@ export function GiftStudioView({
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 pb-5 sm:space-y-5">
+    <div className="artifex-gifts mx-auto max-w-7xl space-y-4 pb-5 sm:space-y-5">
       {/* Hero */}
       <section className="relative isolate overflow-hidden rounded-[1.5rem] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[0_18px_55px_-38px_var(--accent-primary)] sm:p-6"><div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-[var(--accent-primary)]/15 blur-3xl" />
         <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-start sm:justify-between">
