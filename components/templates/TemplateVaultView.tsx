@@ -3,7 +3,7 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ArrowUpRight, Check, Code2, Eye, FileCode2, Gift, Heart, LayoutGrid,
-  Monitor, Search, Smartphone, Sparkles, Star, Tablet, X
+  Monitor, Search, Smartphone, Sparkles, Star, Tablet, X, BookmarkPlus, Trash2
 } from 'lucide-react';
 import { Button, Input } from '@/components/shared/ui';
 import { QUICK_START_TEMPLATES } from '@/lib/utils/quickStartTemplates';
@@ -20,6 +20,9 @@ type Device = 'mobile' | 'tablet' | 'desktop';
 
 const FAVORITES_KEY = 'artifex-template-vault-favorites';
 const FAVORITES_EVENT = 'artifex-template-vault-favorites-change';
+const PRESETS_KEY = 'artifex-template-vault-presets-v1';
+const PRESETS_EVENT = 'artifex-template-vault-presets-change';
+type CustomPreset = { id: string; name: string; accent: string; font: 'system' | 'serif' | 'rounded'; spacing: 'compact' | 'balanced' | 'airy' };
 const WIDTHS: Record<Device, number> = { mobile: 390, tablet: 768, desktop: 1280 };
 
 function readFavorites(): string[] {
@@ -33,15 +36,30 @@ function subscribeFavorites(onChange: () => void) {
   if (typeof window === 'undefined') return () => {};
   window.addEventListener('storage', onChange);
   window.addEventListener(FAVORITES_EVENT, onChange);
+  window.addEventListener(PRESETS_EVENT, onChange);
   return () => {
     window.removeEventListener('storage', onChange);
     window.removeEventListener(FAVORITES_EVENT, onChange);
+    window.removeEventListener(PRESETS_EVENT, onChange);
   };
 }
 
 function getFavoritesSnapshot() {
   try { return typeof window === 'undefined' ? '[]' : window.localStorage.getItem(FAVORITES_KEY) || '[]'; }
   catch { return '[]'; }
+}
+
+function getPresetsSnapshot() {
+  try { return typeof window === 'undefined' ? '[]' : window.localStorage.getItem(PRESETS_KEY) || '[]'; }
+  catch { return '[]'; }
+}
+
+function parsePresets(snapshot: string): CustomPreset[] {
+  try {
+    const value: unknown = JSON.parse(snapshot);
+    if (!Array.isArray(value)) return [];
+    return value.filter((item): item is CustomPreset => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.accent) && ['system','serif','rounded'].includes(item.font) && ['compact','balanced','airy'].includes(item.spacing));
+  } catch { return []; }
 }
 
 function TemplateArtwork({ item, compact = false }: { item: PreviewItem; compact?: boolean }) {
@@ -101,6 +119,9 @@ export function TemplateVaultView({
   const [customSpacing, setCustomSpacing] = useState<'compact' | 'balanced' | 'airy'>('balanced');
   const [sampleRecipient, setSampleRecipient] = useState('Alex');
   const [sampleTitle, setSampleTitle] = useState('A little surprise');
+  const [presetName, setPresetName] = useState('My style');
+  const presetsSnapshot = useSyncExternalStore(subscribeFavorites, getPresetsSnapshot, () => '[]');
+  const presets = useMemo(() => parsePresets(presetsSnapshot), [presetsSnapshot]);
 
   const categories = useMemo(() => {
     const values = new Set<string>();
@@ -130,6 +151,24 @@ export function TemplateVaultView({
       localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event(FAVORITES_EVENT));
     } catch {}
+  };
+
+  const savePreset = () => {
+    const name = presetName.trim().slice(0, 32);
+    if (!name) return;
+    const next: CustomPreset[] = [...presets.filter((preset) => preset.name.toLowerCase() !== name.toLowerCase()), { id: `preset-${Date.now()}`, name, accent: safeAccent, font: customFont, spacing: customSpacing }].slice(-20);
+    try { localStorage.setItem(PRESETS_KEY, JSON.stringify(next)); window.dispatchEvent(new Event(PRESETS_EVENT)); } catch {}
+  };
+
+  const applyPreset = (id: string) => {
+    const preset = presets.find((item) => item.id === id);
+    if (!preset) return;
+    setCustomAccent(preset.accent); setCustomFont(preset.font); setCustomSpacing(preset.spacing);
+  };
+
+  const deletePreset = (id: string) => {
+    const next = presets.filter((item) => item.id !== id);
+    try { localStorage.setItem(PRESETS_KEY, JSON.stringify(next)); window.dispatchEvent(new Event(PRESETS_EVENT)); } catch {}
   };
 
   const total = artifactRows.length + giftRows.length;
@@ -214,6 +253,7 @@ export function TemplateVaultView({
               <label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Accent color<div className="flex items-center gap-2"><input aria-label="Preview accent color" type="color" value={safeAccent} onChange={(event)=>setCustomAccent(event.target.value)} className="h-9 w-12 cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-transparent p-1"/><span className="font-mono text-xs normal-case">{safeAccent}</span></div></label>
               <label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Typography<select value={customFont} onChange={(event)=>setCustomFont(event.target.value as typeof customFont)} className="min-h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 text-xs font-normal normal-case text-[var(--text-primary)]"><option value="system">Modern sans</option><option value="serif">Elegant serif</option><option value="rounded">Soft rounded</option></select></label>
               <label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Layout spacing<select value={customSpacing} onChange={(event)=>setCustomSpacing(event.target.value as typeof customSpacing)} className="min-h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 text-xs font-normal normal-case text-[var(--text-primary)]"><option value="compact">Compact</option><option value="balanced">Balanced</option><option value="airy">Airy</option></select></label>
+              <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-4"><span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">My local presets</span><div className="flex flex-wrap items-center gap-2"><input aria-label="Preset name" value={presetName} onChange={(event)=>setPresetName(event.target.value.slice(0,32))} placeholder="Name this style" className="min-h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 text-xs text-[var(--text-primary)] sm:max-w-48"/><Button size="sm" variant="outline" onClick={savePreset} disabled={!presetName.trim()}><BookmarkPlus className="h-3.5 w-3.5"/> Save preset</Button><select aria-label="Apply saved preset" defaultValue="" onChange={(event)=>applyPreset(event.target.value)} className="min-h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 text-xs text-[var(--text-primary)] sm:max-w-52"><option value="">Apply saved preset…</option>{presets.map((preset)=><option key={preset.id} value={preset.id}>{preset.name}</option>)}</select>{presets.length>0 && <select aria-label="Delete saved preset" defaultValue="" onChange={(event)=>{if(event.target.value)deletePreset(event.target.value);event.target.value='';}} className="min-h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 text-xs text-[var(--text-secondary)]"><option value="">Delete preset…</option>{presets.map((preset)=><option key={preset.id} value={preset.id}>{preset.name}</option>)}</select>}</div><p className="text-[10px] text-[var(--text-secondary)]">Saved on this device only · Up to 20 presets · Not included in template or project data</p></div>
               {preview.kind==='gift' ? <><label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Sample recipient<input value={sampleRecipient} onChange={(event)=>setSampleRecipient(event.target.value.slice(0,48))} className="min-h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 text-xs font-normal normal-case text-[var(--text-primary)]" /></label><label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] sm:col-span-2 lg:col-span-4">Preview heading<input value={sampleTitle} onChange={(event)=>setSampleTitle(event.target.value.slice(0,80))} className="min-h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-2 text-xs font-normal normal-case text-[var(--text-primary)]" /></label></> : <p className="self-end text-[10px] text-[var(--text-secondary)]">Presentation-only changes · Original HTML source remains unchanged</p>}
             </div>
             <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto bg-[var(--bg-main)] p-3 sm:p-5">
