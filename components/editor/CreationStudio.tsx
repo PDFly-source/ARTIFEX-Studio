@@ -520,7 +520,7 @@ export function CreationStudio({
   if (!activeTab) return null;
 
   return (
-    <div className="flex h-[calc(100vh-3.75rem)] lg:h-[calc(100vh-3.75rem)] flex-col overflow-hidden">
+    <div className="artifex-editor flex h-[calc(100vh-3.75rem)] lg:h-[calc(100vh-3.75rem)] flex-col overflow-hidden">
       {/* Session Recovery Banner (Feature 21) */}
       {recoveredDrafts.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--accent-secondary)]/40 bg-[var(--accent-secondary)]/10 px-4 py-2 text-xs">
