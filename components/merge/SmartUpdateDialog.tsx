@@ -7,7 +7,6 @@ import { Button, Input, ModalDialog, Textarea } from '@/components/shared/ui';
 import type { Artifact } from '@/types';
 import {
   buildMergePlan,
-  composeMerge,
   validateMerge,
   type MergeSelection,
   type MergeTargetMode,
@@ -19,6 +18,7 @@ import { runSmokeTest, type SmokeResult } from '@/lib/safety/smoke';
 import { createCheckpoint } from '@/lib/safety/checkpoints';
 import { UpgradeAssistantPanel } from '@/components/merge/UpgradeAssistantPanel';
 import { analyzeArtifactDependencies } from '@/lib/evolution/dependencyMapper';
+import { buildMinimalPatch } from '@/lib/evolution/minimalPatch';
 
 const MODES: Array<{ id: MergeTargetMode; label: string }> = [
   { id: 'append', label: 'Append to end of body' },
@@ -62,17 +62,18 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     [artifact.source, snippet, mode, selector, namespace, acceptRenames]
   );
 
-  const composed = useMemo(
-    () => (plan.ok ? composeMerge(artifact.source, plan, include) : artifact.source),
-    [plan, artifact.source, include]
+  const partialPatch = useMemo(
+    () => buildMinimalPatch(artifact.source, plan, include),
+    [artifact.source, plan, include]
   );
+  const composed = partialPatch.ok ? partialPatch.merged : artifact.source;
 
   const guard = useMemo(
     () => (plan.ok ? runStaticGuard(artifact.source, composed) : null),
     [plan, artifact.source, composed]
   );
 
-  const validation = useMemo(() => (plan.ok ? validateMerge(plan) : { ok: false, problems: [] }), [plan]);
+  const validation = useMemo(\n    () => (plan.ok && partialPatch.ok ? validateMerge({ ...plan, merged: composed }) : { ok: false, problems: [partialPatch.reason || 'No valid patch is selected.'] }),\n    [plan, partialPatch, composed]\n  );
   const dependencyMap = useMemo(
     () => (plan.ok ? analyzeArtifactDependencies(artifact.source, snippet) : null),
     [plan.ok, artifact.source, snippet]
@@ -113,7 +114,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
   };
 
   const apply = async () => {
-    if (!plan.ok || !validation.ok) return;
+    if (!plan.ok || !partialPatch.ok || !validation.ok) return;
     if (guard && guard.errors.length) {
       toast.error('Resolve the blocking issues before applying this merge.');
       return;
@@ -255,6 +256,47 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
                 </div>
               ))}
             </div>
+
+            {partialPatch.ok && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">Smart Partial Code Generator</p>
+                    <p className="mt-0.5 text-[var(--text-secondary)]">Only the selected HTML / CSS / JavaScript ranges will change</p>
+                  </div>
+                  <span className="rounded-md border border-[var(--border-subtle)] px-2 py-1 font-mono text-[10px]">{partialPatch.summary.operationCount} operations</span>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    ['Insert', partialPatch.summary.insertedBytes + ' chars'],
+                    ['Replace', partialPatch.summary.removedBytes + ' chars'],
+                    ['Preserved', partialPatch.summary.untouchedBytes + ' chars'],
+                    ['Source ID', partialPatch.sourceFingerprint],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-md border border-[var(--border-subtle)] p-2">
+                      <p className="text-[10px] text-[var(--text-secondary)]">{label}</p>
+                      <p className="mt-0.5 break-all font-mono text-[11px]">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 space-y-2">
+                  {partialPatch.operations.map((operation, index) => (
+                    <div key={operation.part + '-' + index} className="rounded-md border border-[var(--border-subtle)] p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold uppercase">{operation.part} · {operation.kind}</span>
+                        <span className="font-mono text-[10px] text-[var(--text-secondary)]">source {operation.from}–{operation.to}</span>
+                      </div>
+                      <p className="mt-1 text-[10px] text-[var(--text-secondary)]">{operation.removedBytes} chars removed · {operation.insertedBytes} chars inserted</p>
+                      <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-[var(--bg-panel)] p-2 font-mono text-[10px]">{operation.preview.slice(0, 1600)}{operation.preview.length > 1600 ? '\\n… preview truncated' : ''}</pre>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-[10px] text-[var(--text-secondary)]">Untouched source ranges are copied byte-for-byte. If the artifact source changes before save, the update is rejected instead of overwriting the newer version.</p>
+              </div>
+            )}
+            {!partialPatch.ok && plan.ok && (
+              <div className="rounded-lg border border-[var(--status-warning)]/40 p-2 text-xs text-[var(--status-warning)]">{partialPatch.reason}</div>
+            )}
 
             {dependencyMap && (
               <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-xs">
@@ -472,7 +514,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
           <Button
             variant="primary"
             onClick={apply}
-            disabled={!plan.ok || !validation.ok || saving}
+            disabled={!plan.ok || !partialPatch.ok || !validation.ok || saving}
             title={!plan.ok ? plan.blockedReason : undefined}
           >
             {saving ? 'Saving…' : <><Check className="h-3.5 w-3.5" /> Accept merge</>}
