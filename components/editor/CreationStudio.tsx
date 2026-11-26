@@ -520,7 +520,7 @@ export function CreationStudio({
   if (!activeTab) return null;
 
   return (
-    <div className="artifex-editor flex h-[calc(100vh-3.75rem)] lg:h-[calc(100vh-3.75rem)] flex-col overflow-hidden">
+    <div className="artifex-editor flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-main)] lg:h-[calc(100vh-3.75rem)]">
       {/* Session Recovery Banner (Feature 21) */}
       {recoveredDrafts.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--accent-secondary)]/40 bg-[var(--accent-secondary)]/10 px-4 py-2 text-xs">
@@ -550,7 +550,7 @@ export function CreationStudio({
       )}
 
       {/* Multi-Artifact Tab Bar (Feature 11) */}
-      <div className="artifex-editor-tabs flex items-center gap-1 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 pt-1.5">
+      <div className="artifex-editor-tabs flex min-h-12 items-end gap-1 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 pt-2">
         {tabs.map((tab) => {
           const active = tab.tabId === activeTab.tabId;
           return (
@@ -604,7 +604,7 @@ export function CreationStudio({
       </div>
 
       {/* Studio Contextual Action Toolbar */}
-      <div className="artifex-editor-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+      <div className="artifex-editor-toolbar flex flex-col items-stretch gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <input
             ref={fileInputRef}
@@ -644,7 +644,7 @@ export function CreationStudio({
           </Button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* Layout Switcher (Feature 23) */}
           <div className="hidden sm:flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-0.5">
             {(
@@ -709,7 +709,7 @@ export function CreationStudio({
 
       {layoutMode !== 'editor-only' && layoutMode !== 'preview-only' && (
         <div
-          className="flex items-center gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 lg:hidden"
+          className="flex items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 lg:hidden"
           role="tablist"
           aria-label="Editor and preview"
         >
@@ -720,7 +720,7 @@ export function CreationStudio({
               role="tab"
               aria-selected={mobilePane === pane}
               onClick={() => setMobilePane(pane)}
-              className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`flex-1 min-h-10 rounded-xl px-3 py-2 text-sm font-semibold transition-all cursor-pointer ${
                 mobilePane === pane
                   ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
                   : 'text-[var(--text-secondary)]'
@@ -759,7 +759,7 @@ export function CreationStudio({
                   }`
             }
           >
-            <div className="artifex-pane-header flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs">
+            <div className="artifex-pane-header flex min-h-12 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs sm:px-4">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-medium text-[var(--text-primary)] truncate">
                   HTML Source
@@ -830,7 +830,7 @@ export function CreationStudio({
             </div>
 
             {/* Quiet Editor Footer Metrics */}
-            <div className="artifex-editor-status flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] text-[var(--text-secondary)] font-mono tabular-nums">
+            <div className="artifex-editor-status flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[10px] text-[var(--text-secondary)] font-mono tabular-nums sm:px-4">
               <div className="flex items-center gap-3">
                 <span>
                   Ln {cursor.line}, Col {cursor.col}
