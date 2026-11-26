@@ -219,7 +219,7 @@ export function ArtifactLibraryView({
               type="button"
               onClick={() => setViewMode('grid')}
               aria-label="Grid view"
-              className={`flex h-8 w-8 items-center justify-center rounded-md cursor-pointer ${
+              className={`flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer ${
                 viewMode === 'grid'
                   ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)]'
@@ -354,7 +354,7 @@ export function ArtifactLibraryView({
               <button
                 type="button"
                 onClick={toggleSelectAll}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 {selectedIds.size === filtered.length ? (
                   <CheckSquare className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
