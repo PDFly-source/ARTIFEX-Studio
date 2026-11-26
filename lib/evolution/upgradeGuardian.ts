@@ -11,7 +11,7 @@ export interface UpgradeGuardianReport {
  regression:{checks:number;passed:number;failed:number}; checkpointRequired:true;
 }
 const unique=(a:string[])=>Array.from(new Set(a));
-const cap=(s:string,r:RegExp)=>unique(Array.from(s.matchAll(r),m=>m[1]).filter(Boolean));
+const cap=(s:string,r:RegExp)=>Array.from(s.matchAll(r),m=>m[1]).filter(Boolean);
 const ids=(s:string)=>cap(s,/\bid\s*=\s*["']([^"']+)["']/gi);
 const classes=(s:string)=>unique(cap(s,/\bclass\s*=\s*["']([^"']+)["']/gi).flatMap(v=>v.split(/\s+/)).filter(Boolean));
 const funcs=(s:string)=>unique([...cap(s,/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g),...cap(s,/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/g)]);
@@ -40,8 +40,9 @@ export function runUpgradeGuardian(before:string,after:string):UpgradeGuardianRe
  if(lostIds.length||lostClasses.length||lostFns.length)push({id:'feature-preservation-delta',feature:'preservation',severity:'warning',title:'Existing artifact capabilities were removed',detail:'Review these removals; some may be intentional, but preservation cannot be assumed.',evidence:[...lostIds.map(v=>'id:'+v),...lostClasses.map(v=>'class:'+v),...lostFns.map(v=>'function:'+v)].slice(0,18).join(', ')});
  else push({id:'preservation-intact',feature:'preservation',severity:'info',title:'Tracked existing features appear preserved',detail:'No removals detected in tracked IDs, classes, functions or storage keys.',evidence:'Static source inventory comparison'});
  // 8. Conflict resolver.
- const symbolCollisions=newFns.filter(n=>oldFns.includes(n)),idCollisions=newIds.filter(n=>oldIds.includes(n));
- if(symbolCollisions.length||idCollisions.length)push({id:'merge-name-conflicts',feature:'conflict',severity:'warning',title:'Potential merge conflicts detected',detail:'Same-name declarations or repeated IDs need an explicit keep/replace/rename decision.',evidence:[...symbolCollisions.map(v=>'symbol:'+v),...idCollisions.map(v=>'id:'+v)].slice(0,16).join(', ')});
+ const functionOccurrences=cap(after,/\\bfunction\\s+([A-Za-z_$][\\w$]*)\\s*\\(/g);
+ const duplicateFunctions=unique(functionOccurrences.filter((n,i)=>functionOccurrences.indexOf(n)!==i));
+ if(duplicateFunctions.length||duplicates.length)push({id:'merge-name-conflicts',feature:'conflict',severity:'warning',title:'Potential merge conflicts detected',detail:'Duplicate function declarations or HTML IDs need an explicit keep/replace/rename decision.',evidence:[...duplicateFunctions.map(v=>'function:'+v),...duplicates.map(v=>'id:'+v)].slice(0,16).join(', ')});
  // 9. Deterministic regression checks (not browser execution).
  const checks=[{name:'non-empty document',ok:after.trim().length>0},{name:'balanced script tags',ok:(after.match(/<script\b/gi)||[]).length===(after.match(/<\/script\s*>/gi)||[]).length},{name:'balanced style tags',ok:(after.match(/<style\b/gi)||[]).length===(after.match(/<\/style\s*>/gi)||[]).length},{name:'no duplicate IDs',ok:duplicates.length===0},{name:'no obvious dynamic execution',ok:!(/\beval\s*\(|new\s+Function\s*\(/i).test(after)}];
  const failed=checks.filter(c=>!c.ok);
