@@ -61,6 +61,8 @@ import {
 import { GiftPersonalizer } from '@/components/gift/GiftPersonalizer';
 import { GiftShareModal } from '@/components/gift/GiftShareModal';
 import { GiftStudioView } from '@/components/gift/GiftStudioView';
+import { TemplateVaultView } from '@/components/templates/TemplateVaultView';
+import type { QuickStartTemplate } from '@/lib/utils/quickStartTemplates';
 import { VersionHistoryView } from '@/components/versions/VersionHistoryView';
 import { usePWA } from '@/hooks/usePWA';
 import { withBasePath } from '@/lib/basePath';
@@ -385,6 +387,22 @@ export function WorkspaceShell() {
       toast.error('Backup export failed.');
     }
   }, []);
+
+  const handleUseArtifactTemplate = useCallback(async (template: QuickStartTemplate) => {
+    try {
+      const artifact = await createArtifact({
+        title: template.name,
+        description: template.description,
+        source: template.source,
+        collectionId: null,
+        tags: ['template', template.category.toLowerCase()],
+        kind: 'import',
+      });
+      handleOpenInStudio(artifact);
+    } catch {
+      toast.error('Could not create an artifact from this template.');
+    }
+  }, [handleOpenInStudio]);
 
   const handleCreateGift = useCallback((templateId: GiftTemplateId) => {
     setActiveGiftProject(createEmptyGiftProject(templateId));
@@ -862,6 +880,13 @@ export function WorkspaceShell() {
                     onOpenDetail={handleOpenDetail}
                     onExportBackup={handleExportWorkspaceQuick}
                     onOpenGlobalSearch={() => setCommandPaletteOpen(true)}
+                  />
+                )}
+
+                {screen === 'templates' && (
+                  <TemplateVaultView
+                    onUseArtifact={handleUseArtifactTemplate}
+                    onUseGift={handleCreateGift}
                   />
                 )}
 
