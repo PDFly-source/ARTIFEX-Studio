@@ -72,7 +72,9 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     () => targetedFunctionName ? buildFunctionReplacement(artifact.source, snippet, targetedFunctionName) : null,
     [artifact.source, snippet, targetedFunctionName]
   );
-  const canCompose = plan.ok && partialPatch.ok && (!targetedFunctionName || Boolean(functionReplacement?.ok));
+  const canCompose = targetedFunctionName
+    ? Boolean(functionReplacement?.ok)
+    : plan.ok && partialPatch.ok;
   const composed = targetedFunctionName
     ? functionReplacement?.ok ? functionReplacement.merged : artifact.source
     : partialPatch.ok ? partialPatch.merged : artifact.source;
@@ -83,11 +85,17 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
   );
 
   const validation = useMemo(
-    () =>
-      canCompose
+    () => {
+      if (targetedFunctionName) {
+        return functionReplacement?.ok
+          ? { ok: true, problems: [] }
+          : { ok: false, problems: [functionReplacement?.reason || 'The targeted replacement is not valid.'] };
+      }
+      return plan.ok && partialPatch.ok
         ? validateMerge({ ...plan, merged: composed })
-        : { ok: false, problems: [functionReplacement?.reason || partialPatch.reason || 'No valid patch is selected.'] },
-    [canCompose, plan, partialPatch, composed, functionReplacement]
+        : { ok: false, problems: [partialPatch.reason || 'No valid patch is selected.'] };
+    },
+    [targetedFunctionName, functionReplacement, plan, partialPatch, composed]
   );
   const dependencyMap = useMemo(
     () => (canCompose ? analyzeArtifactDependencies(artifact.source, targetedFunctionName ? snippet : partialPatch.operations.map((operation) => operation.preview).join('\n')) : null),
