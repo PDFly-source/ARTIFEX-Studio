@@ -1072,13 +1072,23 @@ export function WorkspaceShell() {
                     />
                   ) : (
                     <GiftStudioView
-                      focusTemplateVault={screen === 'templates'}
+                      focusTemplateVault={false}
                       onCreate={handleCreateGift}
                       onEdit={handleEditGift}
                       onShare={(project) => setGiftShareProject(project)}
                       onOpenInStudio={handleGiftToStudio}
                     />
                   ))}
+
+                {screen === 'templates' && (
+                  <GiftStudioView
+                    focusTemplateVault
+                    onCreate={handleCreateGift}
+                    onEdit={handleEditGift}
+                    onShare={(project) => setGiftShareProject(project)}
+                    onOpenInStudio={handleGiftToStudio}
+                  />
+                )}
 
                 {screen === 'settings' && (
                   <SettingsView
