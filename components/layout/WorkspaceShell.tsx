@@ -859,6 +859,7 @@ export function WorkspaceShell() {
                     onOpenInStudio={handleOpenInStudio}
                     onOpenDetail={handleOpenDetail}
                     onExportBackup={handleExportWorkspaceQuick}
+                    onOpenGlobalSearch={() => setCommandPaletteOpen(true)}
                   />
                 )}
 
