@@ -326,6 +326,43 @@ function normalize(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+const SYNONYMS: Record<string, string[]> = {
+  andhar: ['dark mode', 'dark theme', 'night mode'],
+  aandhar: ['dark mode', 'dark theme', 'night mode'],
+  rati: ['dark mode', 'night mode'],
+  din: ['light mode', 'light theme'],
+  mobile: ['responsive', 'mobile friendly'],
+  phone: ['responsive', 'mobile friendly'],
+  fast: ['performance', 'lazy loading', 'image optimization'],
+  speed: ['performance', 'lazy loading', 'image optimization'],
+  copy: ['clipboard', 'copy link', 'copy selected text'],
+  share: ['copy link', 'share link'],
+  upar: ['back to top', 'scroll to top'],
+  top: ['back to top', 'scroll to top'],
+  search: ['live search', 'search filter', 'content search'],
+  bisari: ['search filter', 'live search', 'content search'],
+  filter: ['search filter', 'live search'],
+  accordion: ['faq accordion', 'expand collapse'],
+  khuli: ['expand collapse', 'accordion'],
+  bondho: ['expand collapse', 'accordion'],
+  suraksha: ['external link security', 'safe external links'],
+  security: ['external link security', 'safe external links'],
+  table: ['responsive table', 'sortable table'],
+  image: ['image lightbox', 'image zoom'],
+  photo: ['image lightbox', 'image zoom'],
+  time: ['reading time', 'read time'],
+};
+
+function expandIntent(value: string): string {
+  const base = normalize(value);
+  const words = base.split(/\s+/).filter(Boolean);
+  const expanded = new Set([base, ...words]);
+  for (const word of words) {
+    for (const phrase of SYNONYMS[word] || []) expanded.add(normalize(phrase));
+  }
+  return Array.from(expanded).join(' ');
+}
+
 /** Match a natural-language request against known local capabilities. */
 export function matchLocalUpgrades(prompt: string, source: string, limit = 5): LocalUpgradeMatch[] {
   const request = expandIntent(prompt);
