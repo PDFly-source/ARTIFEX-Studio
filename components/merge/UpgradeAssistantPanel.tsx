@@ -13,7 +13,7 @@ import { mapFunctionUpgrades } from '@/lib/evolution/functionMap';
 interface UpgradeAssistantPanelProps {
   source: string;
   snippet: string;
-  onSnippetGenerated: (snippet: string, description: string) => void;
+  onSnippetGenerated: (snippet: string, description: string, targetFunctionName?: string) => void;
 }
 
 /**
@@ -144,7 +144,11 @@ export function UpgradeAssistantPanel({ source, snippet, onSnippetGenerated }: U
               <div key={candidate.name} className="rounded border border-[var(--status-warning)]/30 p-2">
                 <p className="font-mono text-[10px]">{candidate.name}</p>
                 <p className="text-[10px] text-[var(--text-secondary)]">Existing L{candidate.existing.startLine}–{candidate.existing.endLine} · proposed L{candidate.incoming.startLine}–{candidate.incoming.endLine}</p>
-                <p className="text-[10px] text-[var(--text-secondary)]">Same-name replacement candidate. It is not changed automatically.</p>
+                <p className="text-[10px] text-[var(--text-secondary)]">Targeted replacement preview. The rest of the artifact source is preserved.</p>
+                <Button size="sm" variant="secondary" className="mt-2 w-full"
+                  onClick={() => onSnippetGenerated(snippet.slice(candidate.incoming.start, candidate.incoming.end), 'Targeted function replacement: ' + candidate.name, candidate.name)}>
+                  Prepare targeted replacement
+                </Button>
               </div>
             ))}
           </div>
