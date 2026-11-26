@@ -4,7 +4,7 @@
  */
 export interface ArtifactFunction {
   name: string;
-  kind: 'function' | 'arrow';
+  kind: 'function' | 'arrow' | 'function-expression';
   start: number;
   end: number;
   startLine: number;
@@ -85,7 +85,7 @@ export function inventoryArtifactFunctions(source: string, limit = 100): Artifac
     const raw = source.slice(start, end);
     found.push({
       name,
-      kind: match[1] ? 'function' : 'arrow',
+      kind: match[1] ? 'function' : match[0].includes('function') ? 'function-expression' : 'arrow',
       start,
       end,
       startLine: lineAt(source, start),
