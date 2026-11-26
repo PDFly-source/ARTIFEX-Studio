@@ -3,7 +3,7 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ArrowUpRight, Check, Code2, Eye, FileCode2, Gift, Heart, LayoutGrid,
-  Monitor, Search, Smartphone, Sparkles, Star, Tablet, X, BookmarkPlus, Trash2
+  Monitor, Search, Smartphone, Sparkles, Star, Tablet, X, BookmarkPlus
 } from 'lucide-react';
 import { Button, Input } from '@/components/shared/ui';
 import { QUICK_START_TEMPLATES } from '@/lib/utils/quickStartTemplates';
