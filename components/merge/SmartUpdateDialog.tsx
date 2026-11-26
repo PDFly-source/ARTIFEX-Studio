@@ -19,6 +19,7 @@ import { createCheckpoint } from '@/lib/safety/checkpoints';
 import { UpgradeAssistantPanel } from '@/components/merge/UpgradeAssistantPanel';
 import { analyzeArtifactDependencies } from '@/lib/evolution/dependencyMapper';
 import { buildMinimalPatch } from '@/lib/evolution/minimalPatch';
+import { buildFunctionReplacement } from '@/lib/evolution/functionReplacement';
 
 const MODES: Array<{ id: MergeTargetMode; label: string }> = [
   { id: 'append', label: 'Append to end of body' },
@@ -42,6 +43,7 @@ export interface SmartUpdateDialogProps {
  */
 export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: SmartUpdateDialogProps) {
   const [snippet, setSnippet] = useState('');
+  const [targetedFunctionName, setTargetedFunctionName] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [mode, setMode] = useState<MergeTargetMode>('append');
   const [selector, setSelector] = useState('');
@@ -66,38 +68,46 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     () => buildMinimalPatch(artifact.source, plan, include),
     [artifact.source, plan, include]
   );
-  const composed = partialPatch.ok ? partialPatch.merged : artifact.source;
+  const functionReplacement = useMemo(
+    () => targetedFunctionName ? buildFunctionReplacement(artifact.source, snippet, targetedFunctionName) : null,
+    [artifact.source, snippet, targetedFunctionName]
+  );
+  const canCompose = plan.ok && partialPatch.ok && (!targetedFunctionName || Boolean(functionReplacement?.ok));
+  const composed = targetedFunctionName
+    ? functionReplacement?.ok ? functionReplacement.merged : artifact.source
+    : partialPatch.ok ? partialPatch.merged : artifact.source;
 
   const guard = useMemo(
-    () => (plan.ok && partialPatch.ok ? runStaticGuard(artifact.source, composed) : null),
-    [plan.ok, partialPatch.ok, artifact.source, composed]
+    () => (canCompose ? runStaticGuard(artifact.source, composed) : null),
+    [canCompose, artifact.source, composed]
   );
 
   const validation = useMemo(
     () =>
-      plan.ok && partialPatch.ok
+      canCompose
         ? validateMerge({ ...plan, merged: composed })
-        : { ok: false, problems: [partialPatch.reason || 'No valid patch is selected.'] },
-    [plan, partialPatch, composed]
+        : { ok: false, problems: [functionReplacement?.reason || partialPatch.reason || 'No valid patch is selected.'] },
+    [canCompose, plan, partialPatch, composed, functionReplacement]
   );
   const dependencyMap = useMemo(
-    () => (plan.ok && partialPatch.ok ? analyzeArtifactDependencies(artifact.source, partialPatch.operations.map((operation) => operation.preview).join('\n')) : null),
-    [plan.ok, partialPatch.ok, artifact.source, snippet]
+    () => (canCompose ? analyzeArtifactDependencies(artifact.source, targetedFunctionName ? snippet : partialPatch.operations.map((operation) => operation.preview).join('\n')) : null),
+    [canCompose, artifact.source, snippet, targetedFunctionName, partialPatch]
   );
   const diff = useMemo(
-    () => (plan.ok && partialPatch.ok ? computeSideBySideDiff(artifact.source, composed) : null),
-    [plan.ok, partialPatch.ok, artifact.source, composed]
+    () => (canCompose ? computeSideBySideDiff(artifact.source, composed) : null),
+    [canCompose, artifact.source, composed]
   );
 
   const reset = () => {
     setSnippet('');
+    setTargetedFunctionName(null);
     setDescription('');
     setMode('append');
     setSelector('');
   };
 
   const runSmoke = async (durationMs: number) => {
-    if (!plan.ok) return;
+    if (!canCompose) return;
     setSmokeRunning(true);
     setSmoke(null);
     try {
@@ -120,7 +130,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
   };
 
   const apply = async () => {
-    if (!plan.ok || !partialPatch.ok || !validation.ok) return;
+    if (!canCompose || !validation.ok) return;
     if (guard && guard.errors.length) {
       toast.error('Resolve the blocking issues before applying this merge.');
       return;
@@ -141,7 +151,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
 
       const { artifact: updated } = await updateArtifact(
         artifact.id,
-        { source: partialPatch.merged },
+        { source: composed },
         { createVersionSnapshot: true, versionKind: 'auto', expectedSource: artifact.source }
       );
       toast.success(`Merged into "${updated.title}" and recorded a new version.`);
@@ -166,11 +176,28 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
       maxWidth="max-w-4xl"
     >
       <div className="space-y-4">
-        <UpgradeAssistantPanel source={artifact.source} snippet={snippet} onSnippetGenerated={(nextSnippet, nextDescription) => {
+        <UpgradeAssistantPanel source={artifact.source} snippet={snippet} onSnippetGenerated={(nextSnippet, nextDescription, targetName) => {
           setSnippet(nextSnippet);
           setDescription(nextDescription);
+          setTargetedFunctionName(targetName || null);
           setSmoke(null);
         }} />
+        {targetedFunctionName && (
+          <div className="rounded-lg border border-[var(--status-warning)]/40 bg-[var(--bg-hover)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold">Targeted replacement: <code>{targetedFunctionName}</code></p>
+              <Button size="xs" variant="ghost" onClick={() => { setTargetedFunctionName(null); setSmoke(null); }}>Use normal merge</Button>
+            </div>
+            {functionReplacement?.ok ? (
+              <>
+                <p className="mt-1 text-[10px] text-[var(--text-secondary)]">Existing L{functionReplacement.existing?.startLine}–L{functionReplacement.existing?.endLine} will be replaced by incoming L{functionReplacement.incoming?.startLine}–L{functionReplacement.incoming?.endLine}. All source outside this range remains unchanged.</p>
+                {functionReplacement.warnings.map((warning) => <p key={warning} className="mt-1 text-[10px] text-amber-600">{warning}</p>)}
+              </>
+            ) : (
+              <p className="mt-1 text-[10px] text-red-500">{functionReplacement?.reason || 'The replacement is not valid yet.'}</p>
+            )}
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
