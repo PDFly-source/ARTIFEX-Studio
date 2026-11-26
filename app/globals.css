@@ -329,3 +329,43 @@
   .artifex-settings button, .artifex-storage button,
   .artifex-versions button { transition: none; }
 }
+
+
+/* Phase 4 — accessibility and mobile ergonomics */
+:where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent-primary) 78%, white);
+  outline-offset: 3px;
+}
+:where(input, select, textarea):focus:not(:focus-visible) {
+  outline: none;
+}
+.artifex-topbar button {
+  min-height: 44px;
+}
+.artifex-sidebar button[aria-label*="sidebar"] {
+  min-width: 44px;
+  min-height: 44px;
+}
+.artifex-library button[aria-label="Grid view"],
+.artifex-library button[aria-label="List view"] {
+  min-width: 44px;
+  min-height: 44px;
+}
+.artifex-library > div button {
+  touch-action: manipulation;
+}
+.artifex-shell nav[aria-label="Mobile Navigation"] button {
+  min-height: 56px;
+  padding-bottom: max(.375rem, env(safe-area-inset-bottom));
+}
+.artifex-shell nav[aria-label="Mobile Navigation"] button:focus-visible {
+  outline-offset: -4px;
+}
+.artifex-shell main {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .artifex-library { font-size: 14px; }
+  .artifex-library .text-\[11px\] { font-size: 12px; }
+  .artifex-topbar { gap: .4rem; padding-inline: .5rem; }
+}
