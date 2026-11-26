@@ -58,7 +58,7 @@ function parsePresets(snapshot: string): CustomPreset[] {
   try {
     const value: unknown = JSON.parse(snapshot);
     if (!Array.isArray(value)) return [];
-    return value.filter((item): item is CustomPreset => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.accent) && ['system','serif','rounded'].includes(item.font) && ['compact','balanced','airy'].includes(item.spacing));
+    return value.filter((item): item is CustomPreset => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.accent) && ['system','serif','rounded'].includes(item.font) && ['compact','balanced','airy'].includes(item.spacing)));
   } catch { return []; }
 }
 
