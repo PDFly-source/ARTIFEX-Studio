@@ -12,30 +12,24 @@ export interface FunctionReplacementPreview {
 
 function parameterCount(source: string, item: ArtifactFunction): number {
   const declaration = source.slice(item.start, item.end);
-  const match = declaration.match(/\\(([^)]*)\\)/);
+  const match = declaration.match(/\(([^)]*)\)/);
   if (!match || !match[1].trim()) return 0;
   return match[1].split(',').filter(Boolean).length;
 }
 
 function countReferencesOutside(source: string, name: string, start: number, end: number): number {
   const outside = source.slice(0, start) + source.slice(end);
-  const escaped = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-  return (outside.match(new RegExp('\\\\b' + escaped + '\\\\b', 'g')) || []).length;
+  return (outside.match(new RegExp('\\b' + name + '\\b', 'g')) || []).length;
 }
 
-/**
- * Builds a preview-only targeted function replacement. It never executes code
- * and never edits source until the caller explicitly accepts the result.
- */
+/** Preview-only replacement; no source is written until explicit acceptance. */
 export function buildFunctionReplacement(
   existingSource: string,
   incomingSource: string,
   functionName: string
 ): FunctionReplacementPreview {
-  const existingAll = inventoryArtifactFunctions(existingSource);
-  const incomingAll = inventoryArtifactFunctions(incomingSource);
-  const existingMatches = existingAll.filter((item) => item.name === functionName);
-  const incomingMatches = incomingAll.filter((item) => item.name === functionName);
+  const existingMatches = inventoryArtifactFunctions(existingSource).filter((item) => item.name === functionName);
+  const incomingMatches = inventoryArtifactFunctions(incomingSource).filter((item) => item.name === functionName);
   const empty: FunctionReplacementPreview = {
     ok: false, merged: existingSource, reason: null, existing: null, incoming: null,
     externalReferences: 0, warnings: [],
@@ -61,6 +55,6 @@ export function buildFunctionReplacement(
     'Static analysis cannot prove runtime compatibility, closure behavior, or side-effect equivalence.',
     'Review every caller and dependent feature before accepting this replacement.',
   ];
-  if (externalReferences > 0) warnings.unshift(`${externalReferences} reference(s) to this function name remain outside its body; review callers.`);
+  if (externalReferences > 0) warnings.unshift(String(externalReferences) + ' reference(s) to this function name remain outside its body; review callers.');
   return { ok: true, merged, reason: null, existing, incoming, externalReferences, warnings };
 }
