@@ -40,7 +40,7 @@ export function runUpgradeGuardian(before:string,after:string):UpgradeGuardianRe
  if(lostIds.length||lostClasses.length||lostFns.length)push({id:'feature-preservation-delta',feature:'preservation',severity:'warning',title:'Existing artifact capabilities were removed',detail:'Review these removals; some may be intentional, but preservation cannot be assumed.',evidence:[...lostIds.map(v=>'id:'+v),...lostClasses.map(v=>'class:'+v),...lostFns.map(v=>'function:'+v)].slice(0,18).join(', ')});
  else push({id:'preservation-intact',feature:'preservation',severity:'info',title:'Tracked existing features appear preserved',detail:'No removals detected in tracked IDs, classes, functions or storage keys.',evidence:'Static source inventory comparison'});
  // 8. Conflict resolver.
- const functionOccurrences=cap(after,/\\bfunction\\s+([A-Za-z_$][\\w$]*)\\s*\\(/g);
+const functionOccurrences=cap(after,/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g);
  const duplicateFunctions=unique(functionOccurrences.filter((n,i)=>functionOccurrences.indexOf(n)!==i));
  if(duplicateFunctions.length||duplicates.length)push({id:'merge-name-conflicts',feature:'conflict',severity:'warning',title:'Potential merge conflicts detected',detail:'Duplicate function declarations or HTML IDs need an explicit keep/replace/rename decision.',evidence:[...duplicateFunctions.map(v=>'function:'+v),...duplicates.map(v=>'id:'+v)].slice(0,16).join(', ')});
  // 9. Deterministic regression checks (not browser execution).
