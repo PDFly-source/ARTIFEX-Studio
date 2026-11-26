@@ -50,6 +50,16 @@ const CAPABILITIES: Array<[string, RegExp]> = [
   ['Private local notes', /artx-local-notes/i],
   ['Sortable tables', /artx-table-sort|artxSortable/i],
   ['Lazy image loading', /artxLazyImages|loading=['"]lazy['"]/i],
+  ['CSV table export', /artx-table-csv-export/i],
+  ['Copy code blocks', /artx-copy-code/i],
+  ['Word counter', /artx-word-count/i],
+  ['Text size controls', /artx-font-size-controls/i],
+  ['High contrast mode', /artx-contrast-toggle|data-artx-contrast/i],
+  ['Reading focus mode', /artx-focus-mode-toggle|data-artx-focus-mode/i],
+  ['Sticky elements', /artx-sticky-helper/i],
+  ['Scroll reveal', /artx-scroll-reveal/i],
+  ['Native sharing', /artx-native-share/i],
+  ['Local bookmarks', /artx-local-bookmarks/i],
 ];
 
 function unique(values: string[]): string[] {
