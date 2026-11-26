@@ -18,18 +18,24 @@ export function GiftPreviewFrame({
   className = '',
   title = 'Gift preview',
   onEvent,
+  previewCss = '',
 }: {
   project: GiftProject;
   className?: string;
   title?: string;
   onEvent?: (type: string) => void;
+  /** Optional presentation-only CSS for the local Template Vault customizer. */
+  previewCss?: string;
 }) {
   // Readiness is tracked per rendered document instead of resetting state in an
   // effect: the iframe reports `ready`, and the flag simply stops matching when
   // a new document is rendered.
   const [readyFor, setReadyFor] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const srcDoc = useMemo(() => renderGiftPreviewDocument(project), [project]);
+  const srcDoc = useMemo(() => {
+    const document = renderGiftPreviewDocument(project);
+    return previewCss ? document.replace('</style>', `${previewCss}</style>`) : document;
+  }, [project, previewCss]);
   const ready = readyFor === srcDoc;
 
   useEffect(() => {
