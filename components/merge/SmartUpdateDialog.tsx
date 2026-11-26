@@ -14,6 +14,9 @@ import {
 } from '@/lib/merge/plan';
 import { computeSideBySideDiff } from '@/lib/utils/diffEngine';
 import { updateArtifact } from '@/lib/storage/workspaceService';
+import { runStaticGuard } from '@/lib/safety/guard';
+import { runSmokeTest, type SmokeResult } from '@/lib/safety/smoke';
+import { createCheckpoint } from '@/lib/safety/checkpoints';
 
 const MODES: Array<{ id: MergeTargetMode; label: string }> = [
   { id: 'append', label: 'Append to end of body' },
@@ -43,6 +46,8 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
   const [namespace, setNamespace] = useState(true);
   const [acceptRenames, setAcceptRenames] = useState(true);
   const [include, setInclude] = useState<MergeSelection>({ html: true, css: true, js: true });
+  const [smoke, setSmoke] = useState<SmokeResult | null>(null);
+  const [smokeRunning, setSmokeRunning] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const plan = useMemo(
@@ -60,6 +65,11 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     [plan, artifact.source, include]
   );
 
+  const guard = useMemo(
+    () => (plan.ok ? runStaticGuard(artifact.source, composed) : null),
+    [plan, artifact.source, composed]
+  );
+
   const validation = useMemo(() => (plan.ok ? validateMerge(plan) : { ok: false, problems: [] }), [plan]);
   const diff = useMemo(
     () => (plan.ok ? computeSideBySideDiff(artifact.source, composed) : null),
@@ -73,10 +83,49 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     setSelector('');
   };
 
+  const runSmoke = async (durationMs: number) => {
+    if (!plan.ok) return;
+    setSmokeRunning(true);
+    setSmoke(null);
+    try {
+      setSmoke(await runSmokeTest(composed, { durationMs, interactions: true }));
+    } catch (error) {
+      setSmoke({
+        status: 'unavailable',
+        durationMs: 0,
+        timedOut: false,
+        errors: [(error as Error).message],
+        rejections: [],
+        consoleErrors: [],
+        loadFailures: [],
+        actions: [],
+        note: 'The smoke test could not run in this browser.',
+      });
+    } finally {
+      setSmokeRunning(false);
+    }
+  };
+
   const apply = async () => {
     if (!plan.ok || !validation.ok) return;
+    if (guard && guard.errors.length) {
+      toast.error('Resolve the blocking issues before applying this merge.');
+      return;
+    }
     setSaving(true);
     try {
+      // Checkpoint the current source first, then apply. If the checkpoint
+      // cannot be written the merge is abandoned rather than run unprotected.
+      await createCheckpoint({
+        artifact,
+        validation: {
+          status: guard?.status ?? 'MANUAL_REVIEW_REQUIRED',
+          errors: guard?.counts.errors ?? 0,
+          warnings: guard?.counts.warnings ?? 0,
+          smoke: smoke?.status ?? null,
+        },
+      });
+
       const { artifact: updated } = await updateArtifact(
         artifact.id,
         { source: composed },
@@ -290,6 +339,61 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
                     {problem}
                   </p>
                 ))}
+              </div>
+            )}
+
+            {guard && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold">
+                    Pre-merge guard: <span className="font-mono">{guard.status}</span>
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => runSmoke(3000)} disabled={smokeRunning}>
+                      {smokeRunning ? 'Testing…' : 'Smoke test 3s'}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => runSmoke(10000)} disabled={smokeRunning}>
+                      Extended 10s
+                    </Button>
+                  </div>
+                </div>
+                <p className="mt-1 text-[var(--text-secondary)]">{guard.summary}</p>
+                <p className="mt-1 text-[var(--text-secondary)]">
+                  {guard.counts.errors} errors · {guard.counts.warnings} warnings · {guard.counts.untested} conditions a browser run alone can settle
+                </p>
+                {guard.findings.slice(0, 6).map((finding) => (
+                  <p
+                    key={finding.id}
+                    className={
+                      finding.severity === 'error'
+                        ? 'mt-1 text-[var(--status-error)]'
+                        : finding.severity === 'warning'
+                          ? 'mt-1 text-[var(--status-warning)]'
+                          : 'mt-1 text-[var(--text-secondary)]'
+                    }
+                  >
+                    [{finding.confidence}] {finding.message}
+                  </p>
+                ))}
+                {smoke && (
+                  <p
+                    className={
+                      smoke.status === 'passed'
+                        ? 'mt-2 text-[var(--status-success)]'
+                        : smoke.status === 'failed'
+                          ? 'mt-2 text-[var(--status-error)]'
+                          : 'mt-2 text-[var(--status-warning)]'
+                    }
+                  >
+                    Smoke run: {smoke.status} · {Math.round(smoke.durationMs)}ms ·{' '}
+                    {smoke.errors.length + smoke.rejections.length + smoke.loadFailures.length} runtime problems ·{' '}
+                    {smoke.actions.length} interactions
+                    {smoke.note ? ` — ${smoke.note}` : ''}
+                  </p>
+                )}
+                <p className="mt-1 text-[10px] text-[var(--text-secondary)]">
+                  Static checks and a short smoke run cannot prove the merge is safe. Review the diff before applying.
+                </p>
               </div>
             )}
 

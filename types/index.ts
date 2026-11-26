@@ -140,11 +140,33 @@ export interface ActivityEvent {
     | 'restore-trash'
     | 'export'
     | 'import'
-    | 'backup';
+    | 'backup'
+    | 'rollback'
+    | 'merge'
+    | 'checkpoint';
   artifactId?: string;
   artifactTitle?: string;
   summary: string;
   createdAt: number;
+}
+
+export interface CheckpointRecord {
+  id: string;
+  artifactId: string;
+  artifactVersionId: string | null;
+  sourceChecksum: string;
+  createdAt: number;
+  label: string;
+  kind: 'verified-working' | 'pre-update-recovery';
+  validation: {
+    status: string;
+    errors: number;
+    warnings: number;
+    smoke: 'passed' | 'failed' | 'timeout' | 'unavailable' | null;
+  };
+  updateId: string | null;
+  status: 'active' | 'deleted';
+  source: string;
 }
 
 export interface SessionDraft {

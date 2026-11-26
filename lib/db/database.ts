@@ -6,6 +6,7 @@ import type {
   ArtifactVersion,
   ActivityEvent,
   BackupRecord,
+  CheckpointRecord,
   Collection,
   RecoverySnapshot,
   SessionDraft,
@@ -61,6 +62,7 @@ export class ArtifexDatabase extends Dexie {
   giftProjects!: Table<GiftProject, string>;
   giftCollections!: Table<GiftCollection, string>;
   thumbnails!: Table<ArtifactThumbnailRecord, string>;
+  checkpoints!: Table<CheckpointRecord, string>;
 
   constructor() {
     super('ArtifexStudioDB');
@@ -107,6 +109,12 @@ export class ArtifexDatabase extends Dexie {
           backfillGiftProjectRecord(record as Record<string, unknown>);
         });
       });
+
+    // v6: safety checkpoints for Smart Update. Additive table only; every
+    // existing artifact, version, collection, gift project and backup stays.
+    this.version(6).stores({
+      checkpoints: 'id, artifactId, createdAt, status',
+    });
 
     // v5: cached artifact thumbnails. Additive table only; artifacts, versions,
     // collections, gift projects and backups are untouched.

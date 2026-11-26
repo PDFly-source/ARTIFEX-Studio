@@ -19,6 +19,8 @@ import {
 import { toast } from 'sonner';
 import { SandboxedPreview } from '@/components/preview/SandboxedPreview';
 import { SmartUpdateDialog } from '@/components/merge/SmartUpdateDialog';
+import { CheckpointsDialog } from '@/components/safety/CheckpointsDialog';
+import { FeatureToggles } from '@/components/safety/FeatureToggles';
 import {
   Button,
   ConfirmDialog,
@@ -69,6 +71,7 @@ export function ArtifactDetailView({
   onDeleted,
 }: ArtifactDetailViewProps) {
   const [smartUpdateOpen, setSmartUpdateOpen] = useState(false);
+  const [checkpointsOpen, setCheckpointsOpen] = useState(false);
   const [title, setTitle] = useState(artifact.title);
   const [description, setDescription] = useState(artifact.description);
   const [collectionId, setCollectionId] = useState(artifact.collectionId || '');
@@ -162,6 +165,10 @@ export function ArtifactDetailView({
           <Button variant="secondary" size="sm" onClick={() => setSmartUpdateOpen(true)} title="Merge a new feature into this artifact">
             <Sparkles className="h-3.5 w-3.5" />
             Smart Update
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setCheckpointsOpen(true)} title="Checkpoints and instant revert">
+            <History className="h-3.5 w-3.5" />
+            Instant Revert
           </Button>
           <Button variant="secondary" size="sm" onClick={() => onOpenVersions(artifact.id)}>
             <History className="h-3.5 w-3.5" />
@@ -369,6 +376,14 @@ export function ArtifactDetailView({
         open={smartUpdateOpen}
         onOpenChange={setSmartUpdateOpen}
       />
+
+      <CheckpointsDialog
+        artifact={artifact}
+        open={checkpointsOpen}
+        onOpenChange={setCheckpointsOpen}
+      />
+
+      <FeatureToggles artifact={artifact} />
     </div>
   );
 }
