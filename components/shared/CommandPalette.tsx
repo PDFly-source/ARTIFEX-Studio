@@ -78,6 +78,7 @@ export function CommandPalette({
       { id: 'nav-dash', group: 'Navigation', label: 'Dashboard', subtitle: 'Workspace overview', icon: LayoutDashboard, onSelect: closeAnd(() => onNavigate('dashboard')) },
       { id: 'nav-studio', group: 'Navigation', label: 'Create Artifact Studio', subtitle: 'CodeMirror editor & sandboxed preview', icon: Code2, onSelect: closeAnd(() => onNavigate('studio')) },
       { id: 'nav-lib', group: 'Navigation', label: 'Artifact Library', subtitle: 'Browse and manage saved HTML artifacts', icon: FileCode2, onSelect: closeAnd(() => onNavigate('library')) },
+      { id: 'nav-gifts', group: 'Navigation', label: 'Gift Studio', subtitle: 'Create, personalize and manage gifts', icon: Heart, onSelect: closeAnd(() => onNavigate('gifts')) },
       { id: 'nav-templates', group: 'Navigation', label: 'Template Vault', subtitle: 'Browse and start from gift templates', icon: LayoutTemplate, onSelect: closeAnd(() => onNavigate('templates')) },
       { id: 'nav-fav', group: 'Navigation', label: 'Favorites', subtitle: 'Starred artifacts', icon: Heart, onSelect: closeAnd(() => onNavigate('favorites')) },
       { id: 'nav-col', group: 'Navigation', label: 'Collections & Smart Rules', subtitle: 'Organize by folder or rule', icon: FolderKanban, onSelect: closeAnd(() => onNavigate('collections')) },
