@@ -58,10 +58,10 @@ export function DashboardView({
   };
 
   const metrics = [
-    { label: 'Saved artifacts', value: artifacts.length, detail: `${formatBytes(totalBytes)} source stored`, icon: FileCode2, action: () => onNavigate('library'), tint: 'violet' },
-    { label: 'Collections', value: collections.length, detail: `${favoriteCount} favourites`, icon: FolderKanban, action: () => onNavigate('collections'), tint: 'teal' },
-    { label: 'Version snapshots', value: versionCount, detail: 'Local history preserved', icon: History, action: () => onNavigate('versions'), tint: 'blue' },
-    { label: 'Preview isolation', value: settings.defaultScriptPermission === 'safe-static' ? 'Safe static' : 'Sandboxed JS', detail: 'Private browser workspace', icon: ShieldCheck, action: () => onNavigate('privacy'), tint: 'green' },
+    { label: 'Saved artifacts', value: artifacts.length, detail: `${formatBytes(totalBytes)} source stored`, icon: FileCode2, action: () => onNavigate('library') },
+    { label: 'Collections', value: collections.length, detail: `${favoriteCount} favourites`, icon: FolderKanban, action: () => onNavigate('collections') },
+    { label: 'Version snapshots', value: versionCount, detail: 'Local history preserved', icon: History, action: () => onNavigate('versions') },
+    { label: 'Preview isolation', value: settings.defaultScriptPermission === 'safe-static' ? 'Safe static' : 'Sandboxed JS', detail: 'Private browser workspace', icon: ShieldCheck, action: () => onNavigate('privacy') },
   ];
 
   const quickTools = [
@@ -110,7 +110,7 @@ export function DashboardView({
       )}
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {metrics.map(({ label, value, detail, icon: Icon, action, tint }) => (
+        {metrics.map(({ label, value, detail, icon: Icon, action }) => (
           <button key={label} type="button" onClick={action} className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left shadow-[var(--shadow-soft)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-primary)]/45 hover:shadow-[var(--shadow-elevated)] sm:p-5">
             <div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-[var(--text-secondary)]">{label}</span><span className="rounded-xl bg-[var(--bg-elevated)] p-2 text-[var(--accent-primary)]"><Icon className="h-4 w-4" /></span></div>
             <div className="mt-4 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-[1.8rem]">{value}</div>
