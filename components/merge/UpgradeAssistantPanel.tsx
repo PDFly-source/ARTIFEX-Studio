@@ -12,6 +12,7 @@ import { mapFunctionUpgrades } from '@/lib/evolution/functionMap';
 
 interface UpgradeAssistantPanelProps {
   source: string;
+  snippet: string;
   onSnippetGenerated: (snippet: string, description: string) => void;
 }
 
@@ -20,14 +21,14 @@ interface UpgradeAssistantPanelProps {
  * vetted local feature builders; all proposed snippets still pass through the
  * existing merge planner, safety guard, checkpoint and explicit apply flow.
  */
-export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAssistantPanelProps) {
+export function UpgradeAssistantPanel({ source, snippet, onSnippetGenerated }: UpgradeAssistantPanelProps) {
   const [prompt, setPrompt] = useState('');
   const [matches, setMatches] = useState<ReturnType<typeof matchLocalUpgrades>>([]);
   const [searched, setSearched] = useState(false);
   const recipes = useMemo(() => suggestRecipes(source, 10), [source]);
   const localCatalog = useMemo(() => getLocalUpgradeCatalog(source), [source]);
   const analysis = useMemo(() => analyzeArtifactSource(source), [source]);
-  const functionMap = useMemo(() => mapFunctionUpgrades(source, prompt), [source, prompt]);
+  const functionMap = useMemo(() => mapFunctionUpgrades(source, snippet), [source, snippet]);
 
   const findLocalFeature = () => {
     if (!prompt.trim()) {
