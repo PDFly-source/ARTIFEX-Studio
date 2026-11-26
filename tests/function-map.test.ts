@@ -36,7 +36,7 @@ function addToolbar() { return true; }
   check('finds arrow function declarations', inventory.some((item) => item.name === 'renderPreview' && item.kind === 'arrow'));
   check('reports exact line ranges', inventory.every((item) => item.startLine > 0 && item.endLine >= item.startLine));
   check('keeps string and comment braces inside function body', inventory.find((item) => item.name === 'saveArtifact')?.preview.includes('brace } inside string'));
-  check('does not classify function-expression assignment yet', !inventory.some((item) => item.name === 'untouched'));
+  check('classifies function-expression assignments accurately', inventory.some((item) => item.name === 'untouched' && item.kind === 'function-expression'));
 
   const mapped = mapFunctionUpgrades(existing, incoming);
   check('maps same-name function to a replacement candidate', mapped.candidates.some((item) => item.name === 'saveArtifact'));
