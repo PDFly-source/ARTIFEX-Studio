@@ -169,6 +169,28 @@ export interface CheckpointRecord {
   source: string;
 }
 
+export interface ChangelogEntry {
+  id: string;
+  artifactId: string;
+  versionId: string | null;
+  versionNumber: number;
+  updateId: string | null;
+  featureName: string;
+  description: string;
+  kind: 'merge' | 'transplant' | 'upgrade' | 'fork';
+  createdAt: number;
+  htmlSummary: string;
+  cssSummary: string;
+  jsSummary: string;
+  changedSelectors: string[];
+  changedFunctions: string[];
+  checkpointId: string | null;
+  verification: 'smoke-passed' | 'static-only' | 'manual';
+  highlightSelectors: string[];
+  parentArtifactId?: string | null;
+  status: 'active' | 'deleted';
+}
+
 export interface SessionDraft {
   id: string;
   artifactId: string | null;

@@ -7,6 +7,7 @@ import type {
   ActivityEvent,
   BackupRecord,
   CheckpointRecord,
+  ChangelogEntry,
   Collection,
   RecoverySnapshot,
   SessionDraft,
@@ -63,6 +64,7 @@ export class ArtifexDatabase extends Dexie {
   giftCollections!: Table<GiftCollection, string>;
   thumbnails!: Table<ArtifactThumbnailRecord, string>;
   checkpoints!: Table<CheckpointRecord, string>;
+  changelog!: Table<ChangelogEntry, string>;
 
   constructor() {
     super('ArtifexStudioDB');
@@ -109,6 +111,11 @@ export class ArtifexDatabase extends Dexie {
           backfillGiftProjectRecord(record as Record<string, unknown>);
         });
       });
+
+    // v7: cross-artifact changelog. Additive table; no existing row is touched.
+    this.version(7).stores({
+      changelog: 'id, artifactId, versionId, createdAt, kind',
+    });
 
     // v6: safety checkpoints for Smart Update. Additive table only; every
     // existing artifact, version, collection, gift project and backup stays.

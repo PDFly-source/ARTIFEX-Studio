@@ -24,8 +24,9 @@
     "test:live:phase4": "GIFT_BASE_URL=https://pdfly-source.github.io/ARTIFEX-Studio/ node tests/e2e.phase4.mjs",
     "test:workspace": "esbuild tests/workspace.phase1.test.ts --bundle --platform=node --format=esm --outfile=/tmp/workspace.phase1.mjs --log-level=error && node /tmp/workspace.phase1.mjs",
     "test:merge": "esbuild tests/merge.engine.test.ts --bundle --platform=node --format=esm --outfile=/tmp/merge.engine.mjs --log-level=error && node /tmp/merge.engine.mjs",
-    "test:ci": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:merge && npm run test:safety",
-    "test:safety": "esbuild tests/safety.guard.test.ts --bundle --platform=node --format=esm --outfile=/tmp/safety.guard.mjs --log-level=error && node /tmp/safety.guard.mjs"
+    "test:ci": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:merge && npm run test:safety && npm run test:evolution && npm run test:safety",
+    "test:safety": "esbuild tests/safety.guard.test.ts --bundle --platform=node --format=esm --outfile=/tmp/safety.guard.mjs --log-level=error && node /tmp/safety.guard.mjs",
+    "test:evolution": "esbuild tests/evolution.test.ts --bundle --platform=node --format=esm --outfile=/tmp/evolution.mjs --log-level=error && node /tmp/evolution.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
