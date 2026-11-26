@@ -21,7 +21,7 @@ const safe=[
 const clean=runUpgradeGuardian(before,safe);
 check('returns deterministic source fingerprints',clean.baselineFingerprint!==clean.proposedFingerprint && clean.proposedFingerprint===runUpgradeGuardian(before,safe).proposedFingerprint);
 check('reports preserved tracked features',clean.preservation.ids.length===0 && clean.preservation.functions.length===0);
-check('reports same-name merge conflicts',clean.findings.some(f=>f.feature==='conflict'));
+check('does not misclassify preserved same-name functions as conflicts',!clean.findings.some(f=>f.feature==='conflict'));
 check('reports recovery checkpoint requirement',clean.checkpointRequired && clean.findings.some(f=>f.feature==='version'));
 check('runs five static regression checks',clean.regression.checks===5 && clean.regression.passed===5);
 
@@ -30,7 +30,7 @@ const report=runUpgradeGuardian(before,broken);
 check('blocks callers to removed function declarations',report.findings.some(f=>f.id==='removed-function-callers') && !report.canProceed);
 check('detects removed DOM target still referenced',report.findings.some(f=>f.id==='dom-css-dangling-targets'));
 const dup=runUpgradeGuardian(before,safe.replace('</main>','<div id="save"></div></main>'));
-check('detects duplicate IDs',dup.findings.some(f=>f.id==='duplicate-ids-after-update'));
+check('detects duplicate IDs and surfaces a conflict',dup.findings.some(f=>f.id==='duplicate-ids-after-update') && dup.findings.some(f=>f.feature==='conflict'));
 const storageChange=runUpgradeGuardian(before,safe.replaceAll('artx-items','artx-new-items'));
 check('warns when existing browser storage key disappears',storageChange.preservation.storageKeys.includes('artx-items'));
 const malformed=runUpgradeGuardian(before,safe.replace('</script>',''));
