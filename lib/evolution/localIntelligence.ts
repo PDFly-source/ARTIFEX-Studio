@@ -365,13 +365,15 @@ function expandIntent(value: string): string {
 
 /** Match a natural-language request against known local capabilities. */
 export function matchLocalUpgrades(prompt: string, source: string, limit = 5): LocalUpgradeMatch[] {
+  const originalRequest = normalize(prompt);
   const request = expandIntent(prompt);
   if (!request) return [];
   const tokens = new Set(request.split(/\s+/));
   return FEATURES.map((feature) => {
     const score = feature.keywords.reduce((total, keyword) => {
       const normalized = normalize(keyword);
-      if (request.includes(normalized)) return total + (normalized.includes(' ') ? 4 : 3);
+      if (originalRequest.includes(normalized)) return total + (normalized.includes(' ') ? 8 : 6);
+      if (request.includes(normalized)) return total + (normalized.includes(' ') ? 3 : 2);
       const words = normalized.split(' ');
       const overlap = words.filter((word) => tokens.has(word)).length;
       return total + (overlap === words.length ? 2 : 0);
