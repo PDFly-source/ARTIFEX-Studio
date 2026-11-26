@@ -14,6 +14,7 @@ import {
   FileCode2,
   FolderKanban,
   Gift,
+  LayoutTemplate,
   HardDrive,
   Heart,
   History,
@@ -524,6 +525,7 @@ export function WorkspaceShell() {
     icon: React.ComponentType<{ className?: string }>;
     count?: number;
   }> = [
+    { id: 'templates', label: 'Template Vault', icon: LayoutTemplate },
     { id: 'tags', label: 'Tags', icon: Tag, count: tags.length },
     { id: 'multidevice', label: 'Multi-Device Lab', icon: MonitorSmartphone },
     { id: 'inspectors', label: 'Inspectors', icon: Wrench },
@@ -1029,7 +1031,7 @@ export function WorkspaceShell() {
 
                 {screen === 'trash' && <TrashView trash={trash} />}
 
-                {screen === 'gifts' &&
+                {(screen === 'gifts' || screen === 'templates') &&
                   (giftMode === 'personalize' && activeGiftProject ? (
                     <GiftPersonalizer
                       key={activeGiftProject.id}
@@ -1044,6 +1046,7 @@ export function WorkspaceShell() {
                     />
                   ) : (
                     <GiftStudioView
+                      focusTemplateVault={screen === 'templates'}
                       onCreate={handleCreateGift}
                       onEdit={handleEditGift}
                       onShare={(project) => setGiftShareProject(project)}
