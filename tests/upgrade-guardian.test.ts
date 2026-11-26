@@ -25,7 +25,7 @@ check('reports same-name merge conflicts',clean.findings.some(f=>f.feature==='co
 check('reports recovery checkpoint requirement',clean.checkpointRequired && clean.findings.some(f=>f.feature==='version'));
 check('runs five static regression checks',clean.regression.checks===5 && clean.regression.passed===5);
 
-const broken= safe.join('\n').replace('function keepPanel() { return true; }','').replace('id="save"','id="save-old"')+'\n<script>saveItem("x");</script>';
+const broken= safe.join('\n').replace('function keepPanel() { return true; }','').replace('function saveItem(id) { return localStorage.getItem("artx-items"); }','').replace('id="save"','id="save-old"')+'\n<script>saveItem("x"); keepPanel(); document.getElementById("save");</script>';
 const report=runUpgradeGuardian(before,broken);
 check('blocks callers to removed function declarations',report.findings.some(f=>f.id==='removed-function-callers') && !report.canProceed);
 check('detects removed DOM target still referenced',report.findings.some(f=>f.id==='dom-css-dangling-targets'));
