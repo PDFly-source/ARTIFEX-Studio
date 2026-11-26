@@ -220,6 +220,8 @@ export async function updateArtifact(
     createVersionSnapshot?: boolean;
     versionLabel?: string;
     versionKind?: ArtifactVersion['kind'];
+    /** Reject a source update if the artifact changed since its preview was built. */
+    expectedSource?: string;
   }
 ): Promise<{ artifact: Artifact; createdVersion: ArtifactVersion | null }> {
   const db = getDb();
@@ -260,6 +262,13 @@ export async function updateArtifact(
     (sourceChanged || options?.versionKind === 'manual');
 
   await db.transaction('rw', [db.artifacts, db.versions, db.tags, db.activities], async () => {
+    if (options?.expectedSource !== undefined) {
+      const latest = await db.artifacts.get(id);
+      if (!latest) throw new Error('Artifact not found.');
+      if (latest.source !== options.expectedSource) {
+        throw new Error('This artifact changed after the patch preview. Reopen Smart Update and review the latest source before saving.');
+      }
+    }
     if (shouldSnapshot) {
       const existingVersions = await db.versions
         .where('artifactId')
