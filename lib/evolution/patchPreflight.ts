@@ -62,7 +62,7 @@ export function inspectUpgradePatch(source: string, snippet: string): PatchPrefl
   if (/\son[a-z]+\s*=\s*["']/i.test(patch)) {
     findings.push({ id: 'inline-event', level: 'warning', title: 'Inline event handler', detail: 'Inline event attributes are harder to maintain and may conflict with existing handlers.' });
   }
-  if (/(?:^|[}\s])(?:html|body|\*)\s*\{/im.test(patch)) {
+  if (/(?:^|[}>\s])(?:html|body|\*)\s*\{/im.test(patch)) {
     findings.push({ id: 'global-css', level: 'warning', title: 'Global style selector', detail: 'The patch changes broad page styles. Check brand styling and layout before applying.' });
   }
   if (/localStorage\.(?:setItem|getItem|removeItem)\s*\(/.test(patch)) {
