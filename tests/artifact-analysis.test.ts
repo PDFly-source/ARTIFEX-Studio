@@ -23,6 +23,9 @@ function run() {
   check('reports static-analysis limitation', result.findings.some((finding) => finding.id === 'static-analysis-limit'));
   const clean = analyzeArtifactSource('<html><head><meta name="viewport" content="width=device-width"></head><body><main>Hi</main></body></html>');
   check('handles clean self-contained source', clean.stats.duplicateIdCount === 0 && clean.stats.externalDependencies === 0);
+
+  const upgraded = analyzeArtifactSource('<div id="artx-table-csv-export"></div><div id="artx-copy-code"></div><div id="artx-word-count"></div><div id="artx-font-size-controls"></div><div id="artx-contrast-toggle"></div><div id="artx-focus-mode-toggle"></div><div class="artx-sticky-helper"></div><div class="artx-scroll-reveal"></div><div id="artx-native-share"></div><div id="artx-local-bookmarks"></div>');
+  check('detects the ten new upgrade capabilities', upgraded.detectedCapabilities.length === 10);
   console.log('\\n' + passed + ' passed, ' + failures.length + ' failed');
   if (failures.length) process.exit(1);
 }

@@ -320,6 +320,144 @@ details.artx-accordion-style[open] summary{margin-bottom:10px}
 (function(){document.addEventListener('keydown',function(event){if(event.altKey&&event.key==='ArrowUp'&&!event.target.closest('input,textarea,select,[contenteditable="true"]')){event.preventDefault();window.scrollTo({top:0,behavior:'smooth'});}});})();
 </script>`,
   },
+
+  {
+    id: 'table-csv-export',
+    title: 'Export table to CSV',
+    description: 'Adds a button to download the first data table as a CSV file.',
+    benefit: 'Move visible table data into spreadsheet apps without a server or library.',
+    keywords: ['export table to csv', 'export csv', 'export table csv', 'download csv', 'table csv', 'spreadsheet export', 'export data table'],
+    conflicts: ['Exports the first table only; check whether it is the intended data table.'],
+    present: (s) => /artx-table-csv-export/.test(s),
+    build: () => `<button id="artx-table-csv-export" type="button">Export table as CSV</button>
+<style>#artx-table-csv-export{padding:9px 13px;border:1px solid #8888;border-radius:9px;background:transparent;color:inherit;cursor:pointer}</style>
+<script>
+(function(){var button=document.getElementById('artx-table-csv-export');if(!button)return;button.addEventListener('click',function(){var table=document.querySelector('table');if(!table)return;var rows=Array.from(table.rows).map(function(row){return Array.from(row.cells).map(function(cell){return '"'+(cell.innerText||cell.textContent||'').replace(/"/g,'""').replace(/\\r?\\n/g,' ')+'"';}).join(',');});var blob=new Blob([rows.join('\\r\\n')],{type:'text/csv;charset=utf-8'});var url=URL.createObjectURL(blob);var link=document.createElement('a');link.href=url;link.download='table-export.csv';link.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);});})();
+</script>`,
+  },
+  {
+    id: 'copy-code-blocks',
+    title: 'Copy code block buttons',
+    description: 'Adds a copy button to each preformatted code block.',
+    benefit: 'Let visitors copy examples with one tap.',
+    keywords: ['copy code', 'copy code block', 'copy snippets', 'code copy button', 'copy programming examples'],
+    conflicts: ['Existing code-toolbar controls may be duplicated.'],
+    present: (s) => /artx-copy-code/.test(s),
+    build: () => `<style>.artx-code-wrap{position:relative}.artx-copy-code{position:absolute;right:8px;top:8px;padding:5px 9px;border:1px solid #8888;border-radius:7px;background:#fff;color:#111;font:12px system-ui;cursor:pointer}</style>
+<script>
+(function(){document.querySelectorAll('pre').forEach(function(pre){if(pre.parentElement.classList.contains('artx-code-wrap'))return;var wrap=document.createElement('div');wrap.className='artx-code-wrap';pre.parentNode.insertBefore(wrap,pre);wrap.appendChild(pre);var button=document.createElement('button');button.type='button';button.className='artx-copy-code';button.textContent='Copy';button.addEventListener('click',async function(){var code=pre.innerText||pre.textContent||'';try{await navigator.clipboard.writeText(code);button.textContent='Copied';}catch(e){button.textContent='Copy unavailable';}setTimeout(function(){button.textContent='Copy';},1500);});wrap.appendChild(button);});})();
+</script>`,
+  },
+  {
+    id: 'word-counter',
+    title: 'Live word counter',
+    description: 'Adds a word count and character count below textareas and contenteditable fields.',
+    benefit: 'Help writers track text length while composing.',
+    keywords: ['word counter', 'word count', 'text word count', 'count words', 'character and word count'],
+    conflicts: ['Existing editor counters may duplicate the status line.'],
+    present: (s) => /artx-word-count/.test(s),
+    build: () => `<style>.artx-word-count{display:block;margin:4px 0 10px;font:12px system-ui;opacity:.7}</style>
+<script>
+(function(){document.querySelectorAll('textarea,[contenteditable="true"]').forEach(function(field){if(field.dataset.artxWordCount)return;field.dataset.artxWordCount='true';var output=document.createElement('output');output.className='artx-word-count';output.setAttribute('aria-live','polite');field.insertAdjacentElement('afterend',output);function update(){var value='value'in field?field.value:(field.innerText||'');var words=value.trim()?value.trim().split(/\\s+/).length:0;output.textContent=words+' words · '+value.length+' characters';}field.addEventListener('input',update);update();});})();
+</script>`,
+  },
+  {
+    id: 'font-size-controls',
+    title: 'Reading text size controls',
+    description: 'Adds accessible increase, decrease and reset controls for main content text.',
+    benefit: 'Make long-form content easier to read without changing the page layout permanently.',
+    keywords: ['font size controls', 'text size', 'increase font', 'decrease font', 'larger text', 'reading font size'],
+    conflicts: ['Existing typography controls or fixed-size layouts may need visual review.'],
+    present: (s) => /artx-font-size-controls/.test(s),
+    build: () => `<div id="artx-font-size-controls" role="group" aria-label="Text size controls"><button type="button" data-step="-1" aria-label="Decrease text size">A−</button><button type="button" data-step="0" aria-label="Reset text size">A</button><button type="button" data-step="1" aria-label="Increase text size">A+</button></div>
+<style>#artx-font-size-controls{display:flex;gap:6px}#artx-font-size-controls button{padding:7px 10px;border:1px solid #8888;border-radius:8px;background:transparent;color:inherit;cursor:pointer}</style>
+<script>
+(function(){var group=document.getElementById('artx-font-size-controls'),target=document.querySelector('main')||document.body;if(!group)return;var size=100;group.addEventListener('click',function(event){var button=event.target.closest('button[data-step]');if(!button)return;var step=Number(button.dataset.step);size=step===0?100:Math.min(140,Math.max(90,size+step*10));target.style.fontSize=size+'%';});})();
+</script>`,
+  },
+  {
+    id: 'high-contrast-mode',
+    title: 'High contrast mode',
+    description: 'Adds a toggle that increases contrast for page text, borders and focus indicators.',
+    benefit: 'Improve readability for visitors who prefer stronger visual contrast.',
+    keywords: ['high contrast', 'contrast mode', 'increase contrast', 'accessibility contrast', 'strong contrast'],
+    conflicts: ['Custom brand colors may look different while contrast mode is enabled.'],
+    present: (s) => /artx-contrast-toggle|data-artx-contrast/.test(s),
+    build: () => `<button id="artx-contrast-toggle" type="button" aria-pressed="false">High contrast</button>
+<style>html[data-artx-contrast="on"] body{background:#fff!important;color:#000!important}html[data-artx-contrast="on"] body *{border-color:#333!important}html[data-artx-contrast="on"] a{color:#0037b8!important;text-decoration:underline!important}html[data-artx-contrast="on"] :focus-visible{outline:3px solid #d00000!important;outline-offset:3px!important}#artx-contrast-toggle{padding:8px 12px;border:2px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer}</style>
+<script>
+(function(){var button=document.getElementById('artx-contrast-toggle');if(!button)return;var on=false;button.addEventListener('click',function(){on=!on;document.documentElement.dataset.artxContrast=on?'on':'off';button.setAttribute('aria-pressed',String(on));});})();
+</script>`,
+  },
+  {
+    id: 'reading-focus-mode',
+    title: 'Distraction-free reading mode',
+    description: 'Adds a toggle that narrows the main reading column and temporarily hides common page chrome.',
+    benefit: 'Help visitors focus on article content on smaller or busy pages.',
+    keywords: ['focus mode', 'reading mode', 'distraction free', 'reader mode', 'clean reading'],
+    conflicts: ['Review if the artifact uses header, nav, aside or footer elements as essential controls.'],
+    present: (s) => /artx-focus-mode-toggle|data-artx-focus-mode/.test(s),
+    build: () => `<button id="artx-focus-mode-toggle" type="button" aria-pressed="false">Focus reading</button>
+<style>html[data-artx-focus-mode="on"] body>header,html[data-artx-focus-mode="on"] body>nav,html[data-artx-focus-mode="on"] body>footer,html[data-artx-focus-mode="on"] body>aside{display:none!important}html[data-artx-focus-mode="on"] main{max-width:760px!important;margin-inline:auto!important;padding-inline:clamp(16px,4vw,40px)!important;line-height:1.8!important}#artx-focus-mode-toggle{padding:8px 12px;border:1px solid #8888;border-radius:8px;background:transparent;color:inherit;cursor:pointer}</style>
+<script>
+(function(){var button=document.getElementById('artx-focus-mode-toggle');if(!button)return;var on=false;button.addEventListener('click',function(){on=!on;document.documentElement.dataset.artxFocusMode=on?'on':'off';button.setAttribute('aria-pressed',String(on));button.textContent=on?'Exit focus mode':'Focus reading';});})();
+</script>`,
+  },
+  {
+    id: 'sticky-elements',
+    title: 'Sticky element helper',
+    description: 'Makes elements marked with data-artx-sticky stay near the top while scrolling.',
+    benefit: 'Keep a chosen navigation strip or toolbar available on long pages.',
+    keywords: ['sticky', 'sticky header', 'sticky navigation', 'sticky toolbar', 'sticky element', 'fixed nav on scroll'],
+    conflicts: ['Only elements explicitly marked data-artx-sticky are affected; check stacking and mobile space.'],
+    present: (s) => /artx-sticky-helper/.test(s),
+    build: () => `<style>[data-artx-sticky].artx-sticky-helper{position:sticky;top:0;z-index:1000}</style>
+<script>
+(function(){document.querySelectorAll('[data-artx-sticky]').forEach(function(element){element.classList.add('artx-sticky-helper');});})();
+</script>`,
+  },
+  {
+    id: 'scroll-reveal',
+    title: 'Scroll reveal animation',
+    description: 'Reveals only elements marked with data-artx-reveal as they enter the viewport.',
+    benefit: 'Add subtle entrance motion to selected sections without a library.',
+    keywords: ['scroll reveal', 'reveal on scroll', 'fade in on scroll', 'entrance animation', 'animate sections'],
+    conflicts: ['Add data-artx-reveal to chosen elements; reduced-motion users receive no animation.'],
+    present: (s) => /artx-scroll-reveal/.test(s),
+    build: () => `<style>.artx-scroll-reveal{opacity:0;transform:translateY(12px);transition:opacity .45s ease,transform .45s ease}.artx-scroll-reveal.is-visible{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){.artx-scroll-reveal{opacity:1;transform:none;transition:none}}</style>
+<script>
+(function(){var items=document.querySelectorAll('[data-artx-reveal]');if(!('IntersectionObserver'in window)||matchMedia('(prefers-reduced-motion: reduce)').matches){items.forEach(function(item){item.classList.add('is-visible');});return;}items.forEach(function(item){item.classList.add('artx-scroll-reveal');});var observer=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target);}});},{threshold:.12});items.forEach(function(item){observer.observe(item);});})();
+</script>`,
+  },
+  {
+    id: 'native-share',
+    title: 'Native share button',
+    description: 'Adds a share button using the device share sheet with a copy-link fallback.',
+    benefit: 'Share a page through available mobile apps without third-party services.',
+    keywords: ['native share', 'share button', 'share page', 'mobile share', 'web share api'],
+    conflicts: ['Native sharing requires browser support and may require a secure context.'],
+    present: (s) => /artx-native-share/.test(s),
+    build: () => `<button id="artx-native-share" type="button">Share this page</button>
+<style>#artx-native-share{padding:9px 13px;border:1px solid #8888;border-radius:9px;background:transparent;color:inherit;cursor:pointer}</style>
+<script>
+(function(){var button=document.getElementById('artx-native-share');if(!button)return;button.addEventListener('click',async function(){var data={title:document.title,url:location.href};try{if(navigator.share){await navigator.share(data);button.textContent='Shared';}else if(navigator.clipboard){await navigator.clipboard.writeText(data.url);button.textContent='Link copied';}else{button.textContent='Sharing unavailable';}}catch(error){if(error&&error.name!=='AbortError')button.textContent='Could not share';}setTimeout(function(){button.textContent='Share this page';},1800);});})();
+</script>`,
+  },
+  {
+    id: 'local-bookmarks',
+    title: 'Save local bookmarks',
+    description: 'Adds save buttons to elements marked with data-artx-bookmark and stores saved labels on this device.',
+    benefit: 'Let visitors keep a small private reading list with no account or cloud storage.',
+    keywords: ['bookmark', 'save for later', 'reading list', 'favorite items', 'save items locally'],
+    conflicts: ['Mark only intended cards or sections with data-artx-bookmark; labels are taken from their text.'],
+    present: (s) => /artx-local-bookmarks/.test(s),
+    build: () => `<section id="artx-local-bookmarks" aria-label="Saved items"><h3>Saved items</h3><ul></ul></section>
+<style>#artx-local-bookmarks{padding:12px;border:1px solid #8886;border-radius:10px}#artx-local-bookmarks button{margin:4px;padding:5px 8px;border:1px solid #8888;border-radius:7px;background:transparent;color:inherit;cursor:pointer}#artx-local-bookmarks li{margin:5px 0}</style>
+<script>
+(function(){var panel=document.querySelector('#artx-local-bookmarks ul'),key='artx-local-bookmarks-v1';if(!panel)return;var saved=[];try{saved=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(saved))saved=[];}catch(e){}function render(){panel.replaceChildren();saved.forEach(function(item,index){var li=document.createElement('li'),label=document.createElement('span'),remove=document.createElement('button');label.textContent=item;remove.type='button';remove.textContent='Remove';remove.addEventListener('click',function(){saved.splice(index,1);persist();});li.append(label,remove);panel.appendChild(li);});}function persist(){try{localStorage.setItem(key,JSON.stringify(saved));}catch(e){}render();}document.querySelectorAll('[data-artx-bookmark]').forEach(function(element){if(element.querySelector('.artx-bookmark-button'))return;var button=document.createElement('button');button.type='button';button.className='artx-bookmark-button';button.textContent='Save for later';button.addEventListener('click',function(){var label=(element.getAttribute('data-artx-bookmark')||element.querySelector('h1,h2,h3,h4')?.textContent||element.textContent||'Saved item').trim().slice(0,120);if(!saved.includes(label)){saved.push(label);persist();button.textContent='Saved';}else{button.textContent='Already saved';}});element.appendChild(button);});render();})();
+</script>`,
+  },
+
 ];
 
 function normalize(value: string): string {
@@ -351,6 +489,15 @@ const SYNONYMS: Record<string, string[]> = {
   image: ['image lightbox', 'image zoom'],
   photo: ['image lightbox', 'image zoom'],
   time: ['reading time', 'read time'],
+  csv: ['export table csv', 'download csv', 'spreadsheet export'],
+  code: ['copy code', 'copy code block', 'copy snippets'],
+  lekha: ['word count', 'text size'],
+  dangor: ['larger text', 'increase font'],
+  contrast: ['high contrast', 'accessibility contrast'],
+  focus: ['focus mode', 'reading mode'],
+  sticky: ['sticky header', 'sticky navigation'],
+  animation: ['scroll reveal', 'reveal on scroll'],
+  bookmark: ['save for later', 'reading list'],
 };
 
 function expandIntent(value: string): string {

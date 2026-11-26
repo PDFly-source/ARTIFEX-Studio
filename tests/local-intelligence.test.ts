@@ -11,8 +11,8 @@ const SOURCE = '<!doctype html><html><body><main><h1>Existing app</h1><form><tex
 
 function run() {
   const catalog = getLocalUpgradeCatalog(SOURCE);
-  check('provides twenty local feature builders', catalog.length === 20);
-  check('all local feature ids are unique', new Set(catalog.map((item) => item.id)).size === 20);
+  check('provides thirty local feature builders', catalog.length === 30);
+  check('all local feature ids are unique', new Set(catalog.map((item) => item.id)).size === 30);
   check('every local feature produces a non-empty patch', catalog.every((item) => item.snippet.trim().length > 0));
   check('notification request matches toast patch', matchLocalUpgrades('Add toast notifications for success and error messages', SOURCE)[0]?.id === 'toast-center');
   check('reading progress request matches progress patch', matchLocalUpgrades('Add a reading progress bar', SOURCE)[0]?.id === 'reading-progress');
@@ -36,6 +36,18 @@ function run() {
   check('FAQ accordion request matches accessible accordion patch', matchLocalUpgrades('Add expandable FAQ accordion', SOURCE)[0]?.id === 'accessible-accordions');
   check('selected text request matches copy selection patch', matchLocalUpgrades('Add copy selected text button', SOURCE)[0]?.id === 'copy-selected-text');
   check('keyboard shortcut request matches shortcut patch', matchLocalUpgrades('Add keyboard navigation shortcut', SOURCE)[0]?.id === 'keyboard-top-shortcut');
+
+  check('CSV export request matches table export patch', matchLocalUpgrades('Export table to CSV', SOURCE)[0]?.id === 'table-csv-export');
+  check('copy code request matches code block patch', matchLocalUpgrades('Add copy buttons to code blocks', SOURCE)[0]?.id === 'copy-code-blocks');
+  check('word counter request matches writing counter patch', matchLocalUpgrades('Add a live word counter', SOURCE)[0]?.id === 'word-counter');
+  check('text size request matches font controls patch', matchLocalUpgrades('Add increase and decrease font size controls', SOURCE)[0]?.id === 'font-size-controls');
+  check('high contrast request matches accessibility patch', matchLocalUpgrades('Add high contrast mode', SOURCE)[0]?.id === 'high-contrast-mode');
+  check('focus mode request matches reading mode patch', matchLocalUpgrades('Add distraction free reading mode', SOURCE)[0]?.id === 'reading-focus-mode');
+  check('sticky navigation request matches sticky helper patch', matchLocalUpgrades('Make the navigation sticky', SOURCE)[0]?.id === 'sticky-elements');
+  check('scroll reveal request matches reveal animation patch', matchLocalUpgrades('Add scroll reveal animations', SOURCE)[0]?.id === 'scroll-reveal');
+  check('native share request matches share patch', matchLocalUpgrades('Add a native share button', SOURCE)[0]?.id === 'native-share');
+  check('bookmark request matches local bookmark patch', matchLocalUpgrades('Add save for later bookmarks', SOURCE)[0]?.id === 'local-bookmarks');
+
   check('unknown requests are not guessed', matchLocalUpgrades('Invent a custom blockchain-powered holographic AI editor', SOURCE).length === 0);
   const withToast = SOURCE + '<div id="artx-toast-region"></div>';
   check('already installed feature is excluded', !matchLocalUpgrades('Add toast notification', withToast).some((item) => item.id === 'toast-center'));
