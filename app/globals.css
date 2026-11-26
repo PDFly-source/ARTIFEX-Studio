@@ -468,3 +468,31 @@
   .artifex-library article,
   .artifex-library [data-artifact-card] { transition: none; }
 }
+
+
+/* Phase 6I — Gift Studio premium hierarchy and mobile ergonomics */
+.artifex-gifts { min-width:0; }
+.artifex-gifts > section:first-of-type {
+  background:radial-gradient(circle at 92% 4%,color-mix(in srgb,var(--accent-primary) 12%,transparent),transparent 38%),linear-gradient(145deg,color-mix(in srgb,var(--bg-surface) 96%,var(--accent-primary)),var(--bg-surface));
+  box-shadow:var(--shadow-soft);
+}
+.artifex-gifts [class*="grid"] > article,
+.artifex-gifts [class*="grid"] > button { min-width:0; transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease; }
+.artifex-gifts article:hover,
+.artifex-gifts [class*="grid"] > button:hover { border-color:color-mix(in srgb,var(--accent-primary) 45%,var(--border-subtle)); box-shadow:var(--shadow-soft); }
+.artifex-gifts input:not([type="checkbox"]):not([type="file"]),
+.artifex-gifts select { min-height:44px; border-radius:.85rem; }
+.artifex-gifts button { touch-action:manipulation; }
+.artifex-gifts button:focus-visible,
+.artifex-gifts input:focus-visible,
+.artifex-gifts select:focus-visible { outline:2px solid var(--accent-primary); outline-offset:2px; }
+.artifex-gifts h1,.artifex-gifts h2,.artifex-gifts h3 { text-wrap:balance; }
+@media (max-width:640px) {
+ .artifex-gifts { padding-bottom:1rem; }
+ .artifex-gifts > section:first-of-type { border-radius:1.2rem; padding:1rem; }
+ .artifex-gifts [class*="grid"] { min-width:0; }
+ .artifex-gifts article { border-radius:1rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+ .artifex-gifts * { scroll-behavior:auto !important; transition-duration:.01ms !important; }
+}
