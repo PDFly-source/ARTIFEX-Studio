@@ -95,7 +95,7 @@ window.artxToast=function(message,type){var item=document.createElement('div');i
     title: 'Live character counter',
     description: 'Adds a live counter to the first textarea that has a maxlength attribute.',
     benefit: 'Users can see remaining characters while writing.',
-    keywords: ['character counter', 'text counter', 'count characters', 'remaining characters', 'textarea counter', 'word limit'],
+    keywords: ['character counter', 'character count', 'remaining character count', 'text counter', 'count characters', 'remaining characters', 'textarea counter', 'word limit'],
     conflicts: ['An existing counter on the same textarea may be duplicated.'],
     present: (s) => /artx-character-count/.test(s),
     build: () => `<style>.artx-character-count{display:block;margin-top:5px;font:12px system-ui;opacity:.7}.artx-character-count[data-limit="true"]{color:#b91c1c;opacity:1}</style>
