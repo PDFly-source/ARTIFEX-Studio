@@ -1056,7 +1056,7 @@ export function WorkspaceShell() {
 
                 {screen === 'trash' && <TrashView trash={trash} />}
 
-                {(screen === 'gifts' || screen === 'templates') &&
+                {screen === 'gifts' &&
                   (giftMode === 'personalize' && activeGiftProject ? (
                     <GiftPersonalizer
                       key={activeGiftProject.id}
