@@ -14,6 +14,7 @@ import {
   FileCode2,
   FolderKanban,
   Gift,
+  LayoutTemplate,
   HardDrive,
   Heart,
   History,
@@ -60,6 +61,8 @@ import {
 import { GiftPersonalizer } from '@/components/gift/GiftPersonalizer';
 import { GiftShareModal } from '@/components/gift/GiftShareModal';
 import { GiftStudioView } from '@/components/gift/GiftStudioView';
+import { TemplateVaultView } from '@/components/templates/TemplateVaultView';
+import type { QuickStartTemplate } from '@/lib/utils/quickStartTemplates';
 import { VersionHistoryView } from '@/components/versions/VersionHistoryView';
 import { usePWA } from '@/hooks/usePWA';
 import { withBasePath } from '@/lib/basePath';
@@ -385,6 +388,22 @@ export function WorkspaceShell() {
     }
   }, []);
 
+  const handleUseArtifactTemplate = useCallback(async (template: QuickStartTemplate) => {
+    try {
+      const artifact = await createArtifact({
+        title: template.name,
+        description: template.description,
+        source: template.source,
+        collectionId: null,
+        tags: ['template', template.category.toLowerCase()],
+        kind: 'import',
+      });
+      handleOpenInStudio(artifact);
+    } catch {
+      toast.error('Could not create an artifact from this template.');
+    }
+  }, [handleOpenInStudio]);
+
   const handleCreateGift = useCallback((templateId: GiftTemplateId) => {
     setActiveGiftProject(createEmptyGiftProject(templateId));
     setGiftMode('personalize');
@@ -524,6 +543,7 @@ export function WorkspaceShell() {
     icon: React.ComponentType<{ className?: string }>;
     count?: number;
   }> = [
+    { id: 'templates', label: 'Template Vault', icon: LayoutTemplate },
     { id: 'tags', label: 'Tags', icon: Tag, count: tags.length },
     { id: 'multidevice', label: 'Multi-Device Lab', icon: MonitorSmartphone },
     { id: 'inspectors', label: 'Inspectors', icon: Wrench },
@@ -859,6 +879,14 @@ export function WorkspaceShell() {
                     onOpenInStudio={handleOpenInStudio}
                     onOpenDetail={handleOpenDetail}
                     onExportBackup={handleExportWorkspaceQuick}
+                    onOpenGlobalSearch={() => setCommandPaletteOpen(true)}
+                  />
+                )}
+
+                {screen === 'templates' && (
+                  <TemplateVaultView
+                    onUseArtifact={handleUseArtifactTemplate}
+                    onUseGift={handleCreateGift}
                   />
                 )}
 
@@ -1043,6 +1071,7 @@ export function WorkspaceShell() {
                     />
                   ) : (
                     <GiftStudioView
+                      focusTemplateVault={screen === 'templates'}
                       onCreate={handleCreateGift}
                       onEdit={handleEditGift}
                       onShare={(project) => setGiftShareProject(project)}

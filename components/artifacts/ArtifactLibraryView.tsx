@@ -231,7 +231,7 @@ export function ArtifactLibraryView({
               type="button"
               onClick={() => setViewMode('list')}
               aria-label="List view"
-              className={`flex h-8 w-8 items-center justify-center rounded-md cursor-pointer ${
+              className={`flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer ${
                 viewMode === 'list'
                   ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)]'
