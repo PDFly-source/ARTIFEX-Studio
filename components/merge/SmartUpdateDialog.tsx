@@ -69,18 +69,24 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
   const composed = partialPatch.ok ? partialPatch.merged : artifact.source;
 
   const guard = useMemo(
-    () => (plan.ok ? runStaticGuard(artifact.source, composed) : null),
-    [plan, artifact.source, composed]
+    () => (plan.ok && partialPatch.ok ? runStaticGuard(artifact.source, composed) : null),
+    [plan.ok, partialPatch.ok, artifact.source, composed]
   );
 
-  const validation = useMemo(\n    () => (plan.ok && partialPatch.ok ? validateMerge({ ...plan, merged: composed }) : { ok: false, problems: [partialPatch.reason || 'No valid patch is selected.'] }),\n    [plan, partialPatch, composed]\n  );
+  const validation = useMemo(
+    () =>
+      plan.ok && partialPatch.ok
+        ? validateMerge({ ...plan, merged: composed })
+        : { ok: false, problems: [partialPatch.reason || 'No valid patch is selected.'] },
+    [plan, partialPatch, composed]
+  );
   const dependencyMap = useMemo(
-    () => (plan.ok ? analyzeArtifactDependencies(artifact.source, snippet) : null),
-    [plan.ok, artifact.source, snippet]
+    () => (plan.ok && partialPatch.ok ? analyzeArtifactDependencies(artifact.source, snippet) : null),
+    [plan.ok, partialPatch.ok, artifact.source, snippet]
   );
   const diff = useMemo(
-    () => (plan.ok ? computeSideBySideDiff(artifact.source, composed) : null),
-    [plan, artifact.source, composed]
+    () => (plan.ok && partialPatch.ok ? computeSideBySideDiff(artifact.source, composed) : null),
+    [plan.ok, partialPatch.ok, artifact.source, composed]
   );
 
   const reset = () => {
