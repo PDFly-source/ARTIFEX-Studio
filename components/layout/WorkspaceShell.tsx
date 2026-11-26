@@ -676,7 +676,7 @@ export function WorkspaceShell() {
               handleUpdateSettings({ sidebarCollapsed: !sidebarCollapsed })
             }
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] mx-auto lg:mx-0 cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] mx-auto lg:mx-0 cursor-pointer"
           >
             {sidebarCollapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -770,7 +770,7 @@ export function WorkspaceShell() {
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
-              className="flex h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               aria-label="Open command palette"
             >
               <Command className="h-3.5 w-3.5" />
@@ -787,7 +787,7 @@ export function WorkspaceShell() {
               }
               aria-label="Toggle dark or light theme"
               title="Toggle theme"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {resolvedDark ? (
                 <Sun className="h-4 w-4" />
