@@ -468,3 +468,87 @@
   .artifex-library article,
   .artifex-library [data-artifact-card] { transition: none; }
 }
+
+
+/* Phase 6E–6F — Favorites, Collections, History and Recovery polish */
+.artifex-collections,
+.artifex-versions,
+.artifex-backups,
+.artifex-library { min-width: 0; }
+.artifex-collections h1,
+.artifex-versions h1,
+.artifex-backups h1,
+.artifex-library h1 {
+  font-weight: 780;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.artifex-collections > div,
+.artifex-versions > div,
+.artifex-backups > div {
+  min-width: 0;
+}
+.artifex-collections .artifex-panel,
+.artifex-versions .artifex-panel,
+.artifex-backups .artifex-panel,
+.artifex-collections [class*="rounded-xl"],
+.artifex-versions [class*="rounded-xl"],
+.artifex-backups [class*="rounded-xl"] {
+  border-color: var(--border-subtle);
+}
+.artifex-collections input:not([type="checkbox"]),
+.artifex-collections select,
+.artifex-versions input:not([type="checkbox"]),
+.artifex-backups input:not([type="file"]),
+.artifex-backups select {
+  min-height: 42px;
+  border-radius: .8rem;
+}
+.artifex-collections button,
+.artifex-versions button,
+.artifex-backups button,
+.artifex-library button { touch-action: manipulation; }
+.artifex-versions [role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: .6rem;
+}
+.artifex-versions [role="tab"] {
+  min-height: 40px;
+  border-radius: .75rem;
+  padding-inline: .85rem;
+}
+.artifex-backups table { border-collapse: separate; border-spacing: 0; }
+.artifex-backups thead th {
+  color: var(--text-secondary);
+  font-size: .7rem;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.artifex-backups tbody tr:hover { background: color-mix(in srgb, var(--accent-primary) 5%, transparent); }
+.artifex-collections button:focus-visible,
+.artifex-versions button:focus-visible,
+.artifex-backups button:focus-visible,
+.artifex-library button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .artifex-collections,
+  .artifex-versions,
+  .artifex-backups,
+  .artifex-library { padding-bottom: 1rem; }
+  .artifex-collections [class*="grid"],
+  .artifex-versions [class*="grid"],
+  .artifex-backups [class*="grid"] { min-width: 0; }
+  .artifex-backups table { min-width: 560px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-collections *,
+  .artifex-versions *,
+  .artifex-backups *,
+  .artifex-library * { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
