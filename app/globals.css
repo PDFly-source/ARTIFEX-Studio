@@ -369,3 +369,46 @@
   .artifex-library .text-\[11px\] { font-size: 12px; }
   .artifex-topbar { gap: .4rem; padding-inline: .5rem; }
 }
+
+
+/* Phase 6 — Gift Studio and unified vault polish */
+.artifex-gifts {
+  --gift-radius: 1.2rem;
+  min-width: 0;
+}
+.artifex-gifts section,
+.artifex-gifts article {
+  border-color: var(--border-subtle);
+}
+.artifex-gifts section[aria-label="Gift collections"] {
+  border-radius: var(--gift-radius);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--bg-surface) 94%, var(--accent-primary)), var(--bg-surface));
+  box-shadow: var(--shadow-soft);
+}
+.artifex-gifts article {
+  border-radius: var(--gift-radius);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.artifex-gifts article:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 38%, var(--border-subtle));
+  box-shadow: var(--shadow-elevated);
+}
+.artifex-gifts input:not([type="checkbox"]),
+.artifex-gifts select {
+  min-height: 42px;
+  border-radius: .85rem;
+}
+.artifex-gifts button { touch-action: manipulation; }
+.artifex-gifts [aria-label="Gift collections"] button {
+  min-height: 40px;
+}
+@media (max-width: 640px) {
+  .artifex-gifts { padding-bottom: 1rem; }
+  .artifex-gifts section[aria-label="Gift collections"] { padding: 1rem; }
+  .artifex-gifts article { border-radius: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-gifts article { transition: none; }
+}
