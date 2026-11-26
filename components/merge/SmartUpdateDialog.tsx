@@ -18,6 +18,7 @@ import { runStaticGuard } from '@/lib/safety/guard';
 import { runSmokeTest, type SmokeResult } from '@/lib/safety/smoke';
 import { createCheckpoint } from '@/lib/safety/checkpoints';
 import { UpgradeAssistantPanel } from '@/components/merge/UpgradeAssistantPanel';
+import { analyzeArtifactDependencies } from '@/lib/evolution/dependencyMapper';
 
 const MODES: Array<{ id: MergeTargetMode; label: string }> = [
   { id: 'append', label: 'Append to end of body' },
@@ -72,6 +73,10 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
   );
 
   const validation = useMemo(() => (plan.ok ? validateMerge(plan) : { ok: false, problems: [] }), [plan]);
+  const dependencyMap = useMemo(
+    () => (plan.ok ? analyzeArtifactDependencies(artifact.source, snippet) : null),
+    [plan.ok, artifact.source, snippet]
+  );
   const diff = useMemo(
     () => (plan.ok ? computeSideBySideDiff(artifact.source, composed) : null),
     [plan, artifact.source, composed]
@@ -250,6 +255,39 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
                 </div>
               ))}
             </div>
+
+            {dependencyMap && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">Artifact Dependency Map</p>
+                    <p className="mt-0.5 text-[var(--text-secondary)]">Static source analysis · possible impact, not a runtime guarantee</p>
+                  </div>
+                  <div className="flex gap-2 font-mono text-[10px]">
+                    <span className="text-[var(--status-error)]">{dependencyMap.summary.high} high</span>
+                    <span className="text-[var(--status-warning)]">{dependencyMap.summary.medium} review</span>
+                    <span className="text-[var(--status-success)]">{dependencyMap.summary.low} low</span>
+                  </div>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {dependencyMap.findings.map((finding) => (
+                    <div key={finding.id} className="rounded-md border border-[var(--border-subtle)] p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">{finding.title}</span>
+                        <span className={finding.impact === 'high' ? 'text-[var(--status-error)]' : finding.impact === 'medium' ? 'text-[var(--status-warning)]' : 'text-[var(--status-success)]'}>{finding.impact.toUpperCase()}</span>
+                      </div>
+                      <p className="mt-1 text-[var(--text-secondary)]">{finding.detail}</p>
+                      <p className="mt-1 break-all font-mono text-[10px]">{finding.evidence}</p>
+                    </div>
+                  ))}
+                </div>
+                {(dependencyMap.touchedIds.length > 0 || dependencyMap.touchedClasses.length > 0) && (
+                  <p className="mt-2 text-[10px] text-[var(--text-secondary)]">
+                    Existing targets: {[...dependencyMap.touchedIds.map((id) => '#' + id), ...dependencyMap.touchedClasses.map((name) => '.' + name)].join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2 text-xs">
               <p className="font-semibold">Include in this merge</p>
