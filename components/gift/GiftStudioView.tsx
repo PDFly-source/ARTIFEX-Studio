@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CalendarHeart,
@@ -92,7 +92,9 @@ export function GiftStudioView({
   onEdit,
   onShare,
   onOpenInStudio,
+  focusTemplateVault = false,
 }: {
+  focusTemplateVault?: boolean;
   onCreate: (templateId: GiftTemplateId) => void;
   onEdit: (project: GiftProject) => void;
   onShare: (project: GiftProject) => void;
@@ -119,6 +121,13 @@ export function GiftStudioView({
   const recentRef = useRef<HTMLDivElement | null>(null);
   const exportsRef = useRef<HTMLDivElement | null>(null);
   const vaultRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (focusTemplateVault) {
+      const frame = window.requestAnimationFrame(() => vaultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, [focusTemplateVault]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
