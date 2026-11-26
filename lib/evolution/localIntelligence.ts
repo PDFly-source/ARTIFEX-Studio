@@ -489,6 +489,16 @@ const SYNONYMS: Record<string, string[]> = {
   image: ['image lightbox', 'image zoom'],
   photo: ['image lightbox', 'image zoom'],
   time: ['reading time', 'read time'],
+  csv: ['export table csv', 'download csv', 'spreadsheet export'],
+  code: ['copy code', 'copy code block', 'copy snippets'],
+  lekha: ['word count', 'text size'],
+  dangor: ['larger text', 'increase font'],
+  contrast: ['high contrast', 'accessibility contrast'],
+  focus: ['focus mode', 'reading mode'],
+  sticky: ['sticky header', 'sticky navigation'],
+  animation: ['scroll reveal', 'reveal on scroll'],
+  share: ['native share', 'share button'],
+  bookmark: ['save for later', 'reading list'],
 };
 
 function expandIntent(value: string): string {
