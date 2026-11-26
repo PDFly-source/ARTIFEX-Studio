@@ -166,7 +166,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
       maxWidth="max-w-4xl"
     >
       <div className="space-y-4">
-        <UpgradeAssistantPanel source={artifact.source} onSnippetGenerated={(nextSnippet, nextDescription) => {
+        <UpgradeAssistantPanel source={artifact.source} snippet={snippet} onSnippetGenerated={(nextSnippet, nextDescription) => {
           setSnippet(nextSnippet);
           setDescription(nextDescription);
           setSmoke(null);
