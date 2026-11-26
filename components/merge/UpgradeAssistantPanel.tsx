@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button, Textarea } from '@/components/shared/ui';
 import { suggestRecipes } from '@/lib/evolution/recipes';
 import { getLocalUpgradeCatalog, matchLocalUpgrades } from '@/lib/evolution/localIntelligence';
+import { analyzeArtifactSource } from '@/lib/evolution/analyzeArtifact';
 
 interface UpgradeAssistantPanelProps {
   source: string;
@@ -23,6 +24,7 @@ export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAss
   const [searched, setSearched] = useState(false);
   const recipes = useMemo(() => suggestRecipes(source, 10), [source]);
   const localCatalog = useMemo(() => getLocalUpgradeCatalog(source), [source]);
+  const analysis = useMemo(() => analyzeArtifactSource(source), [source]);
 
   const findLocalFeature = () => {
     if (!prompt.trim()) {
@@ -102,6 +104,48 @@ export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAss
         )}
       </div>
 
+
+      <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold">Artifact source analysis</p>
+          <span className="text-[10px] text-[var(--text-secondary)]">Local · read-only</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            ['Lines', analysis.stats.lines],
+            ['Scripts', analysis.stats.scripts],
+            ['External refs', analysis.stats.externalDependencies],
+            ['Duplicate IDs', analysis.stats.duplicateIdCount],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-md bg-[var(--bg-hover)] p-2">
+              <span className="block text-sm font-semibold">{value}</span>
+              <span className="text-[10px] text-[var(--text-secondary)]">{label}</span>
+            </div>
+          ))}
+        </div>
+        {analysis.detectedCapabilities.length > 0 && (
+          <div>
+            <p className="mb-1 text-[10px] font-semibold">Detected existing capabilities</p>
+            <div className="flex flex-wrap gap-1">
+              {analysis.detectedCapabilities.map((name) => (
+                <span key={name} className="rounded-full border border-[var(--border-subtle)] px-2 py-1 text-[10px]">{name}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        {analysis.findings.map((finding) => (
+          <div key={finding.id} className="flex gap-2 text-[10px]">
+            <span className={finding.level === 'error' ? 'text-red-500' : finding.level === 'warning' ? 'text-amber-600' : 'text-[var(--text-secondary)]'}>
+              {finding.level === 'error' ? '●' : finding.level === 'warning' ? '▲' : 'ⓘ'}
+            </span>
+            <div>
+              <p className="font-semibold">{finding.title}{typeof finding.count === 'number' ? ' (' + finding.count + ')' : ''}</p>
+              <p className="text-[var(--text-secondary)]">{finding.detail}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-semibold">Local feature library</p>
@@ -120,7 +164,7 @@ export function UpgradeAssistantPanel({ source, onSnippetGenerated }: UpgradeAss
       </div>
 
       <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
-        Local Intelligence does not generate arbitrary code like a large language model. It understands supported requests through offline intent matching and builds known feature patches locally. Unknown requests are not guessed. Every patch remains a proposal and must pass the existing merge preview, safety checks and your approval before the artifact changes.
+        Local Intelligence does not generate arbitrary code like a large language model. It understands supported requests through offline intent matching and builds known feature patches locally. Synonym matching and a read-only source analyzer help identify existing capabilities and common integration risks. Unknown requests are not guessed. Every patch remains a proposal and must pass the existing merge preview, safety checks and your approval before the artifact changes.
       </p>
     </section>
   );
