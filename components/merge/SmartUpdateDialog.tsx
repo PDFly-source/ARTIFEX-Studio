@@ -81,7 +81,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     [plan, partialPatch, composed]
   );
   const dependencyMap = useMemo(
-    () => (plan.ok && partialPatch.ok ? analyzeArtifactDependencies(artifact.source, snippet) : null),
+    () => (plan.ok && partialPatch.ok ? analyzeArtifactDependencies(artifact.source, partialPatch.operations.map((operation) => operation.preview).join('\n')) : null),
     [plan.ok, partialPatch.ok, artifact.source, snippet]
   );
   const diff = useMemo(
