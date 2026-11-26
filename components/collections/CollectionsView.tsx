@@ -139,7 +139,7 @@ export function CollectionsView({
   return (
     <div className="space-y-8">
       {/* Manual Collections */}
-      <div className="space-y-4">
+      <div className="artifex-collections space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
