@@ -10,6 +10,18 @@ import {
 
 export type MergeTargetMode = 'append' | 'before' | 'after' | 'inside' | 'replace';
 
+export interface Edit {
+  from: number;
+  to: number;
+  insert: string;
+}
+
+export interface MergeSelection {
+  html: boolean;
+  css: boolean;
+  js: boolean;
+}
+
 export interface MergeOptions {
   target?: { mode: MergeTargetMode; selector?: string };
   /** Wraps incoming CSS in a namespace when it would otherwise leak. */
@@ -35,7 +47,9 @@ export interface MergePlan {
     namespacePrefix?: string;
     mapping: Array<{ from: string; to: string }>;
   };
-  js: { snippet: string; collisions: ScriptCollision[] };
+  js: { snippet: string; collisions: ScriptCollision[]; dependencies: string[] };
+  /** Individually selectable edits, so a merge can be accepted in parts. */
+  edits: { html: Edit | null; css: Edit | null; js: Edit | null };
   placeholders: PlaceholderDecision[];
   idCollisions: IdCollision[];
   idRenames: Array<{ from: string; to: string }>;
@@ -54,7 +68,8 @@ const EMPTY_PLAN = (original: string, snippet: string): MergePlan => ({
   ok: false,
   html: { mode: 'append', snippet: '', offset: 0, notes: [] },
   css: { snippet: '', collisions: [], mapping: [] },
-  js: { snippet: '', collisions: [] },
+  js: { snippet: '', collisions: [], dependencies: [] },
+  edits: { html: null, css: null, js: null },
   placeholders: [],
   idCollisions: [],
   idRenames: [],
@@ -147,8 +162,10 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
   plan.css.collisions = detectCssCollisions(cssAnalysisOriginal, cssAnalysisIncoming);
 
   let cssToInsert = incomingCss;
+  // Namespacing is opt-out rather than opt-in: a real collision is a reason to
+  // scope the new rules, and the plan says when that happened.
   const needsNamespace =
-    options.namespaceClasses === true &&
+    options.namespaceClasses !== false &&
     (plan.css.collisions.some((collision) => collision.kind === 'broad-selector') ||
       plan.css.collisions.some((collision) => collision.kind === 'selector'));
   if (needsNamespace && cssToInsert) {
@@ -157,6 +174,9 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
     cssToInsert = scoped.css;
     plan.css.namespacePrefix = prefix;
     plan.css.mapping = scoped.mapping;
+    plan.warnings.push(
+      `New rules were scoped under .${prefix} because they collide with existing selectors. You can turn scoping off before accepting.`
+    );
   }
   plan.css.snippet = cssToInsert;
 
@@ -214,8 +234,12 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
   }
 
   // Build the merged document from the end so offsets stay valid.
-  type Edit = { from: number; to: number; insert: string };
   const edits: Edit[] = [];
+  const recorded: { html: Edit | null; css: Edit | null; js: Edit | null } = {
+    html: null,
+    css: null,
+    js: null,
+  };
 
   if (htmlFragment) {
     if (mode === 'replace' && options.target?.selector) {
@@ -224,6 +248,7 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
     } else {
       edits.push({ from: offset, to: offset, insert: `\n${htmlFragment}\n` });
     }
+    recorded.html = edits[edits.length - 1];
   }
 
   if (cssToInsert) {
@@ -236,6 +261,7 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
       plan.warnings.push('No <head> found, so the new styles are placed at the top of the document.');
       edits.push({ from: 0, to: 0, insert: `<style>\n${cssToInsert}\n</style>\n` });
     }
+    recorded.css = edits[edits.length - 1];
   }
 
   if (jsToInsert) {
@@ -247,6 +273,47 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
     } else {
       edits.push({ from: original.length, to: original.length, insert: `\n<script>\n${jsToInsert}\n</script>\n` });
     }
+    recorded.js = edits[edits.length - 1];
+  }
+
+  // Static dependency signals. These are heuristics: they flag a likely gap,
+  // they do not prove the snippet runs.
+  const dependencies: string[] = [];
+  if (jsToInsert) {
+    const mergedIds = new Set(
+      parseDocument(`${original}${htmlFragment}`)
+        .elements.map((element) => element.id)
+        .filter((id): id is string => Boolean(id))
+    );
+    const mergedClasses = new Set(
+      parseDocument(`${original}${htmlFragment}`)
+        .elements.flatMap((element) => element.classes)
+    );
+    for (const match of jsToInsert.matchAll(/getElementById\(\s*['"]([^'"]+)['"]/g)) {
+      if (!mergedIds.has(match[1])) {
+        dependencies.push(`The snippet calls getElementById('${match[1]}') but no element with that id exists.`);
+      }
+    }
+    for (const match of jsToInsert.matchAll(/querySelector\(\s*['"]#([A-Za-z][\w-]*)['"]/g)) {
+      if (!mergedIds.has(match[1])) {
+        dependencies.push(`The snippet queries #${match[1]}, which is not in the merged document.`);
+      }
+    }
+    for (const match of jsToInsert.matchAll(/querySelector(?:All)?\(\s*['"]\.([A-Za-z][\w-]*)['"]/g)) {
+      if (!mergedClasses.has(match[1])) {
+        dependencies.push(`The snippet queries .${match[1]}, which no element in the merged document uses.`);
+      }
+    }
+    if (/DOMContentLoaded/.test(jsToInsert) && /DOMContentLoaded/.test(originalScript)) {
+      dependencies.push('Both the artifact and the snippet register DOMContentLoaded handlers; check the run order.');
+    }
+    if (/\b(import|export)\s/.test(jsToInsert) || /\brequire\(/.test(jsToInsert)) {
+      dependencies.push('The snippet uses module syntax, which does not run inside a classic script tag.');
+    }
+  }
+  plan.js.dependencies = dependencies;
+  if (dependencies.length) {
+    plan.warnings.push('Static checks only: review these before accepting, then verify in the preview.');
   }
 
   // Dependency and quality warnings that parsing alone cannot settle.
@@ -266,6 +333,7 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
 
   plan.ok = true;
   plan.html = { mode, snippet: htmlFragment, offset, targetPath, notes: plan.html.notes };
+  plan.edits = recorded;
   plan.merged = merged;
   plan.summary = {
     originalBytes: original.length,
@@ -279,6 +347,24 @@ export function buildMergePlan(original: string, snippet: string, options: Merge
 }
 
 /** Static checks that must pass before a merge is offered for acceptance. */
+/**
+ * Builds the merged document from only the parts the user accepted. Every edit
+ * is a single-range replacement against the original source, so accepting a
+ * subset never disturbs the parts that were rejected.
+ */
+export function composeMerge(original: string, plan: MergePlan, selection: MergeSelection): string {
+  const chosen: Edit[] = [];
+  if (selection.html && plan.edits.html) chosen.push(plan.edits.html);
+  if (selection.css && plan.edits.css) chosen.push(plan.edits.css);
+  if (selection.js && plan.edits.js) chosen.push(plan.edits.js);
+  return chosen
+    .sort((a, b) => b.from - a.from)
+    .reduce(
+      (source, edit) => `${source.slice(0, edit.from)}${edit.insert}${source.slice(edit.to)}`,
+      original
+    );
+}
+
 export function validateMerge(plan: MergePlan): { ok: boolean; problems: string[] } {
   const problems: string[] = [];
   if (!plan.ok) problems.push(plan.blockedReason ?? 'The merge could not be planned.');

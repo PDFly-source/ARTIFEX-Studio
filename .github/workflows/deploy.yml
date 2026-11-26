@@ -36,6 +36,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit tests
+        # Node-only suites: no browser, so they run on every push.
+        run: npm run test:ci
+
       - name: Build production static export
         # basePath is derived in next.config.ts from NODE_ENV; setting it here
         # keeps the project-site sub-path explicit for the deployment.

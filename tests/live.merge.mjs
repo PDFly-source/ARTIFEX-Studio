@@ -156,6 +156,14 @@ try {
   check('plan summary rendered', /Added lines/i.test(planText));
   check('diff rendered', planText.includes('+ ') || planText.includes('artx-promo'));
 
+  check(
+    'partial acceptance controls present',
+    await page.evaluate(() =>
+      Array.from(document.querySelectorAll('input[type="checkbox"]')).length > 0 &&
+      /Include in this merge/i.test(document.body.innerText)
+    )
+  );
+
   console.log('\n== 4. Accept and verify persistence ==');
   check('accept action available', await clickText('Accept merge'));
   await sleep(3500);

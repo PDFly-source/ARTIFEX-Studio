@@ -7,7 +7,7 @@ import { parseCss, detectCssCollisions, namespaceCss } from '@/lib/merge/css';
 import { analyzeScript, detectScriptCollisions } from '@/lib/merge/script';
 import { findPlaceholders, resolvePlaceholders } from '@/lib/merge/placeholders';
 import { detectIdCollisions, applyIdRenames, countIdReferences } from '@/lib/merge/collisions';
-import { buildMergePlan, validateMerge } from '@/lib/merge/plan';
+import { buildMergePlan, composeMerge, validateMerge } from '@/lib/merge/plan';
 
 let passed = 0;
 const failures: string[] = [];
@@ -256,6 +256,64 @@ console.log('\n== H. Edge cases ==');
 
   const cancelled = buildMergePlan(ORIGINAL, '<section>x</section>');
   check('plan is a proposal, not a write', cancelled.merged !== ORIGINAL && ORIGINAL.includes('Original hero copy'));
+}
+
+
+console.log('\n== I. Partial acceptance ==');
+{
+  const snippet = '<section class="promo"><p>Promo</p></section><style>.promo{color:red}</style><script>document.getElementById("promo-btn").onclick = () => {};</script>';
+  const plan = buildMergePlan(ORIGINAL, snippet);
+  check('plan records an html edit', Boolean(plan.edits.html));
+  check('plan records a css edit', Boolean(plan.edits.css));
+  check('plan records a js edit', Boolean(plan.edits.js));
+
+  const htmlOnly = composeMerge(ORIGINAL, plan, { html: true, css: false, js: false });
+  check('html-only merge adds the markup', htmlOnly.includes('Promo'));
+  check('html-only merge leaves styles alone', !htmlOnly.includes('.promo{color:red}'));
+  check('html-only merge leaves script alone', !htmlOnly.includes('promo-btn'));
+
+  const cssOnly = composeMerge(ORIGINAL, plan, { html: false, css: true, js: false });
+  check('css-only merge adds the rule', cssOnly.includes('.promo{color:red}'));
+  check('css-only merge leaves markup alone', !cssOnly.includes('<section class="promo">'));
+
+  const jsOnly = composeMerge(ORIGINAL, plan, { html: false, css: false, js: true });
+  check('js-only merge adds the script', jsOnly.includes('promo-btn'));
+  check('js-only merge keeps the original hero', jsOnly.includes('Original hero copy'));
+
+  const none = composeMerge(ORIGINAL, plan, { html: false, css: false, js: false });
+  check('accepting nothing returns the original untouched', none === ORIGINAL);
+
+  const all = composeMerge(ORIGINAL, plan, { html: true, css: true, js: true });
+  check('accepting everything matches the plan', all === plan.merged);
+}
+
+console.log('\n== J. Static dependency signals ==');
+{
+  const missingId = buildMergePlan(ORIGINAL, '<script>document.getElementById("nope").textContent = "x";</script>');
+  check('missing id reference is reported', missingId.js.dependencies.some((d) => d.includes('#nope') || d.includes('nope')));
+
+  const missingClass = buildMergePlan(ORIGINAL, '<script>document.querySelector(".ghost-class");</script>');
+  check('missing class query is reported', missingClass.js.dependencies.some((d) => d.includes('ghost-class')));
+
+  const moduleSyntax = buildMergePlan(ORIGINAL, '<script>import { x } from "./y.js";</script>');
+  check('module syntax is reported', moduleSyntax.js.dependencies.some((d) => /module syntax/i.test(d)));
+
+  const clean = buildMergePlan(ORIGINAL, '<section class="promo">Clean</section>');
+  check('no dependency noise for plain markup', clean.js.dependencies.length === 0);
+}
+
+console.log('\n== K. Namespace defaults ==');
+{
+  const colliding = '<style>body{background:#111} .card{color:red}</style>';
+  const auto = buildMergePlan(ORIGINAL, colliding);
+  check('colliding rules are scoped by default', Boolean(auto.css.namespacePrefix));
+
+  const optedOut = buildMergePlan(ORIGINAL, colliding, { namespaceClasses: false });
+  check('scoping can be turned off', !optedOut.css.namespacePrefix);
+  check('opted-out css is inserted verbatim', optedOut.css.snippet.includes('.card{color:red}'));
+
+  const clean = buildMergePlan(ORIGINAL, '<style>.brand-new-thing{color:blue}</style>');
+  check('non-colliding rules are not scoped', !clean.css.namespacePrefix);
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

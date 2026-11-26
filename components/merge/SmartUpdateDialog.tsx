@@ -5,7 +5,13 @@ import { AlertTriangle, ArrowRight, Check, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Input, ModalDialog, Textarea } from '@/components/shared/ui';
 import type { Artifact } from '@/types';
-import { buildMergePlan, validateMerge, type MergeTargetMode } from '@/lib/merge/plan';
+import {
+  buildMergePlan,
+  composeMerge,
+  validateMerge,
+  type MergeSelection,
+  type MergeTargetMode,
+} from '@/lib/merge/plan';
 import { computeSideBySideDiff } from '@/lib/utils/diffEngine';
 import { updateArtifact } from '@/lib/storage/workspaceService';
 
@@ -36,6 +42,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
   const [selector, setSelector] = useState('');
   const [namespace, setNamespace] = useState(true);
   const [acceptRenames, setAcceptRenames] = useState(true);
+  const [include, setInclude] = useState<MergeSelection>({ html: true, css: true, js: true });
   const [saving, setSaving] = useState(false);
 
   const plan = useMemo(
@@ -48,10 +55,15 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     [artifact.source, snippet, mode, selector, namespace, acceptRenames]
   );
 
+  const composed = useMemo(
+    () => (plan.ok ? composeMerge(artifact.source, plan, include) : artifact.source),
+    [plan, artifact.source, include]
+  );
+
   const validation = useMemo(() => (plan.ok ? validateMerge(plan) : { ok: false, problems: [] }), [plan]);
   const diff = useMemo(
-    () => (plan.ok ? computeSideBySideDiff(artifact.source, plan.merged) : null),
-    [plan, artifact.source]
+    () => (plan.ok ? computeSideBySideDiff(artifact.source, composed) : null),
+    [plan, artifact.source, composed]
   );
 
   const reset = () => {
@@ -67,7 +79,7 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
     try {
       const { artifact: updated } = await updateArtifact(
         artifact.id,
-        { source: plan.merged },
+        { source: composed },
         { createVersionSnapshot: true, versionKind: 'auto' }
       );
       toast.success(`Merged into "${updated.title}" and recorded a new version.`);
@@ -182,6 +194,37 @@ export function SmartUpdateDialog({ artifact, open, onOpenChange, onApplied }: S
                   <p className="text-xs font-medium">{value}</p>
                 </div>
               ))}
+            </div>
+
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-2 text-xs">
+              <p className="font-semibold">Include in this merge</p>
+              <div className="mt-1 flex flex-wrap gap-3">
+                {([
+                  ['html', 'HTML', Boolean(plan.edits.html)],
+                  ['css', 'CSS', Boolean(plan.edits.css)],
+                  ['js', 'JavaScript', Boolean(plan.edits.js)],
+                ] as const).map(([key, label, available]) => (
+                  <label key={key} className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 accent-[var(--accent-primary)]"
+                      checked={available && include[key]}
+                      disabled={!available}
+                      onChange={(event) =>
+                        setInclude((current) => ({ ...current, [key]: event.target.checked }))
+                      }
+                    />
+                    <span className={available ? '' : 'opacity-50'}>{label}</span>
+                  </label>
+                ))}
+              </div>
+              {plan.js.dependencies.length > 0 && (
+                <ul className="mt-2 space-y-1 text-[var(--text-secondary)]">
+                  {plan.js.dependencies.map((dependency) => (
+                    <li key={dependency}>• {dependency}</li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             {plan.html.targetPath && (
