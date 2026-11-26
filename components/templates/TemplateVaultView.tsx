@@ -3,7 +3,7 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ArrowUpRight, Check, Code2, Eye, FileCode2, Gift, Heart, LayoutGrid,
-  Monitor, Search, Smartphone, Sparkles, Star, Tablet, X, BookmarkPlus
+  Monitor, Search, Smartphone, Sparkles, Star, Tablet, X, BookmarkPlus, ClipboardCheck
 } from 'lucide-react';
 import { Button, Input } from '@/components/shared/ui';
 import { QUICK_START_TEMPLATES } from '@/lib/utils/quickStartTemplates';
@@ -156,7 +156,7 @@ export function TemplateVaultView({
   const savePreset = () => {
     const name = presetName.trim().slice(0, 32);
     if (!name) return;
-    const next: CustomPreset[] = [...presets.filter((preset) => preset.name.toLowerCase() !== name.toLowerCase()), { id: `preset-${Date.now()}`, name, accent: safeAccent, font: customFont, spacing: customSpacing }].slice(-20);
+    const next: CustomPreset[] = [...presets.filter((preset) => preset.name.toLowerCase() !== name.toLowerCase()), { id: `preset-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name, accent: safeAccent, font: customFont, spacing: customSpacing }].slice(-20);
     try { localStorage.setItem(PRESETS_KEY, JSON.stringify(next)); window.dispatchEvent(new Event(PRESETS_EVENT)); } catch {}
   };
 
