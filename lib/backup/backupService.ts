@@ -599,12 +599,29 @@ export async function restoreWorkspaceBackup(
     throw new Error('Backup contains missing or duplicate record IDs. No workspace data was changed.');
   }
   if (
-    data.artifacts.some((item) => !item || typeof item.title !== 'string' || typeof item.source !== 'string') ||
-    data.versions.some((item) => !item || typeof item.artifactId !== 'string' || typeof item.source !== 'string') ||
-    data.collections.some((item) => !item || typeof item.name !== 'string') ||
-    data.tags.some((item) => !item || typeof item.name !== 'string')
+    data.artifacts.some((item) =>
+      !item ||
+      typeof item.title !== 'string' ||
+      typeof item.source !== 'string' ||
+      (item.tags !== undefined && (!Array.isArray(item.tags) || item.tags.some((tag) => typeof tag !== 'string'))) ||
+      (item.collectionId !== undefined && item.collectionId !== null && typeof item.collectionId !== 'string') ||
+      (item.currentVersionId !== undefined && item.currentVersionId !== null && typeof item.currentVersionId !== 'string')
+    ) ||
+    data.versions.some((item) =>
+      !item ||
+      typeof item.artifactId !== 'string' ||
+      typeof item.source !== 'string' ||
+      !Number.isInteger(item.versionNumber) ||
+      item.versionNumber < 1
+    ) ||
+    data.collections.some((item) => !item || typeof item.name !== 'string' || !item.name.trim()) ||
+    data.tags.some((item) => !item || typeof item.name !== 'string' || !item.name.trim())
   ) {
     throw new Error('Backup contains malformed records. No workspace data was changed.');
+  }
+  const collectionIds = new Set(data.collections.map((item) => item.id));
+  if (data.artifacts.some((item) => item.collectionId && !collectionIds.has(item.collectionId))) {
+    throw new Error('Backup contains artifacts linked to missing collections. No workspace data was changed.');
   }
   const actualChecksum = await computeSha256Hex(JSON.stringify(data));
   if (!payload.checksum || payload.checksum !== actualChecksum) {
