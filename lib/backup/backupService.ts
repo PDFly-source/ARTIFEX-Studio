@@ -414,6 +414,22 @@ export async function validateAndPreviewWorkspaceBackup(
   const checksumActual = await computeSha256Hex(JSON.stringify(data));
   const checksumVerified = Boolean(candidate.checksum && candidate.checksum === checksumActual);
 
+  // A checksum mismatch is a hard validation failure. The restore boundary
+  // also verifies it independently, but the preview must never label tampered
+  // or unsigned data as valid and invite the user to continue.
+  if (!checksumVerified) {
+    return emptyPreview(
+      'SHA-256 checksum verification failed. This backup may have been edited, corrupted, or created by an unsupported exporter. No workspace data has been changed.',
+      {
+        ...meta,
+        checksumVerified: false,
+        checksumExpected: candidate.checksum,
+        checksumActual,
+        warnings: ['Restore is blocked because the backup integrity check failed. Export a fresh backup from ARTIFEX Studio.'],
+      }
+    );
+  }
+
   const existingIds = new Set((await db.artifacts.toArray()).map((a) => a.id));
   const duplicateIds = data.artifacts.filter((a) => existingIds.has(a.id)).map((a) => a.id);
 
