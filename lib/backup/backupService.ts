@@ -833,8 +833,51 @@ export function isSafeZipEntryPath(path: string): boolean {
   return true;
 }
 
+export const ZIP_IMPORT_LIMITS = {
+  archiveBytes: 50 * 1024 * 1024,
+  fileCount: 100,
+  singleHtmlBytes: 5 * 1024 * 1024,
+  totalHtmlBytes: 25 * 1024 * 1024,
+} as const;
+
+export function validateZipImportLimits(
+  archiveBytes: number,
+  entries: Array<{ uncompressedSize: number; isHtml: boolean }>
+): void {
+  if (!Number.isFinite(archiveBytes) || archiveBytes < 0 || archiveBytes > ZIP_IMPORT_LIMITS.archiveBytes) {
+    throw new Error('ZIP archive exceeds the 50 MB import limit.');
+  }
+  if (entries.length > ZIP_IMPORT_LIMITS.fileCount) {
+    throw new Error('ZIP archive contains too many files (maximum 100).');
+  }
+  let totalHtmlBytes = 0;
+  for (const entry of entries) {
+    if (!Number.isSafeInteger(entry.uncompressedSize) || entry.uncompressedSize < 0) {
+      throw new Error('ZIP archive contains an entry with invalid size metadata.');
+    }
+    if (!entry.isHtml) continue;
+    if (entry.uncompressedSize > ZIP_IMPORT_LIMITS.singleHtmlBytes) {
+      throw new Error('A HTML file in this ZIP exceeds the 5 MB per-file import limit.');
+    }
+    totalHtmlBytes += entry.uncompressedSize;
+    if (totalHtmlBytes > ZIP_IMPORT_LIMITS.totalHtmlBytes) {
+      throw new Error('HTML content in this ZIP exceeds the 25 MB total import limit.');
+    }
+  }
+}
+
 export async function importZipArchive(file: File): Promise<Artifact[]> {
+  validateZipImportLimits(file.size, []);
   const zip = await JSZip.loadAsync(file);
+  const archiveEntries = Object.values(zip.files).filter((entry) => !entry.dir);
+  validateZipImportLimits(
+    file.size,
+    archiveEntries.map((entry) => ({
+      uncompressedSize:
+        (entry as typeof entry & { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? -1,
+      isHtml: /\\.(html?|xhtml)$/i.test(entry.name),
+    }))
+  );
   const created: Artifact[] = [];
 
   const entries = Object.values(zip.files).filter((entry) => {
