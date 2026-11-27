@@ -43,7 +43,7 @@ async function main() {
   check('rejects Windows drive paths', !isSafeZipEntryPath('C:\\temp\\page.html'));
   check('rejects UNC paths', !isSafeZipEntryPath('\\\\server\\share\\page.html'));
   check('rejects dot path segments', !isSafeZipEntryPath('./page.html'));
-  check('rejects null bytes', !isSafeZipEntryPath('page\\0.html'));
+  check('rejects null bytes', !isSafeZipEntryPath('page\0.html'));
   check('rejects macOS metadata folder', !isSafeZipEntryPath('__MACOSX/._page.html'));
   check('allows ordinary hidden-looking filename', isSafeZipEntryPath('.well-known/page.html'));
 
