@@ -1,16 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10182A"/>
-      <stop offset="100%" stop-color="#0B1020"/>
-    </linearGradient>
-    <linearGradient id="prism" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7657FF"/>
-      <stop offset="100%" stop-color="#28D7E5"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#26334B" stroke-width="6"/>
-  <path d="M256 108L396 368H328L256 232L184 368H116L256 108Z" fill="url(#prism)"/>
-  <path d="M214 316H298L322 368H190L214 316Z" fill="#28D7E5" opacity="0.9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
+<title id="title">ARTIFEX Studio</title>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#03071d"/><stop offset="1" stop-color="#070b24"/></linearGradient>
+ <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08d8ed"/><stop offset=".48" stop-color="#1769ff"/><stop offset="1" stop-color="#a12bff"/></linearGradient>
+ <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#d400ef"/><stop offset=".52" stop-color="#39bfff"/><stop offset="1" stop-color="#00e3d2"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<path d="M250 72c-35 0-58 18-78 52L91 302h83l78-132 77 132h82L310 124c-16-34-31-52-60-52Z" fill="url(#mark)"/>
+<path d="M161 349c-8 27 10 53 39 53 22 0 35-13 48-35l44-76-63-42-68 100Z" fill="#7435ff"/>
+<path d="M278 250l-42-68 45-73c17-27 47-29 67-9l66 109-74 41-29-46-33 46Z" fill="#0878ff" opacity=".96"/>
+<path d="M71 281c39-68 124-111 222-111 65 0 112 16 145 43-45-6-86-3-130 10-66 20-116 58-164 83-34 18-68 22-93 8-12-7-8-20 20-33Z" fill="none" stroke="url(#orbit)" stroke-width="23" stroke-linecap="round"/>
+<path d="M411 54l11 34 34 11-34 11-11 34-11-34-34-11 34-11 11-34Z" fill="#10d8df"/>
+<path d="M190 342h28l-28 25h28M322 342h-28l28 25h-28M267 332l-22 49" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="square" stroke-linejoin="miter"/>
 </svg>
