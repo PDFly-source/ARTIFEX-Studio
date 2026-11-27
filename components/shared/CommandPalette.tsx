@@ -19,6 +19,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Tag,
   Trash2,
@@ -93,6 +94,7 @@ export function CommandPalette({
       { id: 'nav-store', group: 'Navigation', label: 'Storage Manager', subtitle: 'IndexedDB quota and duplicates', icon: HardDrive, onSelect: closeAnd(() => onNavigate('storage')) },
       { id: 'nav-priv', group: 'Navigation', label: 'Privacy Permission Center', subtitle: 'Sandbox script mode and privacy audit', icon: ShieldCheck, onSelect: closeAnd(() => onNavigate('privacy')) },
       { id: 'nav-trash', group: 'Navigation', label: 'Trash & Recovery', subtitle: 'Restore soft-deleted artifacts', icon: Trash2, onSelect: closeAnd(() => onNavigate('trash')) },
+      { id: 'nav-advanced', group: 'Navigation', label: 'Free Advanced Studio', subtitle: 'Offline developer tools and local generators', icon: Sparkles, onSelect: closeAnd(() => onNavigate('advanced')) },
       { id: 'nav-set', group: 'Navigation', label: 'Settings', subtitle: 'Theme, editor preferences, shortcuts', icon: Settings, onSelect: closeAnd(() => onNavigate('settings')) },
     ];
 
