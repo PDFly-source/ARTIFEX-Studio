@@ -879,7 +879,6 @@ export async function importZipArchive(file: File): Promise<Artifact[]> {
       isHtml: /\.(html?|xhtml)$/i.test(entry.name),
     }))
   );
-  const created: Artifact[] = [];
 
   const entries = Object.values(zip.files).filter((entry) => {
     if (entry.dir) return false;
@@ -893,28 +892,29 @@ export async function importZipArchive(file: File): Promise<Artifact[]> {
     throw new Error('No .html files were found inside this ZIP archive.');
   }
 
+  const created: Artifact[] = [];
   const db = getDb();
-  // Import the complete archive atomically: a failure in any entry rolls back
-  // every artifact, version, tag and activity created by this ZIP operation.
+  // Keep every artifact, version, tag and activity from this archive atomic.
   await db.transaction('rw', [db.artifacts, db.versions, db.tags, db.activities], async () => {
     for (const entry of entries) {
       const content = await entry.async('string');
-    if (!content.trim()) continue;
-    const fileName = entry.name.split('/').pop() || 'artifact.html';
-    const baseTitle = fileName.replace(/\.(html?|xhtml)$/i, '').replace(/[-_]+/g, ' ').trim();
-    const docTitleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const title = docTitleMatch?.[1]?.trim() || baseTitle || 'Imported HTML';
+      if (!content.trim()) continue;
+      const fileName = entry.name.split('/').pop() || 'artifact.html';
+      const baseTitle = fileName.replace(/\.(html?|xhtml)$/i, '').replace(/[-_]+/g, ' ').trim();
+      const docTitleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const title = docTitleMatch?.[1]?.trim() || baseTitle || 'Imported HTML';
 
-    const artifact = await createArtifact({
-      title,
-      description: `Imported from ${file.name} (${fileName})`,
-      source: content,
-      collectionId: null,
-      tags: ['zip-import'],
-      kind: 'import',
-    });
-    created.push(artifact);
-  }
+      const artifact = await createArtifact({
+        title,
+        description: `Imported from ${file.name} (${fileName})`,
+        source: content,
+        collectionId: null,
+        tags: ['zip-import'],
+        kind: 'import',
+      });
+      created.push(artifact);
+    }
+  });
 
   return created;
 }
