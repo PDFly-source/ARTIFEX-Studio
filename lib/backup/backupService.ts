@@ -892,22 +892,31 @@ export async function importZipArchive(file: File): Promise<Artifact[]> {
     throw new Error('No .html files were found inside this ZIP archive.');
   }
 
+  // Decompress and parse outside the IndexedDB transaction so browser-native
+  // ZIP promises cannot let the transaction auto-commit while awaiting content.
+  const prepared: Array<{ title: string; fileName: string; source: string }> = [];
+  for (const entry of entries) {
+    const content = await entry.async('string');
+    if (!content.trim()) continue;
+    const fileName = entry.name.split('/').pop() || 'artifact.html';
+    const baseTitle = fileName.replace(/\.(html?|xhtml)$/i, '').replace(/[-_]+/g, ' ').trim();
+    const docTitleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    prepared.push({
+      title: docTitleMatch?.[1]?.trim() || baseTitle || 'Imported HTML',
+      fileName,
+      source: content,
+    });
+  }
+
   const created: Artifact[] = [];
   const db = getDb();
   // Keep every artifact, version, tag and activity from this archive atomic.
   await db.transaction('rw', [db.artifacts, db.versions, db.tags, db.activities], async () => {
-    for (const entry of entries) {
-      const content = await entry.async('string');
-      if (!content.trim()) continue;
-      const fileName = entry.name.split('/').pop() || 'artifact.html';
-      const baseTitle = fileName.replace(/\.(html?|xhtml)$/i, '').replace(/[-_]+/g, ' ').trim();
-      const docTitleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-      const title = docTitleMatch?.[1]?.trim() || baseTitle || 'Imported HTML';
-
+    for (const item of prepared) {
       const artifact = await createArtifact({
-        title,
-        description: `Imported from ${file.name} (${fileName})`,
-        source: content,
+        title: item.title,
+        description: `Imported from ${file.name} (${item.fileName})`,
+        source: item.source,
         collectionId: null,
         tags: ['zip-import'],
         kind: 'import',
