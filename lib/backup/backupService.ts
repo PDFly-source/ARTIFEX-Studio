@@ -875,7 +875,7 @@ export async function importZipArchive(file: File): Promise<Artifact[]> {
     archiveEntries.map((entry) => ({
       uncompressedSize:
         (entry as typeof entry & { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? -1,
-      isHtml: /\\.(html?|xhtml)$/i.test(entry.name),
+      isHtml: /\.(html?|xhtml)$/i.test(entry.name),
     }))
   );
   const created: Artifact[] = [];
