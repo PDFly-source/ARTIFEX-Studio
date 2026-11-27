@@ -572,7 +572,41 @@ export async function restoreWorkspaceBackup(
   if (!payload || payload.schema !== BACKUP_SCHEMA || payload.schemaVersion !== BACKUP_SCHEMA_VERSION || !payload.data) {
     throw new Error('Unsupported or malformed ARTIFEX backup. Validate the backup again before restoring.');
   }
-  const actualChecksum = await computeSha256Hex(JSON.stringify(payload.data));
+  const data = payload.data;
+  if (
+    !Array.isArray(data.artifacts) ||
+    !Array.isArray(data.versions) ||
+    !Array.isArray(data.collections) ||
+    !Array.isArray(data.tags) ||
+    (data.smartRules !== undefined && !Array.isArray(data.smartRules)) ||
+    (data.settings !== undefined && (typeof data.settings !== 'object' || data.settings === null))
+  ) {
+    throw new Error('Backup structure is malformed. No workspace data was changed.');
+  }
+  const hasUniqueIds = (records: unknown[]) => {
+    const ids = records.map((record) =>
+      record && typeof record === 'object' && 'id' in record ? (record as { id?: unknown }).id : undefined
+    );
+    return ids.every((id) => typeof id === 'string' && id.trim().length > 0) && new Set(ids).size === ids.length;
+  };
+  if (
+    !hasUniqueIds(data.artifacts) ||
+    !hasUniqueIds(data.versions) ||
+    !hasUniqueIds(data.collections) ||
+    !hasUniqueIds(data.tags) ||
+    !hasUniqueIds(data.smartRules ?? [])
+  ) {
+    throw new Error('Backup contains missing or duplicate record IDs. No workspace data was changed.');
+  }
+  if (
+    data.artifacts.some((item) => !item || typeof item.title !== 'string' || typeof item.source !== 'string') ||
+    data.versions.some((item) => !item || typeof item.artifactId !== 'string' || typeof item.source !== 'string') ||
+    data.collections.some((item) => !item || typeof item.name !== 'string') ||
+    data.tags.some((item) => !item || typeof item.name !== 'string')
+  ) {
+    throw new Error('Backup contains malformed records. No workspace data was changed.');
+  }
+  const actualChecksum = await computeSha256Hex(JSON.stringify(data));
   if (!payload.checksum || payload.checksum !== actualChecksum) {
     throw new Error('Backup checksum verification failed. No workspace data was changed.');
   }
