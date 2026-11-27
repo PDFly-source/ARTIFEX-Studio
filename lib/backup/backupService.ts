@@ -811,8 +811,9 @@ export async function importHtmlFiles(files: FileList | File[]): Promise<Artifac
       tags: ['imported'],
       kind: 'import',
     });
-    created.push(artifact);
-  }
+      created.push(artifact);
+    }
+  });
 
   return created;
 }
@@ -892,8 +893,12 @@ export async function importZipArchive(file: File): Promise<Artifact[]> {
     throw new Error('No .html files were found inside this ZIP archive.');
   }
 
-  for (const entry of entries) {
-    const content = await entry.async('string');
+  const db = getDb();
+  // Import the complete archive atomically: a failure in any entry rolls back
+  // every artifact, version, tag and activity created by this ZIP operation.
+  await db.transaction('rw', [db.artifacts, db.versions, db.tags, db.activities], async () => {
+    for (const entry of entries) {
+      const content = await entry.async('string');
     if (!content.trim()) continue;
     const fileName = entry.name.split('/').pop() || 'artifact.html';
     const baseTitle = fileName.replace(/\.(html?|xhtml)$/i, '').replace(/[-_]+/g, ' ').trim();
