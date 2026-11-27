@@ -13,7 +13,7 @@
     "test:unit": "esbuild tests/gift.selftest.ts --bundle --platform=node --format=esm --outfile=/tmp/gift.selftest.mjs --log-level=error && node /tmp/gift.selftest.mjs",
     "test:migration": "esbuild tests/db.migration.test.ts --bundle --platform=node --format=esm --outfile=/tmp/db.migration.mjs --log-level=error && node /tmp/db.migration.mjs",
     "test:e2e": "node tests/e2e.gift.mjs",
-    "test": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:merge && npm run test:safety && npm run test:e2e && npm run test:safety && npm run test:e2e:phase2 && npm run test:safety && npm run test:e2e:phase3 && npm run test:safety && npm run test:e2e:phase4 && npm run test:local-upgrade",
+    "test": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:backup-zip && npm run test:merge && npm run test:safety && npm run test:e2e && npm run test:safety && npm run test:e2e:phase2 && npm run test:safety && npm run test:e2e:phase3 && npm run test:safety && npm run test:e2e:phase4 && npm run test:local-upgrade",
     "test:phase2": "esbuild tests/gift.phase2.test.ts --bundle --platform=node --format=esm --outfile=/tmp/gift.phase2.mjs --log-level=error && node /tmp/gift.phase2.mjs",
     "test:e2e:phase2": "node tests/e2e.phase2.mjs",
     "test:phase3": "esbuild tests/gift.phase3.test.ts --bundle --platform=node --format=esm --external:pngjs --external:jsqr --external:qrcode --external:jszip --outfile=node_modules/.cache/gift.phase3.mjs --log-level=error && node node_modules/.cache/gift.phase3.mjs",
@@ -24,7 +24,7 @@
     "test:live:phase4": "GIFT_BASE_URL=https://pdfly-source.github.io/ARTIFEX-Studio/ node tests/e2e.phase4.mjs",
     "test:workspace": "esbuild tests/workspace.phase1.test.ts --bundle --platform=node --format=esm --outfile=/tmp/workspace.phase1.mjs --log-level=error && node /tmp/workspace.phase1.mjs",
     "test:merge": "esbuild tests/merge.engine.test.ts --bundle --platform=node --format=esm --outfile=/tmp/merge.engine.mjs --log-level=error && node /tmp/merge.engine.mjs",
-    "test:ci": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:merge && npm run test:safety && npm run test:evolution && npm run test:local-upgrade && npm run test:safety",
+    "test:ci": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:backup-zip && npm run test:merge && npm run test:safety && npm run test:evolution && npm run test:local-upgrade && npm run test:safety",
     "test:safety": "esbuild tests/safety.guard.test.ts --bundle --platform=node --format=esm --outfile=/tmp/safety.guard.mjs --log-level=error && node /tmp/safety.guard.mjs",
     "test:evolution": "esbuild tests/evolution.test.ts --bundle --platform=node --format=esm --outfile=/tmp/evolution.mjs --log-level=error && node /tmp/evolution.mjs",
     "test:local-upgrade": "esbuild tests/local-intelligence.test.ts --bundle --platform=node --format=esm --outfile=/tmp/local-intelligence.mjs --log-level=error && node /tmp/local-intelligence.mjs && npm run test:artifact-analysis && npm run test:patch-preflight && npm run test:dependency-mapper && npm run test:minimal-patch && npm run test:function-map && npm run test:function-replacement && npm run test:upgrade-guardian",
@@ -34,7 +34,8 @@
     "test:minimal-patch": "esbuild tests/minimal-patch.test.ts --bundle --platform=node --format=esm --outfile=/tmp/minimal-patch.mjs --log-level=error && node /tmp/minimal-patch.mjs",
     "test:function-map": "esbuild tests/function-map.test.ts --bundle --platform=node --format=esm --outfile=/tmp/function-map.mjs --log-level=error && node /tmp/function-map.mjs",
     "test:function-replacement": "esbuild tests/function-replacement.test.ts --bundle --platform=node --format=esm --outfile=/tmp/function-replacement.mjs --log-level=error && node /tmp/function-replacement.mjs",
-    "test:upgrade-guardian": "esbuild tests/upgrade-guardian.test.ts --bundle --platform=node --format=esm --outfile=/tmp/upgrade-guardian.mjs --log-level=error && node /tmp/upgrade-guardian.mjs"
+    "test:upgrade-guardian": "esbuild tests/upgrade-guardian.test.ts --bundle --platform=node --format=esm --outfile=/tmp/upgrade-guardian.mjs --log-level=error && node /tmp/upgrade-guardian.mjs",
+    "test:backup-zip": "esbuild tests/backup.zip-path.test.ts --bundle --platform=node --format=esm --outfile=/tmp/backup.zip-path.mjs --log-level=error && node /tmp/backup.zip-path.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
