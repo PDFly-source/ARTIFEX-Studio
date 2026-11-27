@@ -1,4 +1,5 @@
-import { isSafeZipEntryPath, validateZipImportLimits } from '@/lib/backup/backupService';
+import JSZip from 'jszip';
+import { importZipArchive, isSafeZipEntryPath, validateZipImportLimits } from '@/lib/backup/backupService';
 
 let passed = 0;
 const failures: string[] = [];
@@ -48,6 +49,43 @@ check('rejects total HTML content over 25 MB', rejects(() => validateZipImportLi
 check('rejects missing or invalid size metadata', rejects(() => validateZipImportLimits(1024, [
   { uncompressedSize: -1, isHtml: true },
 ])));
+
+console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
+if (failures.length) {
+  async function checkAsync(name: string, run: () => Promise<boolean>) {
+  try {
+    check(name, await run());
+  } catch {
+    check(name, false);
+  }
+}
+
+function asNamedFile(blob: Blob, name: string): File {
+  Object.defineProperty(blob, 'name', { value: name });
+  return blob as File;
+}
+
+await checkAsync('rejects a corrupted ZIP before touching workspace storage', async () => {
+  const corrupt = asNamedFile(new Blob(['this is not a ZIP archive']), 'corrupt.zip');
+  try {
+    await importZipArchive(corrupt);
+    return false;
+  } catch (error) {
+    return error instanceof Error;
+  }
+});
+
+await checkAsync('rejects a valid ZIP with no HTML entries', async () => {
+  const zip = new JSZip();
+  zip.file('readme.txt', 'not an HTML artifact');
+  const blob = await zip.generateAsync({ type: 'blob' });
+  try {
+    await importZipArchive(asNamedFile(blob, 'no-html.zip'));
+    return false;
+  } catch (error) {
+    return error instanceof Error && error.message.includes('No .html files');
+  }
+});
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
 if (failures.length) {
