@@ -822,8 +822,8 @@ export async function importHtmlFiles(files: FileList | File[]): Promise<Artifac
  * JSZip exposes unsafeOriginalName for entries whose paths were sanitized.
  */
 export function isSafeZipEntryPath(path: string): boolean {
-  if (!path || path.includes("\\0")) return false;
-  const normalized = path.replace(/\\\\/g, '/');
+  if (!path || path.includes(String.fromCharCode(0))) return false;
+  const normalized = path.replace(/\\/g, '/');
   if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized) || normalized.startsWith('//')) {
     return false;
   }
@@ -842,7 +842,7 @@ export async function importZipArchive(file: File): Promise<Artifact[]> {
     const originalName =
       (entry as typeof entry & { unsafeOriginalName?: string }).unsafeOriginalName ?? entry.name;
     if (!isSafeZipEntryPath(originalName)) return false;
-    return /\\.(html?|xhtml)$/i.test(entry.name);
+    return /\.(html?|xhtml)$/i.test(entry.name);
   });
 
   if (entries.length === 0) {
