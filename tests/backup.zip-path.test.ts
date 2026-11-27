@@ -87,7 +87,7 @@ await checkAsync('rejects a valid ZIP with no HTML entries', async () => {
   }
 });
 
-console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
+console.log('\\n' + passed + ' passed, ' + failures.length + ' failed');
 if (failures.length) {
   console.log('Failures: ' + failures.join(', '));
   process.exit(1);
