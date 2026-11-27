@@ -86,6 +86,48 @@ async function main() {
   check('rejected restore writes no artifacts', (await db.artifacts.count()) === 0);
   check('rejected restore writes no versions', (await db.versions.count()) === 0);
 
+  const duplicatePayload = {
+    ...payload,
+    data: {
+      ...payload.data,
+      artifacts: [
+        { id: 'duplicate-id', title: 'First', source: '<p>one</p>', tags: [] },
+        { id: 'duplicate-id', title: 'Second', source: '<p>two</p>', tags: [] },
+      ],
+    },
+  };
+  duplicatePayload.checksum = await computeSha256Hex(JSON.stringify(duplicatePayload.data));
+  const duplicatePreview = await validateAndPreviewWorkspaceBackup(JSON.stringify(duplicatePayload));
+  check('duplicate artifact IDs are surfaced in preview', duplicatePreview.valid && duplicatePreview.internalDuplicateIds?.includes('duplicate-id') === true);
+  let duplicateRejected = false;
+  try {
+    await restoreWorkspaceBackup(duplicatePayload as WorkspaceBackupPayload, { mode: 'merge' });
+  } catch (error) {
+    duplicateRejected = /duplicate record IDs/i.test(String(error));
+  }
+  check('duplicate artifact IDs are rejected at restore boundary', duplicateRejected);
+  check('duplicate-ID rejection writes no artifacts', (await db.artifacts.count()) === 0);
+
+  const orphanPayload = {
+    ...payload,
+    data: {
+      ...payload.data,
+      artifacts: [{ id: 'parent-artifact', title: 'Parent', source: '<p>parent</p>', tags: [] }],
+      versions: [{ id: 'orphan-version', artifactId: 'missing-artifact', source: '<p>old</p>', versionNumber: 1 }],
+    },
+  };
+  orphanPayload.checksum = await computeSha256Hex(JSON.stringify(orphanPayload.data));
+  const orphanPreview = await validateAndPreviewWorkspaceBackup(JSON.stringify(orphanPayload));
+  check('orphan versions are surfaced in preview', orphanPreview.valid && orphanPreview.orphanVersionIds?.includes('orphan-version') === true);
+  let orphanRejected = false;
+  try {
+    await restoreWorkspaceBackup(orphanPayload as WorkspaceBackupPayload, { mode: 'merge' });
+  } catch (error) {
+    orphanRejected = /orphan version records/i.test(String(error));
+  }
+  check('orphan versions are rejected at restore boundary', orphanRejected);
+  check('orphan-version rejection writes no artifacts', (await db.artifacts.count()) === 0);
+
   console.log(`\nBackup checksum tests: ${passed} passed, ${failures.length} failed.`);
   if (failures.length) process.exitCode = 1;
 }
