@@ -395,21 +395,41 @@ export async function createManualSnapshot(
   };
 
   await db.transaction('rw', [db.versions, db.artifacts, db.activities], async () => {
-    await db.versions.add(version);
+    // Re-read inside the transaction so a stale editor cannot overwrite a newer save.
+    const latestArtifact = await db.artifacts.get(artifactId);
+    if (!latestArtifact) throw new Error('Artifact not found.');
+    if (latestArtifact.source !== artifact.source || latestArtifact.currentVersionId !== artifact.currentVersionId) {
+      throw new Error('This artifact changed while the snapshot was being prepared. Reload the latest version and try again.');
+    }
+    const latestVersions = await db.versions
+      .where('artifactId')
+      .equals(artifactId)
+      .sortBy('versionNumber');
+    const latestVersion = latestVersions[latestVersions.length - 1];
+    if (latestVersion && latestVersion.source === source) {
+      throw new Error('Source is unchanged since the latest snapshot.');
+    }
+    const safeVersionNumber = latestVersion ? latestVersion.versionNumber + 1 : 1;
+    const committedVersion: ArtifactVersion = {
+      ...version,
+      versionNumber: safeVersionNumber,
+    };
+    await db.versions.add(committedVersion);
     await db.artifacts.update(artifactId, {
       source,
-      currentVersionId: version.id,
+      currentVersionId: committedVersion.id,
       updatedAt: now,
-      metadata: buildArtifactMetadata(source, artifact.metadata),
+      metadata: buildArtifactMetadata(source, latestArtifact.metadata),
     });
     await db.activities.add({
       id: createId('act'),
       type: 'version',
       artifactId,
-      artifactTitle: artifact.title,
-      summary: `Created version v${nextNum} ("${version.label}") for "${artifact.title}"`,
+      artifactTitle: latestArtifact.title,
+      summary: `Created version v${safeVersionNumber} ("${committedVersion.label}") for "${latestArtifact.title}"`,
       createdAt: now,
     });
+    Object.assign(version, committedVersion);
   });
 
   return version;
