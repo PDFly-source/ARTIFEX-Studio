@@ -811,9 +811,8 @@ export async function importHtmlFiles(files: FileList | File[]): Promise<Artifac
       tags: ['imported'],
       kind: 'import',
     });
-      created.push(artifact);
-    }
-  });
+    created.push(artifact);
+  }
 
   return created;
 }
