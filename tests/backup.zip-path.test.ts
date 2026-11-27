@@ -1,0 +1,34 @@
+import { isSafeZipEntryPath } from '@/lib/backup/backupService';
+
+let passed = 0;
+const failures: string[] = [];
+function check(name: string, condition: boolean) {
+  if (condition) {
+    passed += 1;
+    console.log('  PASS  ' + name);
+  } else {
+    failures.push(name);
+    console.log('  FAIL  ' + name);
+  }
+}
+
+console.log('\n== ZIP path safety ==');
+check('allows a simple HTML filename', isSafeZipEntryPath('page.html'));
+check('allows a nested relative HTML path', isSafeZipEntryPath('collection/page.html'));
+check('allows harmless double dots inside a filename', isSafeZipEntryPath('release..notes.html'));
+check('rejects parent traversal', !isSafeZipEntryPath('../outside.html'));
+check('rejects nested parent traversal', !isSafeZipEntryPath('assets/../../outside.html'));
+check('rejects Windows backslash traversal', !isSafeZipEntryPath('assets\\..\\outside.html'));
+check('rejects Unix absolute paths', !isSafeZipEntryPath('/etc/page.html'));
+check('rejects Windows drive paths', !isSafeZipEntryPath('C:\\temp\\page.html'));
+check('rejects UNC paths', !isSafeZipEntryPath('\\\\server\\share\\page.html'));
+check('rejects dot path segments', !isSafeZipEntryPath('./page.html'));
+check('rejects null bytes', !isSafeZipEntryPath('page\0.html'));
+check('rejects macOS metadata folder', !isSafeZipEntryPath('__MACOSX/._page.html'));
+check('allows ordinary hidden-looking filename', isSafeZipEntryPath('.well-known/page.html'));
+
+console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
+if (failures.length) {
+  console.log('Failures: ' + failures.join(', '));
+  process.exit(1);
+}
