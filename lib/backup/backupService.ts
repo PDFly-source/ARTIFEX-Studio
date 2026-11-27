@@ -567,6 +567,27 @@ export async function restoreWorkspaceBackup(
   const restoreSettings = Boolean(options.restoreSettings);
   const db = getDb();
 
+  // Re-validate at the write boundary: callers must not be able to bypass the
+  // import preview and feed a mutated or ambiguous payload into IndexedDB.
+  if (!payload || payload.schema !== BACKUP_SCHEMA || payload.schemaVersion !== BACKUP_SCHEMA_VERSION || !payload.data) {
+    throw new Error('Unsupported or malformed ARTIFEX backup. Validate the backup again before restoring.');
+  }
+  const actualChecksum = await computeSha256Hex(JSON.stringify(payload.data));
+  if (!payload.checksum || payload.checksum !== actualChecksum) {
+    throw new Error('Backup checksum verification failed. No workspace data was changed.');
+  }
+  const uniqueIds = (ids: string[]) => new Set(ids).size === ids.length;
+  if (!uniqueIds(payload.data.artifacts.map((item) => item.id)) ||
+      !uniqueIds(payload.data.versions.map((item) => item.id)) ||
+      !uniqueIds(payload.data.collections.map((item) => item.id)) ||
+      !uniqueIds((payload.data.smartRules ?? []).map((item) => item.id))) {
+    throw new Error('Backup contains duplicate record IDs. Resolve duplicates and export a clean backup before restoring.');
+  }
+  const artifactIds = new Set(payload.data.artifacts.map((item) => item.id));
+  if (payload.data.versions.some((item) => !artifactIds.has(item.artifactId))) {
+    throw new Error('Backup contains orphan version records. No workspace data was changed.');
+  }
+
   let recoverySnapshotId: string | undefined;
   if (mode === 'replace' && options.createRecoverySnapshot !== false) {
     const snapshot = await createRecoverySnapshot('Before replace restore');
