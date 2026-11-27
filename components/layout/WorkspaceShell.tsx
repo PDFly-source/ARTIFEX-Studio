@@ -28,6 +28,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Tag,
   Trash2,
@@ -35,6 +36,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { AdvancedWorkbench } from '@/components/advanced/AdvancedWorkbench';
 import { ArtifactDetailView } from '@/components/artifacts/ArtifactDetailView';
 import { ArtifactLibraryView } from '@/components/artifacts/ArtifactLibraryView';
 import { BackupRestoreView } from '@/components/backups/BackupRestoreView';
@@ -551,6 +553,7 @@ export function WorkspaceShell() {
     { id: 'storage', label: 'Storage & Dupes', icon: HardDrive },
     { id: 'privacy', label: 'Privacy Center', icon: ShieldCheck },
     { id: 'trash', label: 'Trash', icon: Trash2, count: trash.length },
+    { id: 'advanced', label: 'Free Advanced Studio', icon: Sparkles },
   ];
 
   const navigate = (next: WorkspaceScreen) => {
@@ -882,6 +885,8 @@ export function WorkspaceShell() {
                     onOpenGlobalSearch={() => setCommandPaletteOpen(true)}
                   />
                 )}
+
+                {screen === 'advanced' && <AdvancedWorkbench />}
 
                 {screen === 'templates' && (
                   <TemplateVaultView

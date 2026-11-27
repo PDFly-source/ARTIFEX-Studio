@@ -567,6 +567,78 @@ export async function restoreWorkspaceBackup(
   const restoreSettings = Boolean(options.restoreSettings);
   const db = getDb();
 
+  // Re-validate at the write boundary: callers must not be able to bypass the
+  // import preview and feed a mutated or ambiguous payload into IndexedDB.
+  if (!payload || payload.schema !== BACKUP_SCHEMA || payload.schemaVersion !== BACKUP_SCHEMA_VERSION || !payload.data) {
+    throw new Error('Unsupported or malformed ARTIFEX backup. Validate the backup again before restoring.');
+  }
+  const data = payload.data;
+  if (
+    !Array.isArray(data.artifacts) ||
+    !Array.isArray(data.versions) ||
+    !Array.isArray(data.collections) ||
+    !Array.isArray(data.tags) ||
+    (data.smartRules !== undefined && !Array.isArray(data.smartRules)) ||
+    (data.settings !== undefined && (typeof data.settings !== 'object' || data.settings === null))
+  ) {
+    throw new Error('Backup structure is malformed. No workspace data was changed.');
+  }
+  const hasUniqueIds = (records: unknown[]) => {
+    const ids = records.map((record) =>
+      record && typeof record === 'object' && 'id' in record ? (record as { id?: unknown }).id : undefined
+    );
+    return ids.every((id) => typeof id === 'string' && id.trim().length > 0) && new Set(ids).size === ids.length;
+  };
+  if (
+    !hasUniqueIds(data.artifacts) ||
+    !hasUniqueIds(data.versions) ||
+    !hasUniqueIds(data.collections) ||
+    !hasUniqueIds(data.tags) ||
+    !hasUniqueIds(data.smartRules ?? [])
+  ) {
+    throw new Error('Backup contains missing or duplicate record IDs. No workspace data was changed.');
+  }
+  if (
+    data.artifacts.some((item) =>
+      !item ||
+      typeof item.title !== 'string' ||
+      typeof item.source !== 'string' ||
+      (item.tags !== undefined && (!Array.isArray(item.tags) || item.tags.some((tag) => typeof tag !== 'string'))) ||
+      (item.collectionId !== undefined && item.collectionId !== null && typeof item.collectionId !== 'string') ||
+      (item.currentVersionId !== undefined && item.currentVersionId !== null && typeof item.currentVersionId !== 'string')
+    ) ||
+    data.versions.some((item) =>
+      !item ||
+      typeof item.artifactId !== 'string' ||
+      typeof item.source !== 'string' ||
+      !Number.isInteger(item.versionNumber) ||
+      item.versionNumber < 1
+    ) ||
+    data.collections.some((item) => !item || typeof item.name !== 'string' || !item.name.trim()) ||
+    data.tags.some((item) => !item || typeof item.name !== 'string' || !item.name.trim())
+  ) {
+    throw new Error('Backup contains malformed records. No workspace data was changed.');
+  }
+  const collectionIds = new Set(data.collections.map((item) => item.id));
+  if (data.artifacts.some((item) => item.collectionId && !collectionIds.has(item.collectionId))) {
+    throw new Error('Backup contains artifacts linked to missing collections. No workspace data was changed.');
+  }
+  const actualChecksum = await computeSha256Hex(JSON.stringify(data));
+  if (!payload.checksum || payload.checksum !== actualChecksum) {
+    throw new Error('Backup checksum verification failed. No workspace data was changed.');
+  }
+  const uniqueIds = (ids: string[]) => new Set(ids).size === ids.length;
+  if (!uniqueIds(payload.data.artifacts.map((item) => item.id)) ||
+      !uniqueIds(payload.data.versions.map((item) => item.id)) ||
+      !uniqueIds(payload.data.collections.map((item) => item.id)) ||
+      !uniqueIds((payload.data.smartRules ?? []).map((item) => item.id))) {
+    throw new Error('Backup contains duplicate record IDs. Resolve duplicates and export a clean backup before restoring.');
+  }
+  const artifactIds = new Set(payload.data.artifacts.map((item) => item.id));
+  if (payload.data.versions.some((item) => !artifactIds.has(item.artifactId))) {
+    throw new Error('Backup contains orphan version records. No workspace data was changed.');
+  }
+
   let recoverySnapshotId: string | undefined;
   if (mode === 'replace' && options.createRecoverySnapshot !== false) {
     const snapshot = await createRecoverySnapshot('Before replace restore');
@@ -745,14 +817,73 @@ export async function importHtmlFiles(files: FileList | File[]): Promise<Artifac
   return created;
 }
 
+/**
+ * Reject unsafe archive paths before importing any ZIP entry.
+ * JSZip exposes unsafeOriginalName for entries whose paths were sanitized.
+ */
+export function isSafeZipEntryPath(path: string): boolean {
+  if (!path || path.includes(String.fromCharCode(0))) return false;
+  const normalized = path.replace(/\\/g, '/');
+  if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized) || normalized.startsWith('//')) {
+    return false;
+  }
+  const segments = normalized.split('/');
+  if (segments.some((segment) => segment === '..' || segment === '.')) return false;
+  if (segments[0] === '__MACOSX') return false;
+  return true;
+}
+
+export const ZIP_IMPORT_LIMITS = {
+  archiveBytes: 50 * 1024 * 1024,
+  fileCount: 100,
+  singleHtmlBytes: 5 * 1024 * 1024,
+  totalHtmlBytes: 25 * 1024 * 1024,
+} as const;
+
+export function validateZipImportLimits(
+  archiveBytes: number,
+  entries: Array<{ uncompressedSize: number; isHtml: boolean }>
+): void {
+  if (!Number.isFinite(archiveBytes) || archiveBytes < 0 || archiveBytes > ZIP_IMPORT_LIMITS.archiveBytes) {
+    throw new Error('ZIP archive exceeds the 50 MB import limit.');
+  }
+  if (entries.length > ZIP_IMPORT_LIMITS.fileCount) {
+    throw new Error('ZIP archive contains too many files (maximum 100).');
+  }
+  let totalHtmlBytes = 0;
+  for (const entry of entries) {
+    if (!Number.isSafeInteger(entry.uncompressedSize) || entry.uncompressedSize < 0) {
+      throw new Error('ZIP archive contains an entry with invalid size metadata.');
+    }
+    if (!entry.isHtml) continue;
+    if (entry.uncompressedSize > ZIP_IMPORT_LIMITS.singleHtmlBytes) {
+      throw new Error('A HTML file in this ZIP exceeds the 5 MB per-file import limit.');
+    }
+    totalHtmlBytes += entry.uncompressedSize;
+    if (totalHtmlBytes > ZIP_IMPORT_LIMITS.totalHtmlBytes) {
+      throw new Error('HTML content in this ZIP exceeds the 25 MB total import limit.');
+    }
+  }
+}
+
 export async function importZipArchive(file: File): Promise<Artifact[]> {
+  validateZipImportLimits(file.size, []);
   const zip = await JSZip.loadAsync(file);
-  const created: Artifact[] = [];
+  const archiveEntries = Object.values(zip.files).filter((entry) => !entry.dir);
+  validateZipImportLimits(
+    file.size,
+    archiveEntries.map((entry) => ({
+      uncompressedSize:
+        (entry as typeof entry & { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? -1,
+      isHtml: /\.(html?|xhtml)$/i.test(entry.name),
+    }))
+  );
 
   const entries = Object.values(zip.files).filter((entry) => {
     if (entry.dir) return false;
-    // Block path traversal or hidden macOS metadata files
-    if (entry.name.includes('..') || entry.name.startsWith('__MACOSX/')) return false;
+    const originalName =
+      (entry as typeof entry & { unsafeOriginalName?: string }).unsafeOriginalName ?? entry.name;
+    if (!isSafeZipEntryPath(originalName)) return false;
     return /\.(html?|xhtml)$/i.test(entry.name);
   });
 
@@ -760,24 +891,38 @@ export async function importZipArchive(file: File): Promise<Artifact[]> {
     throw new Error('No .html files were found inside this ZIP archive.');
   }
 
+  // Decompress and parse outside the IndexedDB transaction so browser-native
+  // ZIP promises cannot let the transaction auto-commit while awaiting content.
+  const prepared: Array<{ title: string; fileName: string; source: string }> = [];
   for (const entry of entries) {
     const content = await entry.async('string');
     if (!content.trim()) continue;
     const fileName = entry.name.split('/').pop() || 'artifact.html';
     const baseTitle = fileName.replace(/\.(html?|xhtml)$/i, '').replace(/[-_]+/g, ' ').trim();
     const docTitleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const title = docTitleMatch?.[1]?.trim() || baseTitle || 'Imported HTML';
-
-    const artifact = await createArtifact({
-      title,
-      description: `Imported from ${file.name} (${fileName})`,
+    prepared.push({
+      title: docTitleMatch?.[1]?.trim() || baseTitle || 'Imported HTML',
+      fileName,
       source: content,
-      collectionId: null,
-      tags: ['zip-import'],
-      kind: 'import',
     });
-    created.push(artifact);
   }
+
+  const created: Artifact[] = [];
+  const db = getDb();
+  // Keep every artifact, version, tag and activity from this archive atomic.
+  await db.transaction('rw', [db.artifacts, db.versions, db.tags, db.activities], async () => {
+    for (const item of prepared) {
+      const artifact = await createArtifact({
+        title: item.title,
+        description: `Imported from ${file.name} (${item.fileName})`,
+        source: item.source,
+        collectionId: null,
+        tags: ['zip-import'],
+        kind: 'import',
+      });
+      created.push(artifact);
+    }
+  });
 
   return created;
 }

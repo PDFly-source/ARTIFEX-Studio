@@ -395,21 +395,44 @@ export async function createManualSnapshot(
   };
 
   await db.transaction('rw', [db.versions, db.artifacts, db.activities], async () => {
-    await db.versions.add(version);
+    // Re-read inside the transaction so a stale editor cannot overwrite a newer save.
+    const latestArtifact = await db.artifacts.get(artifactId);
+    if (!latestArtifact) throw new Error('Artifact not found.');
+    if (latestArtifact.source !== artifact.source || latestArtifact.currentVersionId !== artifact.currentVersionId) {
+      throw new Error('This artifact changed while the snapshot was being prepared. Reload the latest version and try again.');
+    }
+    const latestVersions = await db.versions
+      .where('artifactId')
+      .equals(artifactId)
+      .sortBy('versionNumber');
+    const latestVersion = latestVersions[latestVersions.length - 1];
+    if ((latestVersion?.id ?? null) !== (latest?.id ?? null)) {
+      throw new Error('Version history changed while the snapshot was being prepared. Reload and try again.');
+    }
+    if (latestVersion && latestVersion.source === source) {
+      throw new Error('Source is unchanged since the latest snapshot.');
+    }
+    const safeVersionNumber = latestVersion ? latestVersion.versionNumber + 1 : 1;
+    const committedVersion: ArtifactVersion = {
+      ...version,
+      versionNumber: safeVersionNumber,
+    };
+    await db.versions.add(committedVersion);
     await db.artifacts.update(artifactId, {
       source,
-      currentVersionId: version.id,
+      currentVersionId: committedVersion.id,
       updatedAt: now,
-      metadata: buildArtifactMetadata(source, artifact.metadata),
+      metadata: buildArtifactMetadata(source, latestArtifact.metadata),
     });
     await db.activities.add({
       id: createId('act'),
       type: 'version',
       artifactId,
-      artifactTitle: artifact.title,
-      summary: `Created version v${nextNum} ("${version.label}") for "${artifact.title}"`,
+      artifactTitle: latestArtifact.title,
+      summary: `Created version v${safeVersionNumber} ("${committedVersion.label}") for "${latestArtifact.title}"`,
       createdAt: now,
     });
+    Object.assign(version, committedVersion);
   });
 
   return version;
@@ -434,6 +457,17 @@ export async function restoreVersion(
   const now = Date.now();
 
   await db.transaction('rw', [db.artifacts, db.versions, db.activities], async () => {
+    const latestArtifact = await db.artifacts.get(artifactId);
+    const latestTarget = await db.versions.get(versionId);
+    if (!latestArtifact || !latestTarget || latestTarget.artifactId !== artifactId) {
+      throw new Error('Version or artifact no longer exists. Reload version history and try again.');
+    }
+    if (
+      latestArtifact.source !== artifact.source ||
+      latestArtifact.currentVersionId !== artifact.currentVersionId
+    ) {
+      throw new Error('This artifact changed while restore was being prepared. Reload the latest version and try again.');
+    }
     const versions = await db.versions
       .where('artifactId')
       .equals(artifactId)
@@ -441,16 +475,16 @@ export async function restoreVersion(
     let nextNum = versions.length > 0 ? versions[versions.length - 1].versionNumber + 1 : 1;
 
     // Create recovery snapshot of current state before restoring if not already captured
-    const alreadyCaptured = versions.some((v) => v.source === artifact.source);
+    const alreadyCaptured = versions.some((v) => v.source === latestArtifact.source);
     if (!alreadyCaptured) {
-      const curStats = computeTextStats(artifact.source);
+      const curStats = computeTextStats(latestArtifact.source);
       await db.versions.add({
         id: createId('ver'),
         artifactId,
         versionNumber: nextNum++,
-        label: `Pre-restore recovery (before v${targetVersion.versionNumber})`,
-        source: artifact.source,
-        sourceFingerprint: computeSourceFingerprint(artifact.source),
+        label: `Pre-restore recovery (before v${latestTarget.versionNumber})`,
+        source: latestArtifact.source,
+        sourceFingerprint: computeSourceFingerprint(latestArtifact.source),
         byteSize: curStats.byteSize,
         lineCount: curStats.lineCount,
         createdAt: now - 1,
@@ -459,14 +493,14 @@ export async function restoreVersion(
       recoveryCreated = true;
     }
 
-    const restoredStats = computeTextStats(targetVersion.source);
+    const restoredStats = computeTextStats(latestTarget.source);
     const restoredSnapshot: ArtifactVersion = {
       id: createId('ver'),
       artifactId,
       versionNumber: nextNum,
-      label: `Restored from v${targetVersion.versionNumber}`,
-      source: targetVersion.source,
-      sourceFingerprint: targetVersion.sourceFingerprint,
+      label: `Restored from v${latestTarget.versionNumber}`,
+      source: latestTarget.source,
+      sourceFingerprint: latestTarget.sourceFingerprint,
       byteSize: restoredStats.byteSize,
       lineCount: restoredStats.lineCount,
       createdAt: now,
@@ -475,19 +509,19 @@ export async function restoreVersion(
     await db.versions.add(restoredSnapshot);
 
     await db.artifacts.update(artifactId, {
-      source: targetVersion.source,
+      source: latestTarget.source,
       currentVersionId: restoredSnapshot.id,
       updatedAt: now,
-      thumbnail: generateArtifactThumbnail(artifact.title, targetVersion.source),
-      metadata: buildArtifactMetadata(targetVersion.source, artifact.metadata),
+      thumbnail: generateArtifactThumbnail(latestArtifact.title, latestTarget.source),
+      metadata: buildArtifactMetadata(latestTarget.source, latestArtifact.metadata),
     });
 
     await db.activities.add({
       id: createId('act'),
       type: 'restore-version',
       artifactId,
-      artifactTitle: artifact.title,
-      summary: `Restored "${artifact.title}" to v${targetVersion.versionNumber}`,
+      artifactTitle: latestArtifact.title,
+      summary: `Restored "${latestArtifact.title}" to v${latestTarget.versionNumber}`,
       createdAt: now,
     });
   });
