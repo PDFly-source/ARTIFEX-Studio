@@ -817,15 +817,32 @@ export async function importHtmlFiles(files: FileList | File[]): Promise<Artifac
   return created;
 }
 
+/**
+ * Reject unsafe archive paths before importing any ZIP entry.
+ * JSZip exposes unsafeOriginalName for entries whose paths were sanitized.
+ */
+export function isSafeZipEntryPath(path: string): boolean {
+  if (!path || path.includes("\\0")) return false;
+  const normalized = path.replace(/\\\\/g, '/');
+  if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized) || normalized.startsWith('//')) {
+    return false;
+  }
+  const segments = normalized.split('/');
+  if (segments.some((segment) => segment === '..' || segment === '.')) return false;
+  if (segments[0] === '__MACOSX') return false;
+  return true;
+}
+
 export async function importZipArchive(file: File): Promise<Artifact[]> {
   const zip = await JSZip.loadAsync(file);
   const created: Artifact[] = [];
 
   const entries = Object.values(zip.files).filter((entry) => {
     if (entry.dir) return false;
-    // Block path traversal or hidden macOS metadata files
-    if (entry.name.includes('..') || entry.name.startsWith('__MACOSX/')) return false;
-    return /\.(html?|xhtml)$/i.test(entry.name);
+    const originalName =
+      (entry as typeof entry & { unsafeOriginalName?: string }).unsafeOriginalName ?? entry.name;
+    if (!isSafeZipEntryPath(originalName)) return false;
+    return /\\.(html?|xhtml)$/i.test(entry.name);
   });
 
   if (entries.length === 0) {
