@@ -1,4 +1,4 @@
-import { isSafeZipEntryPath } from '@/lib/backup/backupService';
+import { isSafeZipEntryPath, validateZipImportLimits } from '@/lib/backup/backupService';
 
 let passed = 0;
 const failures: string[] = [];
@@ -26,6 +26,28 @@ check('rejects dot path segments', !isSafeZipEntryPath('./page.html'));
 check('rejects null bytes', !isSafeZipEntryPath('page\0.html'));
 check('rejects macOS metadata folder', !isSafeZipEntryPath('__MACOSX/._page.html'));
 check('allows ordinary hidden-looking filename', isSafeZipEntryPath('.well-known/page.html'));
+
+console.log('\\n== ZIP archive resource limits ==');
+const rejects = (fn: () => void) => {
+  try { fn(); return false; } catch { return true; }
+};
+check('allows a small archive', !rejects(() => validateZipImportLimits(1024, [
+  { uncompressedSize: 2048, isHtml: true },
+])));
+check('rejects archives over 50 MB', rejects(() => validateZipImportLimits(50 * 1024 * 1024 + 1, [])));
+check('rejects more than 100 entries', rejects(() => validateZipImportLimits(1024,
+  Array.from({ length: 101 }, () => ({ uncompressedSize: 1, isHtml: false }))
+)));
+check('rejects a single HTML file over 5 MB', rejects(() => validateZipImportLimits(1024, [
+  { uncompressedSize: 5 * 1024 * 1024 + 1, isHtml: true },
+])));
+check('rejects total HTML content over 25 MB', rejects(() => validateZipImportLimits(1024, [
+  { uncompressedSize: 13 * 1024 * 1024, isHtml: true },
+  { uncompressedSize: 13 * 1024 * 1024, isHtml: true },
+])));
+check('rejects missing or invalid size metadata', rejects(() => validateZipImportLimits(1024, [
+  { uncompressedSize: -1, isHtml: true },
+])));
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
 if (failures.length) {
