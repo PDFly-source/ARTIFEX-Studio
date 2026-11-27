@@ -1,7 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { withBasePath } from '@/lib/basePath';
 
-// Static export: the manifest is generated once at build time.
 export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -9,41 +8,17 @@ export default function manifest(): MetadataRoute.Manifest {
     id: withBasePath('/'),
     name: 'ARTIFEX Studio',
     short_name: 'ARTIFEX',
-    description:
-      'Offline-first HTML5 Artifact Creation, Preview, Organization and Management Workspace. Create. Preview. Organize. Own.',
+    description: 'Create. Preview. Organize. Own. Offline-first HTML artifact workspace.',
     start_url: withBasePath('/'),
     scope: withBasePath('/'),
     display: 'standalone',
     orientation: 'any',
-    background_color: '#0B1020',
-    theme_color: '#0B1020',
+    background_color: '#03071D',
+    theme_color: '#03071D',
     categories: ['productivity', 'developer', 'utilities'],
     icons: [
-      {
-        src: withBasePath('/icons/icon-192.png'),
-        sizes: '192x192',
-        type: 'image/png',
-        purpose: 'any',
-      },
-      {
-        src: withBasePath('/icons/icon-512.png'),
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'any',
-      },
-      {
-        src: withBasePath('/icons/icon-maskable-512.png'),
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'maskable',
-      },
+      { src: withBasePath('/icon.svg'), sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
-    shortcuts: [
-      {
-        name: 'New HTML5 artifact',
-        short_name: 'New',
-        url: withBasePath('/'),
-      },
-    ],
+    shortcuts: [{ name: 'New HTML5 artifact', short_name: 'New', url: withBasePath('/') }],
   };
 }
