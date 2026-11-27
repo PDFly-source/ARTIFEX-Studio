@@ -14,7 +14,8 @@ const tools:Array<{id:Tool;name:string;desc:string;group:string}>=[
 {id:'tokens',name:'CSS Token Manager',desc:'Edit reusable CSS custom properties and export a token stylesheet.',group:'Developer Tools'},
 {id:'snippets',name:'Reusable Snippet Library',desc:'Keep reusable local code snippets and insert them into your source.',group:'Developer Tools'},
 {id:'cssvisual',name:'Visual CSS Editor',desc:'Adjust common visual styles and apply CSS to your HTML source.',group:'Visual Builder'},
-{id:'dom',name:'DOM Tree Inspector',desc:'Inspect parsed HTML elements and add basic semantic elements.',group:'Visual Builder'},\n{id:'pagebuilder',name:'Drag-and-Drop Page Builder',desc:'Arrange local page sections and export clean HTML.',group:'Visual Builder'}];
+{id:'dom',name:'DOM Tree Inspector',desc:'Inspect parsed HTML elements and add basic semantic elements.',group:'Visual Builder'},
+{id:'pagebuilder',name:'Drag-and-Drop Page Builder',desc:'Arrange local page sections and export clean HTML.',group:'Visual Builder'}];
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!));
 function starter(kind:string,p:string){const t=esc(p||'My ARTIFEX project');if(kind==='CSS')return `:root{--brand:#6954e8}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:#17172a}.container{width:min(100% - 2rem,72rem);margin-inline:auto}@media(max-width:640px){.container{width:calc(100% - 1rem)}}`;if(kind==='JavaScript')return `const app=document.querySelector('#app');
 function init(){if(!app)return;app.textContent='Hello from ARTIFEX Studio';}
