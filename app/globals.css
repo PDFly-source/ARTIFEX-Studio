@@ -826,3 +826,17 @@
     min-height: calc(100vh - 68px);
   }
 }
+
+.artifex-mobile-nav button[aria-current="page"]::before {
+  position: absolute;
+  top: 0;
+  left: 30%;
+  width: 40%;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: var(--accent-primary);
+  content: "";
+}
+.artifex-mobile-nav button:active {
+  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+}
