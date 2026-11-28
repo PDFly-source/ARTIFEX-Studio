@@ -108,3 +108,11 @@
 - [ ] Run available browser E2E scripts against a preview build.
 - [ ] Review changed files and confirm no persistence, payload, or base-path contracts changed.
 - [ ] Prepare a PR; do not merge or deploy until the user approves.
+
+
+## Progress log — 2026-11-28
+- Initial design foundation and editor/library styling committed.
+- Verified GitHub Actions run #71: lint, unit/regression tests, and production build all completed successfully.
+- Added explicit workspace main, mobile drawer/backdrop, mobile navigation, and dashboard styling hooks.
+- Added safe-area-aware mobile navigation and drawer spacing; no handlers, storage contracts, or data models changed.
+- The new shell/dashboard/CSS commit set is awaiting a fresh CI run. Tasks 2–5 remain in progress; do not treat the redesign as complete until component coverage and responsive/browser checks are finished.
