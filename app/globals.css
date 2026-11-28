@@ -496,3 +496,100 @@
 @media (prefers-reduced-motion:reduce) {
  .artifex-gifts * { scroll-behavior:auto !important; transition-duration:.01ms !important; }
 }
+
+
+/* ARTIFEX Premium Redesign — Phase 1: brand foundation
+   Keep the existing accent system; only the default indigo preset is
+   re-skinned. User-selected cyan/emerald/amber/rose presets remain intact. */
+:root {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --accent-primary: #F16A4F;
+  --accent-primary-hover: #D9553C;
+  --accent-secondary: #8B7CF6;
+  --shadow-soft: 0 2px 10px rgba(18, 20, 32, .045), 0 18px 44px -30px rgba(18, 20, 32, .22);
+  --shadow-elevated: 0 28px 72px -34px rgba(18, 20, 32, .28);
+}
+.dark {
+  --bg-main: #090B11;
+  --bg-sidebar: #0D1018;
+  --bg-surface: #131722;
+  --bg-elevated: #1B2130;
+  --accent-primary: #FF8066;
+  --accent-primary-hover: #FF9A84;
+  --accent-secondary: #A99CFF;
+  --text-primary: #F4F5F8;
+  --text-secondary: #A5ADBC;
+  --border-subtle: #28303D;
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, .28), 0 18px 48px -28px rgba(0, 0, 0, .72);
+  --shadow-elevated: 0 28px 72px -32px rgba(0, 0, 0, .78);
+}
+[data-accent="indigo"] {
+  --accent-primary: #F16A4F;
+  --accent-primary-hover: #D9553C;
+  --accent-secondary: #7668E8;
+}
+.dark[data-accent="indigo"] {
+  --accent-primary: #FF8066;
+  --accent-primary-hover: #FF9A84;
+  --accent-secondary: #A99CFF;
+}
+
+/* Refined shared workspace geometry */
+.artifex-shell {
+  background:
+    radial-gradient(ellipse at 72% -18%, color-mix(in srgb, var(--accent-primary) 7%, transparent), transparent 44%),
+    var(--bg-main);
+}
+.artifex-sidebar {
+  background: color-mix(in srgb, var(--bg-sidebar) 96%, var(--accent-primary));
+  border-right-color: var(--border-subtle);
+}
+.artifex-topbar {
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+}
+.artifex-nav-item {
+  min-height: 42px;
+  border: 1px solid transparent;
+}
+.artifex-nav-item[aria-current="page"],
+.artifex-nav-item[aria-selected="true"] {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-elevated));
+  border-color: color-mix(in srgb, var(--accent-primary) 22%, var(--border-subtle));
+}
+.artifex-panel {
+  border-radius: 1.15rem;
+  box-shadow: var(--shadow-soft);
+}
+.artifex-shell :where(button, a, input, select, textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+.artifex-shell :where(button, a) {
+  touch-action: manipulation;
+}
+.artifex-shell :where(h1, h2, h3) {
+  text-wrap: balance;
+}
+@media (max-width: 640px) {
+  .artifex-sidebar {
+    border-radius: 0;
+  }
+  .artifex-topbar {
+    min-height: 56px;
+    padding-inline: .65rem;
+  }
+  .artifex-panel {
+    border-radius: .95rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-shell *,
+  .artifex-shell *::before,
+  .artifex-shell *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
