@@ -660,3 +660,123 @@
 @media (prefers-reduced-motion: reduce) {
   .artifex-editor-toolbar button { transition: none; }
 }
+
+
+/* ARTIFEX Premium Redesign — Phase 2: screen-level visual consistency */
+.artifex-shell main {
+  scroll-padding-block: 1.25rem 6rem;
+}
+.artifex-shell main > * {
+  min-width: 0;
+}
+.artifex-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  letter-spacing: .16em;
+  font-size: .66rem;
+  line-height: 1.3;
+}
+.artifex-gradient {
+  position: relative;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--accent-primary) 20%, var(--border-subtle));
+  background:
+    radial-gradient(ellipse at 88% 8%, color-mix(in srgb, var(--accent-secondary) 15%, transparent), transparent 36%),
+    radial-gradient(ellipse at 12% 100%, color-mix(in srgb, var(--accent-primary) 11%, transparent), transparent 42%),
+    linear-gradient(135deg, color-mix(in srgb, var(--bg-surface) 94%, var(--accent-primary)), var(--bg-surface));
+}
+.artifex-gradient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .24;
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--border-subtle) 36%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--border-subtle) 36%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(115deg, black, transparent 76%);
+}
+.artifex-dashboard,
+.artifex-dashboard > section,
+.artifex-dashboard > div {
+  min-width: 0;
+}
+.artifex-dashboard h1,
+.artifex-library h1,
+.artifex-backups h1,
+.artifex-collections h1,
+.artifex-inspectors h1,
+.artifex-device-lab h1,
+.artifex-settings h1,
+.artifex-storage h1,
+.artifex-versions h1,
+.artifex-template-vault h1,
+.artifex-gifts h1 {
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.artifex-dashboard .artifex-panel,
+.artifex-template-vault .artifex-panel,
+.artifex-library .artifex-panel {
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-surface) 97%, var(--accent-primary));
+}
+.artifex-dashboard button,
+.artifex-template-vault button,
+.artifex-library button,
+.artifex-backups button,
+.artifex-collections button,
+.artifex-inspectors button,
+.artifex-device-lab button,
+.artifex-settings button,
+.artifex-storage button,
+.artifex-versions button,
+.artifex-gifts button {
+  touch-action: manipulation;
+}
+.artifex-dashboard :where(button, a),
+.artifex-template-vault :where(button, a),
+.artifex-library :where(button, a) {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.artifex-dashboard :where(button, a):focus-visible,
+.artifex-template-vault :where(button, a):focus-visible,
+.artifex-library :where(button, a):focus-visible {
+  outline-offset: 3px;
+}
+.artifex-shell [role="dialog"] {
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-elevated);
+}
+.artifex-shell :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  border-color: var(--border-subtle);
+}
+.artifex-shell :where(input, select, textarea)::placeholder {
+  color: color-mix(in srgb, var(--text-secondary) 72%, transparent);
+}
+@media (max-width: 640px) {
+  .artifex-shell main:not(:has(.artifex-editor)) {
+    padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom)));
+  }
+  .artifex-gradient {
+    border-radius: 1.15rem;
+  }
+  .artifex-dashboard .artifex-panel,
+  .artifex-template-vault .artifex-panel {
+    border-radius: .95rem;
+  }
+  .artifex-shell [role="dialog"] {
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-dashboard *,
+  .artifex-template-vault *,
+  .artifex-library * {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
