@@ -9,6 +9,22 @@ import {
 } from '@/lib/backup/backupService';
 import { createArtifact } from '@/lib/storage/workspaceService';
 
+// The storage/restore tests run in Node. Provide a deliberately minimal parser
+// surface so metadata generation can execute without pretending to test HTML parsing.
+class MinimalDOMParser {
+  parseFromString() {
+    return {
+      documentElement: { getAttribute: () => null },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+  }
+}
+Object.defineProperty(globalThis, 'DOMParser', {
+  configurable: true,
+  value: MinimalDOMParser,
+});
+
 let passed = 0;
 const failures: string[] = [];
 
