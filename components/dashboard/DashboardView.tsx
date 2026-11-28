@@ -73,7 +73,7 @@ export function DashboardView({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-7 pb-4">
+    <div className="artifex-dashboard mx-auto w-full max-w-[1440px] space-y-7 pb-4">
       <input ref={fileInputRef} type="file" accept=".html,.htm,.xhtml" multiple onChange={handleImport} className="hidden" />
 
       <button type="button" onClick={onOpenGlobalSearch} className="group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-left shadow-sm transition-all hover:border-[var(--accent-primary)]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]" aria-label="Open global search and command center">
