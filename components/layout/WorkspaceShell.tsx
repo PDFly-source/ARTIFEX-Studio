@@ -1133,7 +1133,8 @@ export function WorkspaceShell() {
                 key={id}
                 type="button"
                 onClick={() => navigate(id)}
-                className={`flex min-h-[54px] flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium cursor-pointer transition-colors ${
                   active
                     ? 'text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)]'
