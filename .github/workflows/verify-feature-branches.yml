@@ -35,3 +35,5 @@ jobs:
           NEXT_PUBLIC_BASE_PATH: /\${{ github.event.repository.name }}
           NEXT_TELEMETRY_DISABLED: '1'
         run: npm run build
+      - name: Editor tab lifecycle browser regression
+        run: npm run test:e2e:editor
