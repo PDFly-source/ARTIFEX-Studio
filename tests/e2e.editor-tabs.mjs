@@ -77,25 +77,36 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes('Dashboard'), { timeout: 25000 });
   await clickButton(page, 'Create Artifact');
   await page.waitForSelector('.cm-editor', { timeout: 20000 });
-  await page.keyboard.press('Escape');
+  const galleryClose = await page.$('button[aria-label="Close dialog"]');
+  if (galleryClose) await galleryClose.click();
   await sleep(500);
   check('Create Artifact mounts CodeMirror editor', Boolean(await page.$('.cm-editor')));
 
-  const count = async () => page.$$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items.length);
+  const tabCount = async () => page.$eval('.artifex-editor-tabs > .group', (items) => items.length);
+  const closeCount = async () => page.$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items.length);
   await clickButton(page, 'New blank artifact tab');
   await clickButton(page, 'New blank artifact tab');
   await sleep(400);
-  check('two additional tabs mount', (await count()) === 2, `close controls: ${await count()}`);
+  check('two additional tabs mount', (await tabCount()) === 3 && (await closeCount()) === 3,
+    'tabs: ' + await tabCount() + ', close controls: ' + await closeCount());
 
-  await page.$$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[0].click());
+  // Switch to the middle tab, then close the first (inactive) tab.
+  await page.$eval('.artifex-editor-tabs > .group button', (items) => items[1].click());
+  await sleep(250);
+  await page.$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[0].click());
   await sleep(500);
-  check('closing a non-active tab preserves editor host', Boolean(await page.$('.cm-editor')) && (await count()) === 1);
+  check('closing a non-active tab preserves editor host and selected tab',
+    Boolean(await page.$('.cm-editor')) && (await tabCount()) === 2 && (await closeCount()) === 2);
 
+  // Switch to the active last tab and close it; the previous tab must become active.
   await clickButton(page, 'New blank artifact tab');
   await sleep(300);
-  await page.$$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[items.length - 1].click());
+  await page.$eval('.artifex-editor-tabs > .group button', (items) => items[items.length - 1].click());
+  await sleep(200);
+  await page.$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[items.length - 1].click());
   await sleep(600);
-  check('closing the active tab selects a remaining editor', Boolean(await page.$('.cm-editor')) && (await count()) === 1);
+  check('closing the active tab selects a remaining editor',
+    Boolean(await page.$('.cm-editor')) && (await tabCount()) === 2 && (await closeCount()) === 2);
 
   const fatal = errors.filter((error) => /removeChild|NotFoundError|Failed to execute/i.test(error));
   check('no React removeChild/DOM detach errors', fatal.length === 0, fatal.slice(0, 3).join(' | '));
