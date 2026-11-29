@@ -74,7 +74,19 @@ page.on('console', (message) => {
 try {
   await page.setViewport({ width: 1280, height: 800 });
   await page.goto(BASE, { waitUntil: 'networkidle2' });
-  await page.waitForSelector('nav[aria-label="Mobile Navigation"] button', { timeout: 25000 });
+  try {
+    await page.waitForSelector('nav[aria-label="Mobile Navigation"] button', { timeout: 25000 });
+  } catch (error) {
+    console.error('Initial page diagnostic:', JSON.stringify({
+      url: page.url(),
+      title: await page.title(),
+      body: (await page.$eval('body', (node) => node.innerText)).slice(0, 2000),
+      navs: await page.$eval('nav', (nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
+      errors,
+    }));
+    await page.screenshot({ path: '/tmp/artifex-editor-e2e-failure.png', fullPage: true });
+    throw error;
+  }
   await clickButton(page, 'Create Artifact');
   await page.waitForSelector('.cm-editor', { timeout: 20000 });
   const galleryClose = await page.$('button[aria-label="Close dialog"]');
