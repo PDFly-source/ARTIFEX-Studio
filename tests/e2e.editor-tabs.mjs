@@ -75,7 +75,7 @@ try {
   await page.setViewport({ width: 1280, height: 800 });
   await page.goto(BASE, { waitUntil: 'networkidle2' });
   try {
-    await page.waitForSelector('nav[aria-label="Mobile Navigation"] button', { timeout: 25000 });
+    await page.waitForSelector('nav[aria-label="Primary Navigation"] button', { timeout: 25000 });
   } catch (error) {
     console.error('Initial page diagnostic:', JSON.stringify({
       url: page.url(),
