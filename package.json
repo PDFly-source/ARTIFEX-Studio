@@ -37,7 +37,8 @@
     "test:upgrade-guardian": "esbuild tests/upgrade-guardian.test.ts --bundle --platform=node --format=esm --outfile=/tmp/upgrade-guardian.mjs --log-level=error && node /tmp/upgrade-guardian.mjs",
     "test:backup-zip": "esbuild tests/backup.zip-path.test.ts --bundle --platform=node --format=esm --outfile=/tmp/backup.zip-path.mjs --log-level=error && node /tmp/backup.zip-path.mjs",
     "test:backup-checksum": "esbuild tests/backup.checksum.test.ts --bundle --platform=node --format=esm --outfile=/tmp/backup.checksum.mjs --log-level=error && node /tmp/backup.checksum.mjs",
-    "test:backup-roundtrip-recovery": "esbuild tests/backup.roundtrip-recovery.test.ts --bundle --platform=node --format=esm --outfile=/tmp/backup.roundtrip-recovery.mjs --log-level=error && node /tmp/backup.roundtrip-recovery.mjs"
+    "test:backup-roundtrip-recovery": "esbuild tests/backup.roundtrip-recovery.test.ts --bundle --platform=node --format=esm --outfile=/tmp/backup.roundtrip-recovery.mjs --log-level=error && node /tmp/backup.roundtrip-recovery.mjs",
+    "test:e2e:editor": "node tests/e2e.editor-tabs.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
