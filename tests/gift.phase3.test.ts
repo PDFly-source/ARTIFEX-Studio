@@ -453,10 +453,17 @@ if (scanned) {
   check('the QR encodes the exact share URL', scanned.data === shareUrl, scanned.data.slice(0, 60));
 }
 
-const qrForEncrypted = await createQrDataUrl(`https://example.test/#gift=${encrypted.token}`, 512);
+const encryptedShareUrl = `https://example.test/#gift=${encrypted.token}`;
+const qrForEncrypted = await createQrDataUrl(encryptedShareUrl, 1024);
 const encryptedPng = PNG.sync.read(Buffer.from(qrForEncrypted.split(',')[1], 'base64'));
-const scannedEncrypted = jsQR(new Uint8ClampedArray(encryptedPng.data), encryptedPng.width, encryptedPng.height);
-check('an encrypted gift URL also scans back exactly', scannedEncrypted?.data === `https://example.test/#gift=${encrypted.token}`);
+const scannedEncrypted = jsQR(new Uint8ClampedArray(encryptedPng.data), encryptedPng.width, encryptedPng.height, {
+  inversionAttempts: 'attemptBoth',
+});
+check(
+  'an encrypted gift URL also scans back exactly',
+  scannedEncrypted?.data === encryptedShareUrl,
+  scannedEncrypted ? `decoded ${scannedEncrypted.data.length} of ${encryptedShareUrl.length} characters` : `no QR decoded from ${encryptedShareUrl.length} characters`
+);
 
 /* --------------------------------------------------------------- summary */
 
