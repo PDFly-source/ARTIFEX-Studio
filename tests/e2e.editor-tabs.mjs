@@ -66,6 +66,10 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 const errors = [];
+const failedRequests = [];
+const badResponses = [];
+page.on('requestfailed', (request) => failedRequests.push({ url: request.url(), error: request.failure()?.errorText || 'unknown' }));
+page.on('response', (response) => { if (response.status() >= 400) badResponses.push({ url: response.url(), status: response.status() }); });
 page.on('pageerror', (error) => errors.push(String(error)));
 page.on('console', (message) => {
   if (message.type() === 'error') errors.push(message.text());
@@ -86,6 +90,10 @@ try {
       body: (await page.$eval('body', (node) => node.innerText)).slice(0, 2000),
       navs: await page.$$eval('nav', (nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
       errors,
+      failedRequests,
+      badResponses,
+      scripts: await page.$eval('script[src]', (nodes) => nodes.map((node) => node.src)),
+      stylesheets: await page.$eval('link[rel="stylesheet"]', (nodes) => nodes.map((node) => node.href)),
     }));
     await page.screenshot({ path: '/tmp/artifex-editor-e2e-failure.png', fullPage: true });
     throw error;
