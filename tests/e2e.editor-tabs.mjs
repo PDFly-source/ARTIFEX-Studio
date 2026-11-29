@@ -49,7 +49,7 @@ async function clickButton(page, selectorOrLabel) {
     if (value.startsWith('selector:')) return document.querySelector(value.slice(9));
     return Array.from(document.querySelectorAll('button')).find((button) =>
       (button.getAttribute('aria-label') || '') === value ||
-      (button.textContent || '').replace(/\\s+/g, ' ').trim() === value
+      (button.textContent || '').replace(/\s+/g, ' ').trim() === value
     ) || null;
   }, selectorOrLabel);
   const element = handle.asElement();
@@ -128,5 +128,5 @@ try {
   server.close();
 }
 
-console.log(`\\n${passed} passed, ${failed} failed`);
+console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
