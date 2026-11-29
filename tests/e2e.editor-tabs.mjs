@@ -74,7 +74,7 @@ page.on('console', (message) => {
 try {
   await page.setViewport({ width: 1280, height: 800 });
   await page.goto(BASE, { waitUntil: 'networkidle2' });
-  await page.waitForSelector('nav[aria-label="Primary Navigation"] button', { timeout: 25000 });
+  await page.waitForSelector('nav[aria-label="Mobile Navigation"] button', { timeout: 25000 });
   await clickButton(page, 'Create Artifact');
   await page.waitForSelector('.cm-editor', { timeout: 20000 });
   const galleryClose = await page.$('button[aria-label="Close dialog"]');
