@@ -81,6 +81,7 @@ try {
   try {
     await page.waitForFunction(() => Array.from(document.querySelectorAll('button')).some((button) =>
       (button.getAttribute('aria-label') || '') === 'Create Artifact' ||
+      (button.textContent || '').replace(/\\s+/g, ' ').trim() === 'Create project' ||
       (button.textContent || '').replace(/\s+/g, ' ').trim() === 'Create Artifact'
     ), { timeout: 25000 });
   } catch (error) {
@@ -98,7 +99,7 @@ try {
     await page.screenshot({ path: '/tmp/artifex-editor-e2e-failure.png', fullPage: true });
     throw error;
   }
-  await clickButton(page, 'Create Artifact');
+  await clickButton(page, 'Create project');
   await page.waitForSelector('.cm-editor', { timeout: 20000 });
   const galleryClose = await page.$('button[aria-label="Close dialog"]');
   if (galleryClose) await galleryClose.click();
