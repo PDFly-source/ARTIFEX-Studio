@@ -81,7 +81,7 @@ try {
   try {
     await page.waitForFunction(() => Array.from(document.querySelectorAll('button')).some((button) =>
       (button.getAttribute('aria-label') || '') === 'Create Artifact' ||
-      (button.textContent || '').replace(/\\s+/g, ' ').trim() === 'Create project' ||
+      (button.textContent || '').trim() === 'Create project' ||
       (button.textContent || '').replace(/\s+/g, ' ').trim() === 'Create Artifact'
     ), { timeout: 25000 });
   } catch (error) {
