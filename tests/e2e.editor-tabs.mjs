@@ -92,8 +92,8 @@ try {
       errors,
       failedRequests,
       badResponses,
-      scripts: await page.$eval('script[src]', (nodes) => nodes.map((node) => node.src)),
-      stylesheets: await page.$eval('link[rel="stylesheet"]', (nodes) => nodes.map((node) => node.href)),
+      scripts: await page.$$eval('script[src]', (nodes) => nodes.map((node) => node.src)),
+      stylesheets: await page.$$eval('link[rel="stylesheet"]', (nodes) => nodes.map((node) => node.href)),
     }));
     await page.screenshot({ path: '/tmp/artifex-editor-e2e-failure.png', fullPage: true });
     throw error;
