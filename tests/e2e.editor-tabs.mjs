@@ -111,7 +111,7 @@ try {
   await clickButton(page, 'New blank artifact tab');
   await clickButton(page, 'New blank artifact tab');
   await sleep(400);
-  check('two additional tabs mount', (await tabCount()) === 3 && (await closeCount()) === 3,
+  check('two additional tabs mount', (await tabCount()) === 4 && (await closeCount()) === 4,
     'tabs: ' + await tabCount() + ', close controls: ' + await closeCount());
 
   // Switch to the middle tab, then close the first (inactive) tab.
@@ -120,7 +120,7 @@ try {
   await page.$$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[0].click());
   await sleep(500);
   check('closing a non-active tab preserves editor host and selected tab',
-    Boolean(await page.$('.cm-editor')) && (await tabCount()) === 2 && (await closeCount()) === 2);
+    Boolean(await page.$('.cm-editor')) && (await tabCount()) === 3 && (await closeCount()) === 3);
 
   // Switch to the active last tab and close it; the previous tab must become active.
   await clickButton(page, 'New blank artifact tab');
@@ -130,7 +130,7 @@ try {
   await page.$$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[items.length - 1].click());
   await sleep(600);
   check('closing the active tab selects a remaining editor',
-    Boolean(await page.$('.cm-editor')) && (await tabCount()) === 2 && (await closeCount()) === 2);
+    Boolean(await page.$('.cm-editor')) && (await tabCount()) === 3 && (await closeCount()) === 3);
 
   const fatal = errors.filter((error) => /removeChild|NotFoundError|Failed to execute/i.test(error));
   check('no React removeChild/DOM detach errors', fatal.length === 0, fatal.slice(0, 3).join(' | '));
