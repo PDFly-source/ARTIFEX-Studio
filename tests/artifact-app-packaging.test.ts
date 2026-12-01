@@ -67,6 +67,8 @@ async function run() {
   check('release APK script requires a private keystore and passwords', Boolean(releaseBuildScript?.includes('ARTIFEX_KEYSTORE_PATH') && releaseBuildScript.includes('ARTIFEX_STORE_PASSWORD') && releaseBuildScript.includes('ARTIFEX_KEY_PASSWORD')));
   check('release APK script fails closed unless apksigner verifies the APK', Boolean(releaseBuildScript?.includes('apksigner') && releaseBuildScript.includes('refusing to publish an unverified APK')));
   check('release APK script creates an assembleRelease build and checksum', Boolean(releaseBuildScript?.includes('assembleRelease') && releaseBuildScript.includes('SHA-256')));
+  check('release APK script supports Termux native aapt2 override', Boolean(releaseBuildScript?.includes('TERMUX_VERSION') && releaseBuildScript.includes('android.aapt2FromMavenOverride')));
+  check('release APK script prefers Termux apksigner on Android phones', Boolean(releaseBuildScript?.includes("if (process.env.TERMUX_VERSION)") && releaseBuildScript.includes("spawnSync('which', ['apksigner']")));
 
   console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
   if (failures.length) process.exit(1);
