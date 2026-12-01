@@ -2,7 +2,7 @@ name: Verify feature branches
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, redesign/artifex-premium-workspace]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,10 @@ jobs:
         run: npm run test:ci
       - name: Production build
         env:
-          NEXT_PUBLIC_BASE_PATH: /\${{ github.event.repository.name }}
+          # lib/basePath.ts derives /ARTIFEX-Studio in production. Do not
+          # override it here: escaped GitHub expressions produced an invalid
+          # base path and caused assets to resolve against artifex-studio.
           NEXT_TELEMETRY_DISABLED: '1'
         run: npm run build
+      - name: Editor tab lifecycle browser regression
+        run: npm run test:e2e:editor

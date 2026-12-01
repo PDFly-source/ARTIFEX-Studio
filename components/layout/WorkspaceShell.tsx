@@ -737,11 +737,11 @@ export function WorkspaceShell() {
       {/* Mobile Collapsible Navigation Drawer */}
       {mobileDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-xs"
+          className="artifex-mobile-backdrop fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-xs"
           onClick={() => setMobileDrawerOpen(false)}
         >
           <aside
-            className="flex h-full w-72 max-w-[85vw] flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] shadow-2xl"
+            className="artifex-mobile-drawer flex h-full w-72 max-w-[85vw] flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
@@ -854,7 +854,7 @@ export function WorkspaceShell() {
         )}
 
         {/* Active Screen Viewport */}
-        <main className={isStudioFullBleed ? 'flex-1 min-h-0' : `flex-1 ${mainPadding}`}>
+        <main className={isStudioFullBleed ? 'artifex-main flex-1 min-h-0' : `artifex-main flex-1 ${mainPadding}`}>
           <WorkspaceErrorBoundary label={currentScreenTitle}>
             {!hydrated ? (
               <div className="mx-auto max-w-6xl space-y-4 p-6">
@@ -1116,7 +1116,7 @@ export function WorkspaceShell() {
         {/* Mobile Bottom Navigation Bar (Home, Library, Gifts, Create, Settings) */}
         <nav
           aria-label="Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md lg:hidden pb-safe"
+          className="artifex-mobile-nav fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md lg:hidden pb-safe"
         >
           {(
             [
@@ -1133,7 +1133,8 @@ export function WorkspaceShell() {
                 key={id}
                 type="button"
                 onClick={() => navigate(id)}
-                className={`flex min-h-[54px] flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium cursor-pointer transition-colors ${
                   active
                     ? 'text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)]'

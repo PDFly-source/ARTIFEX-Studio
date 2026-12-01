@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useImperativeHandle, useRef } from 'react';
+import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { EditorState, Compartment } from '@codemirror/state';
 import {
   EditorView,
@@ -190,8 +190,13 @@ export const CodeMirrorEditor = React.forwardRef<
       },
     }));
 
-    useEffect(() => {
-      if (!hostRef.current) return;
+    // CodeMirror owns the DOM below hostRef. Create and destroy it in the
+    // layout phase so teardown runs before React removes the host subtree.
+    // This avoids competing DOM removal when the studio view or tab workspace
+    // is unmounted, while keeping the editor instance stable across tab switches.
+    useLayoutEffect(() => {
+      const host = hostRef.current;
+      if (!host) return;
 
       const state = EditorState.create({
         doc: value,
@@ -256,13 +261,16 @@ export const CodeMirrorEditor = React.forwardRef<
 
       const view = new EditorView({
         state,
-        parent: hostRef.current,
+        parent: host,
       });
 
       viewRef.current = view;
+      let destroyed = false;
       return () => {
+        if (destroyed) return;
+        destroyed = true;
+        if (viewRef.current === view) viewRef.current = null;
         view.destroy();
-        viewRef.current = null;
       };
       // Mount once; incremental updates handled via compartments below
       // eslint-disable-next-line react-hooks/exhaustive-deps

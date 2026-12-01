@@ -496,3 +496,347 @@
 @media (prefers-reduced-motion:reduce) {
  .artifex-gifts * { scroll-behavior:auto !important; transition-duration:.01ms !important; }
 }
+
+
+/* ARTIFEX Premium Redesign — Phase 1: brand foundation
+   Keep the existing accent system; only the default indigo preset is
+   re-skinned. User-selected cyan/emerald/amber/rose presets remain intact. */
+:root {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --accent-primary: #F16A4F;
+  --accent-primary-hover: #D9553C;
+  --accent-secondary: #8B7CF6;
+  --shadow-soft: 0 2px 10px rgba(18, 20, 32, .045), 0 18px 44px -30px rgba(18, 20, 32, .22);
+  --shadow-elevated: 0 28px 72px -34px rgba(18, 20, 32, .28);
+}
+.dark {
+  --bg-main: #090B11;
+  --bg-sidebar: #0D1018;
+  --bg-surface: #131722;
+  --bg-elevated: #1B2130;
+  --accent-primary: #FF8066;
+  --accent-primary-hover: #FF9A84;
+  --accent-secondary: #A99CFF;
+  --text-primary: #F4F5F8;
+  --text-secondary: #A5ADBC;
+  --border-subtle: #28303D;
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, .28), 0 18px 48px -28px rgba(0, 0, 0, .72);
+  --shadow-elevated: 0 28px 72px -32px rgba(0, 0, 0, .78);
+}
+[data-accent="indigo"] {
+  --accent-primary: #F16A4F;
+  --accent-primary-hover: #D9553C;
+  --accent-secondary: #7668E8;
+}
+.dark[data-accent="indigo"] {
+  --accent-primary: #FF8066;
+  --accent-primary-hover: #FF9A84;
+  --accent-secondary: #A99CFF;
+}
+
+/* Refined shared workspace geometry */
+.artifex-shell {
+  background:
+    radial-gradient(ellipse at 72% -18%, color-mix(in srgb, var(--accent-primary) 7%, transparent), transparent 44%),
+    var(--bg-main);
+}
+.artifex-sidebar {
+  background: color-mix(in srgb, var(--bg-sidebar) 96%, var(--accent-primary));
+  border-right-color: var(--border-subtle);
+}
+.artifex-topbar {
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+}
+.artifex-nav-item {
+  min-height: 42px;
+  border: 1px solid transparent;
+}
+.artifex-nav-item[aria-current="page"],
+.artifex-nav-item[aria-selected="true"] {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-elevated));
+  border-color: color-mix(in srgb, var(--accent-primary) 22%, var(--border-subtle));
+}
+.artifex-panel {
+  border-radius: 1.15rem;
+  box-shadow: var(--shadow-soft);
+}
+.artifex-shell :where(button, a, input, select, textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+.artifex-shell :where(button, a) {
+  touch-action: manipulation;
+}
+.artifex-shell :where(h1, h2, h3) {
+  text-wrap: balance;
+}
+@media (max-width: 640px) {
+  .artifex-sidebar {
+    border-radius: 0;
+  }
+  .artifex-topbar {
+    min-height: 56px;
+    padding-inline: .65rem;
+  }
+  .artifex-panel {
+    border-radius: .95rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-shell *,
+  .artifex-shell *::before,
+  .artifex-shell *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
+
+
+/* ARTIFEX Premium Redesign — Phase 1B: editor and mobile navigation polish */
+.artifex-editor {
+  min-width: 0;
+  isolation: isolate;
+}
+.artifex-editor-tabs {
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--bg-elevated) 70%, transparent);
+}
+.artifex-editor-toolbar {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.artifex-editor-toolbar button {
+  min-height: 38px;
+  border: 1px solid transparent;
+}
+.artifex-editor-toolbar button:hover {
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+}
+.artifex-editor .cm-editor {
+  font-variant-ligatures: contextual;
+}
+.artifex-editor .cm-line {
+  padding-inline: .35rem;
+}
+.artifex-editor .cm-selectionBackground,
+.artifex-editor .cm-content ::selection {
+  background: color-mix(in srgb, var(--accent-primary) 24%, transparent);
+}
+.artifex-editor-status {
+  border-top: 1px solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.artifex-shell nav[aria-label="Mobile Navigation"] {
+  min-height: calc(62px + env(safe-area-inset-bottom));
+  padding-top: .25rem;
+  border-top-color: color-mix(in srgb, var(--border-subtle) 88%, var(--accent-primary));
+  background: color-mix(in srgb, var(--bg-surface) 91%, transparent);
+  box-shadow: 0 -12px 32px -26px rgba(0, 0, 0, .55);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.artifex-shell nav[aria-label="Mobile Navigation"] button {
+  position: relative;
+  min-height: 56px;
+  gap: .3rem;
+  font-size: 10px;
+  letter-spacing: .01em;
+}
+.artifex-shell nav[aria-label="Mobile Navigation"] button:focus-visible {
+  border-radius: .8rem;
+  outline-offset: -3px;
+}
+.artifex-shell nav[aria-label="Mobile Navigation"] button:hover {
+  background: color-mix(in srgb, var(--accent-primary) 7%, transparent);
+}
+@media (max-width: 640px) {
+  .artifex-editor-tabs { padding-inline: .5rem; }
+  .artifex-editor-toolbar { flex-wrap: wrap; }
+  .artifex-editor .cm-scroller { font-size: max(13px, var(--editor-font-size, 13px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-editor-toolbar button { transition: none; }
+}
+
+
+/* ARTIFEX Premium Redesign — Phase 2: screen-level visual consistency */
+.artifex-shell main {
+  scroll-padding-block: 1.25rem 6rem;
+}
+.artifex-shell main > * {
+  min-width: 0;
+}
+.artifex-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  letter-spacing: .16em;
+  font-size: .66rem;
+  line-height: 1.3;
+}
+.artifex-gradient {
+  position: relative;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--accent-primary) 20%, var(--border-subtle));
+  background:
+    radial-gradient(ellipse at 88% 8%, color-mix(in srgb, var(--accent-secondary) 15%, transparent), transparent 36%),
+    radial-gradient(ellipse at 12% 100%, color-mix(in srgb, var(--accent-primary) 11%, transparent), transparent 42%),
+    linear-gradient(135deg, color-mix(in srgb, var(--bg-surface) 94%, var(--accent-primary)), var(--bg-surface));
+}
+.artifex-gradient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .24;
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--border-subtle) 36%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--border-subtle) 36%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(115deg, black, transparent 76%);
+}
+.artifex-dashboard,
+.artifex-dashboard > section,
+.artifex-dashboard > div {
+  min-width: 0;
+}
+.artifex-dashboard h1,
+.artifex-library h1,
+.artifex-backups h1,
+.artifex-collections h1,
+.artifex-inspectors h1,
+.artifex-device-lab h1,
+.artifex-settings h1,
+.artifex-storage h1,
+.artifex-versions h1,
+.artifex-template-vault h1,
+.artifex-gifts h1 {
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.artifex-dashboard .artifex-panel,
+.artifex-template-vault .artifex-panel,
+.artifex-library .artifex-panel {
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-surface) 97%, var(--accent-primary));
+}
+.artifex-dashboard button,
+.artifex-template-vault button,
+.artifex-library button,
+.artifex-backups button,
+.artifex-collections button,
+.artifex-inspectors button,
+.artifex-device-lab button,
+.artifex-settings button,
+.artifex-storage button,
+.artifex-versions button,
+.artifex-gifts button {
+  touch-action: manipulation;
+}
+.artifex-dashboard :where(button, a),
+.artifex-template-vault :where(button, a),
+.artifex-library :where(button, a) {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.artifex-dashboard :where(button, a):focus-visible,
+.artifex-template-vault :where(button, a):focus-visible,
+.artifex-library :where(button, a):focus-visible {
+  outline-offset: 3px;
+}
+.artifex-shell [role="dialog"] {
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-elevated);
+}
+.artifex-shell :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  border-color: var(--border-subtle);
+}
+.artifex-shell :where(input, select, textarea)::placeholder {
+  color: color-mix(in srgb, var(--text-secondary) 72%, transparent);
+}
+@media (max-width: 640px) {
+  .artifex-shell main:not(:has(.artifex-editor)) {
+    padding-bottom: max(6rem, calc(5rem + env(safe-area-inset-bottom)));
+  }
+  .artifex-gradient {
+    border-radius: 1.15rem;
+  }
+  .artifex-dashboard .artifex-panel,
+  .artifex-template-vault .artifex-panel {
+    border-radius: .95rem;
+  }
+  .artifex-shell [role="dialog"] {
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifex-dashboard *,
+  .artifex-template-vault *,
+  .artifex-library * {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
+
+
+/* Final shell and dashboard polish */
+.artifex-main {
+  min-width: 0;
+  isolation: isolate;
+}
+.artifex-dashboard {
+  padding-inline: clamp(0rem, 1.1vw, .75rem);
+}
+.artifex-dashboard > section,
+.artifex-dashboard > div {
+  min-width: 0;
+}
+.artifex-mobile-nav {
+  padding-bottom: max(.35rem, env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 30px -26px rgba(0, 0, 0, .55);
+}
+.artifex-mobile-nav button {
+  min-width: 0;
+  min-height: 56px;
+  touch-action: manipulation;
+}
+.artifex-mobile-drawer {
+  padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior: contain;
+}
+.artifex-mobile-backdrop {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 640px) {
+  .artifex-main:not(:has(.artifex-editor)) {
+    padding-inline: .875rem;
+  }
+  .artifex-dashboard {
+    padding-inline: 0;
+  }
+  .artifex-dashboard > section:first-of-type {
+    border-radius: 1.2rem;
+  }
+}
+@media (min-width: 1024px) {
+  .artifex-main {
+    min-height: calc(100vh - 68px);
+  }
+}
+
+.artifex-mobile-nav button[aria-current="page"]::before {
+  position: absolute;
+  top: 0;
+  left: 30%;
+  width: 40%;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: var(--accent-primary);
+  content: "";
+}
+.artifex-mobile-nav button:active {
+  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+}
