@@ -2,7 +2,7 @@ name: Verify feature branches
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, redesign/artifex-premium-workspace]
   workflow_dispatch:
 
 permissions:
