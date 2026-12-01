@@ -48,6 +48,12 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
         run: npm run build
 
+      - name: Editor tab lifecycle browser regression
+        run: npm run test:e2e:editor
+
+      - name: Live artifact browser regression
+        run: npm run test:e2e:live-artifact
+
       - name: Add .nojekyll
         run: touch out/.nojekyll
 
