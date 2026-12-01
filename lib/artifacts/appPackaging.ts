@@ -121,7 +121,7 @@ if (!gradleSource.includes('signingConfigs {')) {
     console.error('Could not locate Android release buildTypes block; refusing to create an unsigned release.');
     process.exit(1);
   }
-  const signing = "signingConfigs {\\n        release {\\n            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))\\n            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')\\n            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')\\n            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')\\n        }\\n    }\\n    "
+  const signing = "signingConfigs {\n        release {\n            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))\n            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')\n            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')\n            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')\n        }\n    }
   gradleSource = gradleSource.replace(releaseBlock, signing + "buildTypes {\n        release {\n            signingConfig signingConfigs.release");
   (await import('node:fs')).writeFileSync(gradleFile, gradleSource);
 }
