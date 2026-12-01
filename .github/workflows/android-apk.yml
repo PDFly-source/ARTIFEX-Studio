@@ -75,7 +75,6 @@ jobs:
           sha256sum ../dist/artifex-debug.apk | tee ../dist/SHA256SUMS.txt
 
       - name: Build privately signed release APK (only when signing secrets are configured)
-        if: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 != '' && secrets.ARTIFEX_KEY_ALIAS != '' && secrets.ARTIFEX_STORE_PASSWORD != '' && secrets.ARTIFEX_KEY_PASSWORD != '' }}
         working-directory: appkit
         env:
           KEYSTORE_BASE64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
@@ -84,6 +83,14 @@ jobs:
           ARTIFEX_KEY_PASSWORD: ${{ secrets.ARTIFEX_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64$ARTIFEX_KEY_ALIAS$ARTIFEX_STORE_PASSWORD$ARTIFEX_KEY_PASSWORD" ]; then
+            echo "Release signing secrets are not configured; verified debug APK will be uploaded instead."
+            exit 0
+          fi
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$ARTIFEX_KEY_ALIAS" ] || [ -z "$ARTIFEX_STORE_PASSWORD" ] || [ -z "$ARTIFEX_KEY_PASSWORD" ]; then
+            echo "::error::All four release signing secrets must be configured together."
+            exit 1
+          fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/artifex-release.jks"
           chmod 600 "$RUNNER_TEMP/artifex-release.jks"
           export ARTIFEX_KEYSTORE_PATH="$RUNNER_TEMP/artifex-release.jks"
