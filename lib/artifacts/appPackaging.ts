@@ -126,7 +126,7 @@ if (process.env.TERMUX_VERSION && process.env.PREFIX) {
   const fs = await import('node:fs');
   const existingProperties = existsSync(propertiesFile) ? fs.readFileSync(propertiesFile, 'utf8') : '';
   if (!existingProperties.includes('android.aapt2FromMavenOverride=')) {
-    fs.appendFileSync(propertiesFile, '\\nandroid.aapt2FromMavenOverride=' + nativeAapt2 + '\\n');
+    fs.appendFileSync(propertiesFile, '\nandroid.aapt2FromMavenOverride=' + nativeAapt2 + '\n');
   }
 }
 const buildTypesIndex = gradleSource.indexOf('buildTypes {');
@@ -172,7 +172,7 @@ const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 let apksigner;
 if (process.env.TERMUX_VERSION) {
   const lookup = spawnSync('which', ['apksigner'], { encoding: 'utf8' });
-  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\\r?\\n/)[0];
+  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?\n/)[0];
 }
 if (!apksigner && sdk) {
   const buildTools = resolve(sdk, 'build-tools');
@@ -186,7 +186,7 @@ if (!apksigner && sdk) {
 }
 if (!apksigner) {
   const lookup = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['apksigner'], { encoding: 'utf8' });
-  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\\r?\\n/)[0];
+  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?\n/)[0];
 }
 if (apksigner) {
   const verify = spawnSync(apksigner, ['verify', '--verbose', apk], { stdio: 'inherit' });
