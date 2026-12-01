@@ -109,11 +109,31 @@ if (!existsSync(resolve(androidDir, 'gradlew'))) {
   console.error('Android project missing. Run npm run android:prepare first.');
   process.exit(1);
 }
-const env = { ...process.env };
-env['ORG_GRADLE_PROJECT_android.injected.signing.store.file'] = keystore;
-env['ORG_GRADLE_PROJECT_android.injected.signing.store.password'] = process.env.ARTIFEX_STORE_PASSWORD;
-env['ORG_GRADLE_PROJECT_android.injected.signing.key.alias'] = process.env.ARTIFEX_KEY_ALIAS;
-env['ORG_GRADLE_PROJECT_android.injected.signing.key.password'] = process.env.ARTIFEX_KEY_PASSWORD;
+const gradleFile = resolve(androidDir, 'app/build.gradle');
+if (!existsSync(gradleFile)) {
+  console.error('Android app Gradle file is missing.');
+  process.exit(1);
+}
+let gradleSource = (await import('node:fs')).readFileSync(gradleFile, 'utf8');
+if (!gradleSource.includes('signingConfigs {')) {
+  const releaseBlock = /buildTypes\\s*\\{\\s*release\\s*\\{/;
+  if (!releaseBlock.test(gradleSource)) {
+    console.error('Could not locate Android release buildTypes block; refusing to create an unsigned release.');
+    process.exit(1);
+  }
+  const signing = `signingConfigs {
+        release {
+            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))
+            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')
+            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')
+            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')
+        }
+    }
+    `;
+  gradleSource = gradleSource.replace(releaseBlock, signing + "buildTypes {\\n        release {\\n            signingConfig signingConfigs.release");
+  (await import('node:fs')).writeFileSync(gradleFile, gradleSource);
+}
+const env = { ...process.env, ARTIFEX_KEYSTORE_PATH: keystore };
 const gradle = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
 const result = spawnSync(gradle, ['assembleRelease'], { cwd: androidDir, env, stdio: 'inherit' });
 if (result.status !== 0) process.exit(result.status ?? 1);
