@@ -1164,9 +1164,11 @@ export function WorkspaceShell() {
 
       {/* Hybrid Offline Share Modal */}
       <ShareArtifactModal
+        key={shareArtifact?.id || 'empty'}
         artifact={shareArtifact}
         open={Boolean(shareArtifact)}
         onOpenChange={(o) => !o && setShareArtifact(null)}
+        onArtifactUpdated={(updated) => setShareArtifact(updated)}
       />
 
       {/* Gift share & capsule modal */}

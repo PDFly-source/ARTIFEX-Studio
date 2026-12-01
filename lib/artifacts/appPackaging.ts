@@ -1,0 +1,107 @@
+import JSZip from 'jszip';
+import type { Artifact } from '@/types';
+import { BASE_PATH } from '@/lib/basePath';
+
+const MAX_LIVE_URL_LENGTH = 900_000;
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+function base64UrlToBytes(value: string): Uint8Array {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4);
+  const binary = atob(base64);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+export async function createArtifactLiveUrl(artifact: Artifact): Promise<string> {
+  const payload = JSON.stringify({ schema: 'artifex-live-artifact', version: 1, title: artifact.title, description: artifact.description, source: artifact.source, splashScreen: artifact.splashScreen ?? null });
+  const bytes = new TextEncoder().encode(payload);
+  let encoded: string;
+  let compression = 'plain';
+  if ('CompressionStream' in window) {
+    try {
+      const compressed = await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+      encoded = bytesToBase64Url(new Uint8Array(compressed));
+      compression = 'gzip';
+    } catch { encoded = bytesToBase64Url(bytes); }
+  } else encoded = bytesToBase64Url(bytes);
+  const url = new URL(BASE_PATH + '/live/', window.location.origin);
+  url.hash = 'v=1&compression=' + compression + '&data=' + encoded;
+  if (url.toString().length > MAX_LIVE_URL_LENGTH) throw new Error('This artifact is too large for a portable live link. Download the standalone HTML or app package instead.');
+  return url.toString();
+}
+function escapeAttribute(value: string): string { return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+export function buildArtifactHtmlWithSplash(artifact: Pick<Artifact, 'source' | 'splashScreen' | 'title'>): string {
+  const splash = artifact.splashScreen;
+  const image = splash?.enabled ? splash.imageDataUrl : null;
+  if (!image || !/^data:image\/(?:png|jpeg|webp);base64,/i.test(image)) return artifact.source;
+  const background = /^#[0-9a-f]{6}$/i.test(splash?.backgroundColor || '') ? splash!.backgroundColor : '#080B18';
+  const duration = Math.min(6000, Math.max(600, Number(splash?.durationMs) || 1800));
+  const overlay = [
+    '<div id="artifex-launch-splash" role="status" aria-label="Launching ' + escapeAttribute(artifact.title) + '"><img src="' + escapeAttribute(image) + '" alt="" /></div>',
+    '<style>#artifex-launch-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:' + background + ';opacity:1;visibility:visible;transition:opacity .32s ease,visibility .32s ease}#artifex-launch-splash img{display:block;width:100%;height:100%;object-fit:contain}#artifex-launch-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}@media(prefers-reduced-motion:reduce){#artifex-launch-splash{transition:none}}</style>',
+    '<script>(()=>{const s=document.getElementById("artifex-launch-splash");if(!s)return;let h=false;const hide=()=>{if(h)return;h=true;s.classList.add("is-hidden");window.setTimeout(()=>s.remove(),400)};window.addEventListener("load",()=>window.setTimeout(hide,' + duration + '),{once:true});window.setTimeout(hide,' + (duration + 1800) + ')})();</script>',
+  ].join('\n');
+  if (/<\/body\s*>/i.test(artifact.source)) return artifact.source.replace(/<\/body\s*>/i, overlay + '\n</body>');
+  return artifact.source + '\n' + overlay;
+}
+function safeSlug(value: string): string { return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'artifact'; }
+function safeDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function makeInstallableHtml(artifact: Artifact): string {
+  let html = buildArtifactHtmlWithSplash(artifact);
+  const requestedBackground = artifact.splashScreen?.backgroundColor || '#080B18';
+  const bg = /^#[0-9a-f]{6}$/i.test(requestedBackground) ? requestedBackground : '#080B18';
+  const manifestLink = '<link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="' + bg + '">';
+  const headPattern = new RegExp('</head\\s*>', 'i');
+  const bodyPattern = new RegExp('</body\\s*>', 'i');
+  if (headPattern.test(html)) html = html.replace(headPattern, manifestLink + '\n</head>');
+  else html = manifestLink + '\n' + html;
+  const workerScript = '<script src="./register-service-worker.js"></script>';
+  if (bodyPattern.test(html)) return html.replace(bodyPattern, workerScript + '\n</body>');
+  return html + '\n' + workerScript;
+}
+
+export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> {
+  const zip = new JSZip();
+  const slug = safeSlug(artifact.title);
+  const appId = 'com.artifex.apps.' + slug.replace(/-/g, '');
+  const web = zip.folder('www');
+  if (!web) throw new Error('Could not create the web app package.');
+  const appHtml = makeInstallableHtml(artifact);
+  web.file('index.html', appHtml);
+  const requestedBackground = artifact.splashScreen?.backgroundColor || '#080B18';
+  const bg = /^#[0-9a-f]{6}$/i.test(requestedBackground) ? requestedBackground : '#080B18';
+  const splashImageMatch = artifact.splashScreen?.enabled ? artifact.splashScreen.imageDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i) : null;
+  const splashExtension = splashImageMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : splashImageMatch?.[1]?.toLowerCase();
+  if (splashImageMatch && splashExtension) web.file('resources/splash.' + splashExtension, splashImageMatch[2], { base64: true });
+  web.file('manifest.webmanifest', JSON.stringify({ id: './', name: artifact.title, short_name: artifact.title.slice(0, 12), description: artifact.description || artifact.title + ' — created with ARTIFEX Studio', start_url: './index.html', scope: './', display: 'standalone', orientation: 'any', background_color: bg, theme_color: bg, icons: [{ src: './app-icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }] }, null, 2));
+  web.file('app-icon.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="' + bg + '"/><path d="M256 72 420 400H92L256 72Z" fill="#8B7CFF"/><path d="m256 190 104 210H152l104-210Z" fill="#fff" opacity=".9"/></svg>');
+  web.file('service-worker.js', "const CACHE='artifex-" + slug + "-v1';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./app-icon.svg']))));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return response})))})");
+  web.file('register-service-worker.js', "if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{scope:'./'}).catch(()=>{}))}");
+  zip.file('capacitor.config.ts', "import type { CapacitorConfig } from '@capacitor/cli';\nconst config: CapacitorConfig = {\n  appId: '" + appId + "',\n  appName: " + JSON.stringify(artifact.title) + ",\n  webDir: 'www',\n  bundledWebRuntime: false,\n  plugins: { SplashScreen: { launchShowDuration: " + (artifact.splashScreen?.enabled ? Math.min(6000, Math.max(600, artifact.splashScreen.durationMs || 1800)) : 0) + ", launchAutoHide: true, backgroundColor: '" + bg + "', showSpinner: false, androidSplashResourceName: '" + 'splash' + "', androidScaleType: 'CENTER_INSIDE' } }\n};\nexport default config;\n");
+  zip.file('scripts/copy-android-splash.mjs', "import { access, copyFile, mkdir } from 'node:fs/promises';\nimport { resolve } from 'node:path';\nconst root = process.cwd();\nconst sourceDir = resolve(root, 'www/resources');\nconst targetDir = resolve(root, 'android/app/src/main/res/drawable-nodpi');\nlet copied = false;\nfor (const extension of ['png', 'jpg', 'webp']) {\n  const source = resolve(sourceDir, 'splash.' + extension);\n  try { await access(source); await mkdir(targetDir, { recursive: true }); await copyFile(source, resolve(targetDir, 'splash.' + extension)); console.log('Installed native splash resource: splash.' + extension); copied = true; break; }\n  catch (error) { if (error?.code !== 'ENOENT') throw error; }\n}\nif (!copied) console.log('No custom splash image found; keeping the default Android splash.');\n");
+  zip.file('package.json', JSON.stringify({ name: 'artifex-' + slug, version: '1.0.0', private: true, description: artifact.description || artifact.title + ' Android and installable web app', scripts: { android: 'npx cap sync android', 'android:open': 'npx cap open android', 'android:prepare': 'npx cap add android && node scripts/copy-android-splash.mjs && npx cap sync android', 'android:sync': 'node scripts/copy-android-splash.mjs && npx cap sync android', 'android:build': 'node scripts/copy-android-splash.mjs && cd android && ./gradlew assembleDebug' }, dependencies: { '@capacitor/android': '^7.4.3', '@capacitor/core': '^7.4.3', '@capacitor/splash-screen': '^7.0.0' }, devDependencies: { '@capacitor/cli': '^7.4.3', typescript: '^5.9.3' } }, null, 2));
+  zip.file('README.md', '# ' + artifact.title + '\n\n' + "# Generated by ARTIFEX Studio\n\nIncludes your standalone HTML5 app, configured launch splash, offline web manifest and Capacitor Android project starter.\n\n## Install as a web app\n\n1. Host the contents of the www/ folder on any HTTPS static host.\n2. Open the hosted URL in Chrome on Android.\n3. Use the browser menu → Install app / Add to Home screen.\n\n## Build an Android APK\n\nAn APK is not pre-signed or generated inside this ZIP. APKs must be compiled and signed with an Android build environment and your own signing key.\n\n1. Install Node.js 20+ and Android Studio with Android SDK.\n2. Run npm install in this folder.\n3. Run npm run android:prepare to create the Android project, install Capacitor and automatically copy your selected splash image into Android's native drawable resources.\n4. Run npm run android:open to open Android Studio and build a signed APK, or run npm run android:build to create a debug APK.\n5. If you change the splash artwork later, run npm run android:sync before building again.\n\nThe native SplashScreen plugin is configured to use your splash resource, background and duration. Android 12+ may apply the system splash-screen icon treatment and can limit custom full-screen artwork. Keep your signing keystore private; ARTIFEX Studio never receives it.\n");
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+}
+
+export async function downloadArtifactAppKit(artifact: Artifact): Promise<void> {
+  const blob = await buildArtifactAppKitZip(artifact);
+  safeDownload(blob, safeSlug(artifact.title) + '-android-app-kit.zip');
+}
+export async function decodeLiveArtifactPayload(data: string, compression: string): Promise<{ title: string; description: string; source: string; splashScreen: Artifact['splashScreen'] }> {
+  const bytes = base64UrlToBytes(data);
+  let output = bytes;
+  if (compression === 'gzip') {
+    if (!('DecompressionStream' in window)) throw new Error('This browser cannot open compressed live artifact links. Please use a recent Chrome or Edge version.');
+    output = new Uint8Array(await new Response(new Blob([new Uint8Array(bytes).buffer as ArrayBuffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  }
+  const payload = JSON.parse(new TextDecoder().decode(output)) as { schema?: string; version?: number; title?: string; description?: string; source?: string; splashScreen?: Artifact['splashScreen'] };
+  if (payload.schema !== 'artifex-live-artifact' || payload.version !== 1 || typeof payload.source !== 'string' || !payload.source) throw new Error('This live artifact link is invalid or unsupported.');
+  return { title: payload.title || 'ARTIFEX Artifact', description: payload.description || '', source: payload.source, splashScreen: payload.splashScreen ?? null };
+}

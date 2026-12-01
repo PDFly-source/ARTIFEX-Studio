@@ -42,11 +42,20 @@ export interface ArtifactMetadata {
   lastOpenedAt?: number;
 }
 
+export interface ArtifactSplashConfig {
+  enabled: boolean;
+  imageDataUrl: string | null;
+  backgroundColor: string;
+  durationMs: number;
+}
+
 export interface Artifact {
   id: string;
   title: string;
   description: string;
   source: string;
+  /** Per-artifact app launch branding; optional for backward compatibility. */
+  splashScreen?: ArtifactSplashConfig | null;
   thumbnail: string | null;
   collectionId: string | null;
   tags: string[];

@@ -117,6 +117,13 @@ export class ArtifexDatabase extends Dexie {
       changelog: 'id, artifactId, versionId, createdAt, kind',
     });
 
+    // v8: per-artifact app launch branding. Additive backfill only.
+    this.version(8).upgrade(async (tx) => {
+      await tx.table('artifacts').toCollection().modify((record: Record<string, unknown>) => {
+        if (!('splashScreen' in record)) record.splashScreen = null;
+      });
+    });
+
     // v6: safety checkpoints for Smart Update. Additive table only; every
     // existing artifact, version, collection, gift project and backup stays.
     this.version(6).stores({

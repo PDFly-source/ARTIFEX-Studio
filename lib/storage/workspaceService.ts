@@ -9,6 +9,7 @@ import type {
   ActivityEvent,
   Artifact,
   ArtifactMetadata,
+  ArtifactSplashConfig,
   ArtifactVersion,
   BackupRecord,
   Collection,
@@ -132,6 +133,7 @@ export async function createArtifact(input: {
   thumbnail?: string | null;
   notes?: string;
   customLabels?: string[];
+  splashScreen?: ArtifactSplashConfig | null;
   kind?: 'initial' | 'import';
 }): Promise<Artifact> {
   const title = input.title.trim();
@@ -158,6 +160,7 @@ export async function createArtifact(input: {
     title,
     description: input.description.trim(),
     source: input.source,
+    splashScreen: input.splashScreen ?? null,
     thumbnail: input.thumbnail ?? generateArtifactThumbnail(title, input.source),
     collectionId: input.collectionId || null,
     tags: cleanTags,
@@ -215,6 +218,7 @@ export async function updateArtifact(
     customLabels?: string[];
     isFavorite?: boolean;
     isPinned?: boolean;
+    splashScreen?: ArtifactSplashConfig | null;
   },
   options?: {
     createVersionSnapshot?: boolean;
@@ -308,6 +312,7 @@ export async function updateArtifact(
           ? changes.description.trim()
           : existing.description,
       source: nextSource,
+      splashScreen: changes.splashScreen !== undefined ? changes.splashScreen : (existing.splashScreen ?? null),
       thumbnail:
         changes.thumbnail !== undefined
           ? changes.thumbnail
