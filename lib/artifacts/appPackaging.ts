@@ -146,7 +146,6 @@ if (!releaseBody.includes('signingConfig signingConfigs.release')) {
   gradleSource = gradleSource.slice(0, releaseOpenBrace) + "\n            signingConfig signingConfigs.release" + gradleSource.slice(releaseOpenBrace);
 }
   (await import('node:fs')).writeFileSync(gradleFile, gradleSource);
-}
 const env = { ...process.env, ARTIFEX_KEYSTORE_PATH: keystore };
 const gradle = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
 const result = spawnSync(gradle, ['assembleRelease'], { cwd: androidDir, env, stdio: 'inherit' });
