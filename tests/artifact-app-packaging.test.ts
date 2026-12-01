@@ -54,6 +54,7 @@ async function run() {
   const readme = await zip.file('README.md')?.async('string');
   const nativeSplash = await zip.file('www/resources/splash.png')?.async('base64');
   const splashCopyScript = await zip.file('scripts/copy-android-splash.mjs')?.async('string');
+  const releaseBuildScript = await zip.file('scripts/build-release.mjs')?.async('string');
   const packageJson = JSON.parse((await zip.file('package.json')!.async('string')));
   check('app package contains standalone HTML', Boolean(index?.includes('<h1>Hello app</h1>')));
   check('app HTML links manifest and service worker', Boolean(index?.includes('manifest.webmanifest') && index.includes('register-service-worker.js')));
@@ -63,6 +64,9 @@ async function run() {
   check('uploaded splash image is included as an Android drawable resource', nativeSplash === 'aGVsbG8=' && Boolean(nativeConfig?.includes("androidSplashResourceName: 'splash'")));
   check('Android setup automatically installs the uploaded splash resource', Boolean(splashCopyScript?.includes('drawable-nodpi') && packageJson.scripts['android:prepare']?.includes('copy-android-splash.mjs')));
   check('README explains APK build and signing requirements', Boolean(readme?.includes('Android Studio') && readme.includes('signing key')));
+  check('release APK script requires a private keystore and passwords', Boolean(releaseBuildScript?.includes('ARTIFEX_KEYSTORE_PATH') && releaseBuildScript.includes('ARTIFEX_STORE_PASSWORD') && releaseBuildScript.includes('ARTIFEX_KEY_PASSWORD')));
+  check('release APK script fails closed unless apksigner verifies the APK', Boolean(releaseBuildScript?.includes('apksigner') && releaseBuildScript.includes('refusing to publish an unverified APK')));
+  check('release APK script creates an assembleRelease build and checksum', Boolean(releaseBuildScript?.includes('assembleRelease') && releaseBuildScript.includes('SHA-256')));
 
   console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
   if (failures.length) process.exit(1);
