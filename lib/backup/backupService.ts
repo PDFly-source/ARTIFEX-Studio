@@ -10,6 +10,7 @@ import {
   recordBackupHistory,
 } from '@/lib/storage/workspaceService';
 import { computeSha256Hex, generateArtifactThumbnail } from '@/lib/utils/htmlAnalysis';
+import { buildArtifactHtmlWithSplash } from '@/lib/artifacts/appPackaging';
 import type {
   Artifact,
   ArtifactVersion,
@@ -66,7 +67,8 @@ export async function exportSingleArtifactHtml(
   artifact: Artifact,
   options?: { stripComments?: boolean; collapseBlankLines?: boolean }
 ): Promise<void> {
-  const html = options ? optimizeHtmlForExport(artifact.source, options) : artifact.source;
+  const optimizedSource = options ? optimizeHtmlForExport(artifact.source, options) : artifact.source;
+  const html = buildArtifactHtmlWithSplash({ ...artifact, source: optimizedSource });
   const filename = sanitizeFilename(artifact.title, 'html');
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   triggerFileDownload(blob, filename);
@@ -117,7 +119,7 @@ export async function exportArtifactsAsZip(
     }
     usedNames.add(fullPath);
 
-    zip.file(fullPath, art.source);
+    zip.file(fullPath, buildArtifactHtmlWithSplash(art));
     manifestEntries.push({
       id: art.id,
       title: art.title,

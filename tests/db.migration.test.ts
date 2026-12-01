@@ -103,8 +103,8 @@ async function run() {
 
   const db = new ArtifexDatabase();
   await db.open();
-  // v5 (artifact thumbnails) is additive and lands in the same upgrade path.
-  check('database upgraded to version 7', db.verno === 7);
+  // v8 adds per-artifact splash settings without rewriting saved HTML.
+  check('database upgraded to version 8', db.verno === 8);
   check('giftCollections table exists after upgrade', Boolean(db.tables.find((t) => t.name === 'giftCollections')));
 
   const gift = await db.giftProjects.get('gift_legacy');
@@ -122,6 +122,8 @@ async function run() {
   const artifact = await db.artifacts.get('art_existing');
   check('existing artifact untouched', artifact?.title === 'Existing artifact' && artifact?.source === '<h1>hello</h1>');
   check('existing artifact favorite flag untouched', artifact?.isFavorite === true);
+  check('legacy artifact splash setting backfilled to null', artifact?.splashScreen === null);
+  check('legacy artifact source remains unchanged', artifact?.source === '<h1>hello</h1>');
   const version = await db.versions.get('ver_1');
   check('existing artifact version untouched', version?.versionNumber === 1);
 
@@ -144,7 +146,7 @@ async function run() {
   // --- 4. Re-open: the upgrade must not run twice or lose data -------------
   const reopened = new ArtifexDatabase();
   await reopened.open();
-  check('reopening keeps version 7', reopened.verno === 7);
+  check('reopening keeps version 8', reopened.verno === 8);
   check('reopening keeps the gift record', Boolean(await reopened.giftProjects.get('gift_legacy')));
   check('reopening keeps the collection', Boolean(await reopened.giftCollections.get('col_test')));
   reopened.close();

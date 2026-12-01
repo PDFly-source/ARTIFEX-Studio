@@ -12,6 +12,9 @@ import {
   QrCode,
   Share2,
   ShieldAlert,
+  ImagePlus,
+  Smartphone,
+  Link2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, ModalDialog } from '@/components/shared/ui';
@@ -21,16 +24,20 @@ import {
   exportSingleArtifactHtml,
   optimizeHtmlForExport,
 } from '@/lib/backup/backupService';
-import type { Artifact } from '@/types';
+import { updateArtifact } from '@/lib/storage/workspaceService';
+import { createArtifactLiveUrl, downloadArtifactAppKit } from '@/lib/artifacts/appPackaging';
+import type { Artifact, ArtifactSplashConfig } from '@/types';
 
 export function ShareArtifactModal({
   artifact,
   open,
   onOpenChange,
+  onArtifactUpdated,
 }: {
   artifact: Artifact | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onArtifactUpdated?: (artifact: Artifact) => void;
 }) {
   const [stripComments, setStripComments] = useState(false);
   const [collapseBlankLines, setCollapseBlankLines] = useState(false);
@@ -39,6 +46,28 @@ export function ShareArtifactModal({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrNotice, setQrNotice] = useState<string>('');
   const [customUrlForQr, setCustomUrlForQr] = useState('');
+  const [liveUrl, setLiveUrl] = useState('');
+  const [splashSaving, setSplashSaving] = useState(false);
+  const [splashConfig, setSplashConfig] = useState<ArtifactSplashConfig>(() => artifact?.splashScreen ?? { enabled: false, imageDataUrl: null, backgroundColor: '#080B18', durationMs: 1800 });
+  const [splashFileName, setSplashFileName] = useState('');
+  const splashInputRef = React.useRef<HTMLInputElement>(null);
+
+  const persistSplash = async () => {
+    if (!artifact) throw new Error('No artifact selected.');
+    const result = await updateArtifact(artifact.id, { splashScreen: splashConfig });
+    onArtifactUpdated?.(result.artifact); return result.artifact;
+  };
+  const handleSplashUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; if (!file) return;
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { toast.error('Choose a PNG, JPG or WebP image. SVG is not accepted.'); event.target.value=''; return; }
+    if (file.size > 3 * 1024 * 1024) { toast.error('Splash image must be 3 MB or smaller.'); event.target.value=''; return; }
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === 'string') { setSplashConfig((s) => ({ ...s, enabled: true, imageDataUrl: reader.result as string })); setSplashFileName(file.name); } };
+    reader.onerror = () => toast.error('Could not read the selected image.'); reader.readAsDataURL(file); event.target.value='';
+  };
+  const handleSaveSplash = async () => { setSplashSaving(true); try { await persistSplash(); toast.success('Artifact splash screen saved.'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save splash screen.'); } finally { setSplashSaving(false); } };
+  const handleCreateLiveLink = async () => { try { const updated = await persistSplash(); const url = await createArtifactLiveUrl(updated); setLiveUrl(url); setCustomUrlForQr(url); toast.success('Portable live artifact link created.'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not create live link.'); } };
+  const handleDownloadAppKit = async () => { setSplashSaving(true); try { const updated = await persistSplash(); await downloadArtifactAppKit(updated); toast.success('Android app project package downloaded.'); } catch (e) { toast.error(e instanceof Error ? e.message : 'App package export failed.'); } finally { setSplashSaving(false); } };
 
   const canNativeShare =
     typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -179,7 +208,7 @@ export function ShareArtifactModal({
 
   const handleDownloadHtml = async () => {
     try {
-      await exportSingleArtifactHtml(artifact, {
+      await exportSingleArtifactHtml({ ...artifact, splashScreen: splashConfig }, {
         stripComments,
         collapseBlankLines,
       });
@@ -191,7 +220,8 @@ export function ShareArtifactModal({
 
   const handleDownloadZip = async () => {
     try {
-      await exportArtifactsAsZip([artifact]);
+      const updated = await persistSplash();
+      await exportArtifactsAsZip([updated]);
       toast.success('ZIP bundle exported.');
     } catch {
       toast.error('Failed to export ZIP archive.');
@@ -212,7 +242,7 @@ export function ShareArtifactModal({
       open={open}
       onOpenChange={onOpenChange}
       title={`Share & Export — ${artifact.title}`}
-      description="Offline-first export and local sharing options. Nothing is uploaded to any server."
+      description="Prepare a standalone app, configure its launch splash, or create a portable live link."
       maxWidth="max-w-2xl"
     >
       <div className="space-y-5">
@@ -224,11 +254,23 @@ export function ShareArtifactModal({
               Local-First Sharing Limits
             </p>
             <p className="mt-0.5">
-              ARTIFEX Studio runs strictly offline without a cloud backend, so permanent public links cannot be generated automatically. Temporary local preview Blob URLs work only inside this browser session. For reliable cross-device sharing, export a standalone HTML file or ZIP bundle.
+              Live links carry a compressed copy of this artifact in the URL fragment. The data is not uploaded to ARTIFEX servers. Anyone who receives the link can view its content and source; links are not revocable, and very large artifacts should use the app package or standalone HTML export.
             </p>
           </div>
         </div>
 
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[var(--text-primary)]">App launch splash</h3><p className="mt-0.5 text-xs text-[var(--text-secondary)]">A separate launch screen for this artifact&apos;s exported app.</p></div><label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" checked={splashConfig.enabled} onChange={(e) => setSplashConfig((s) => ({ ...s, enabled: e.target.checked }))} />Enable</label></div>
+          <input ref={splashInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleSplashUpload} className="hidden" />
+          <div className="flex flex-col sm:flex-row gap-3"><button type="button" onClick={() => splashInputRef.current?.click()} className="flex min-h-28 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-3 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-primary)]">{splashConfig.imageDataUrl ? <img src={splashConfig.imageDataUrl} alt="Selected splash preview" className="max-h-28 max-w-full rounded-lg object-contain" /> : <><ImagePlus className="h-5 w-5"/><span>Upload splash image · PNG/JPG/WebP · max 3 MB</span></>}</button><div className="flex min-w-0 flex-1 flex-col justify-center gap-2"><label className="text-xs text-[var(--text-secondary)]">Background color<input type="color" value={splashConfig.backgroundColor} onChange={(e) => setSplashConfig((s) => ({ ...s, backgroundColor: e.target.value }))} className="mt-1 block h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-transparent p-1"/></label><label className="text-xs text-[var(--text-secondary)]">Display duration · {splashConfig.durationMs} ms<input type="range" min="600" max="6000" step="200" value={splashConfig.durationMs} onChange={(e) => setSplashConfig((s) => ({ ...s, durationMs: Number(e.target.value) }))} className="mt-2 w-full"/></label>{splashFileName && <p className="truncate text-[11px] text-[var(--text-secondary)]">{splashFileName}</p>}</div></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-[var(--text-secondary)]">Saved with this artifact and included in its HTML, live link and app package.</p><Button size="sm" variant="secondary" onClick={handleSaveSplash} disabled={splashSaving}>{splashSaving ? 'Saving…' : 'Save splash settings'}</Button></div>
+        </section>
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-4 space-y-3">
+          <div><h3 className="text-sm font-semibold text-[var(--text-primary)]">Live & native app</h3><p className="mt-0.5 text-xs text-[var(--text-secondary)]">Share a portable preview or export an installable web / Android project package.</p></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><Button variant="primary" onClick={handleCreateLiveLink} className="justify-start"><Link2 className="h-4 w-4"/>Create live artifact link</Button><Button variant="secondary" onClick={handleDownloadAppKit} disabled={splashSaving} className="justify-start"><Smartphone className="h-4 w-4"/>Download app project ZIP</Button></div>
+          {liveUrl && <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-3 space-y-2"><p className="text-xs font-medium text-[var(--text-primary)]">Portable live URL</p><p className="break-all font-mono text-[11px] text-[var(--text-secondary)]">{liveUrl}</p><div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => { void navigator.clipboard.writeText(liveUrl).then(() => toast.success('Live URL copied.')).catch(() => toast.error('Clipboard permission denied.')); }}><Copy className="h-3.5 w-3.5"/>Copy link</Button><Button size="sm" variant="outline" onClick={() => window.open(liveUrl, '_blank', 'noopener,noreferrer')}><ExternalLink className="h-3.5 w-3.5"/>Open live</Button></div></div>}
+          <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Android project ZIP is ready for Capacitor + Android Studio. A signed APK still requires an Android SDK build and your private signing key; ARTIFEX does not fabricate or sign APKs in the browser.</p>
+        </section>
         {/* Opt-in Export Optimization (Feature 24) */}
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3.5 space-y-2">
           <p className="text-xs font-semibold text-[var(--text-primary)]">
