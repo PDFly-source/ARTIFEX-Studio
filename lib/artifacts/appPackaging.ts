@@ -115,14 +115,35 @@ if (!existsSync(gradleFile)) {
   process.exit(1);
 }
 let gradleSource = (await import('node:fs')).readFileSync(gradleFile, 'utf8');
+const buildTypesIndex = gradleSource.indexOf('buildTypes {');
+if (buildTypesIndex < 0) {
+  console.error('Could not locate Android buildTypes block; refusing to create an unsigned release.');
+  process.exit(1);
+}
 if (!gradleSource.includes('signingConfigs {')) {
-  const releaseBlock = /buildTypes\s*\{\s*release\s*\{/;
-  if (!releaseBlock.test(gradleSource)) {
-    console.error('Could not locate Android release buildTypes block; refusing to create an unsigned release.');
-    process.exit(1);
-  }
-  const signing = "signingConfigs {\n        release {\n            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))\n            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')\n            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')\n            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')\n        }\n    }
-  gradleSource = gradleSource.replace(releaseBlock, signing + "buildTypes {\n        release {\n            signingConfig signingConfigs.release");
+  const signing = "signingConfigs {\n        release {\n            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))\n            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')\n            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')\n            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')\n        }\n    }\n    ";
+  gradleSource = gradleSource.slice(0, buildTypesIndex) + signing + gradleSource.slice(buildTypesIndex);
+} else if (!/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(gradleSource)) {
+  const signingStart = gradleSource.indexOf('signingConfigs {') + 'signingConfigs {'.length;
+  const releaseSigning = "\n        release {\n            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))\n            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')\n            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')\n            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')\n        }\n    ";
+  gradleSource = gradleSource.slice(0, signingStart) + releaseSigning + gradleSource.slice(signingStart);
+}
+const currentBuildTypesIndex = gradleSource.indexOf('buildTypes {');
+const releaseIndex = gradleSource.indexOf('release {', currentBuildTypesIndex);
+if (releaseIndex < 0) {
+  console.error('Could not locate release build type; refusing to create an unsigned release.');
+  process.exit(1);
+}
+const releaseOpenBrace = gradleSource.indexOf('{', releaseIndex) + 1;
+const releaseCloseBrace = gradleSource.indexOf('\n        }', releaseOpenBrace);
+if (releaseCloseBrace < 0) {
+  console.error('Could not safely locate release build type body.');
+  process.exit(1);
+}
+const releaseBody = gradleSource.slice(releaseOpenBrace, releaseCloseBrace);
+if (!releaseBody.includes('signingConfig signingConfigs.release')) {
+  gradleSource = gradleSource.slice(0, releaseOpenBrace) + "\n            signingConfig signingConfigs.release" + gradleSource.slice(releaseOpenBrace);
+}
   (await import('node:fs')).writeFileSync(gradleFile, gradleSource);
 }
 const env = { ...process.env, ARTIFEX_KEYSTORE_PATH: keystore };
