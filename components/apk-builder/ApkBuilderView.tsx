@@ -22,6 +22,9 @@ export function ApkBuilderView() {
   const [description, setDescription] = useState('');
   const [tagline, setTagline] = useState('YOUR APP • YOUR EXPERIENCE');
   const [themeColor, setThemeColor] = useState('#10172A');
+  const [orientation, setOrientation] = useState<'portrait'|'landscape'|'unspecified'>('unspecified');
+  const [offlineMode, setOfflineMode] = useState(true);
+  const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
@@ -44,7 +47,7 @@ export function ApkBuilderView() {
     if(!html) { toast.error('Upload the main HTML5 file.'); return; }
     setBusy(true); setStatus('Analysing HTML5 source…');
     try {
-      const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,customIcon:icon,customSplash:splash};
+      const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,customIcon:icon,customSplash:splash,orientation,offlineMode,permissions};
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
       await buildAndDownloadApkPackage(zip,name,setStatus);
@@ -92,8 +95,20 @@ export function ApkBuilderView() {
       <p className="text-xs text-[var(--text-secondary)]">One branded Android 16+ system splash is configured. The HTML splash is not injected as a second launch screen.</p>
     </section>
 
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">4. Android capabilities</h2></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={labelClass}>Screen orientation<select className={inputClass} value={orientation} onChange={e=>setOrientation(e.target.value as typeof orientation)}><option value="unspecified">Auto rotate</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+        <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={offlineMode} onChange={e=>setOfflineMode(e.target.checked)}/> Offline-first mode (no Internet permission)</label>
+      </div>
+      <p className="text-xs font-semibold">Opt-in Android permissions — only enable what the HTML app needs</p>
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        {([['camera','Camera'],['microphone','Microphone'],['location','Location'],['notifications','Notifications'],['files','File access']] as const).map(([key,label])=><label key={key} className="flex items-center gap-2"><input type="checkbox" checked={permissions[key]} onChange={e=>setPermissions(p=>({...p,[key]:e.target.checked}))}/>{label}</label>)}
+      </div>
+      <p className="text-xs text-[var(--text-secondary)]">Sensitive permissions are off by default. Android may still require runtime permission prompts inside the app.</p>
+    </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
-      <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">4. Build and release</h2></div>
+      <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">5. Build and release</h2></div>
       <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Release signing is a separate protected step. Never reuse the Android debug key for production. A stable private release keystore is required for updates to install over the previous version.</div>
       <Button disabled={!ready || busy} onClick={onBuild}><Upload className="h-4 w-4"/>{busy ? status || 'Building…' : 'Build Android APK'}</Button>
       <p className="text-[11px] text-[var(--text-secondary)]">Temporary build package only; not added to Artifact Library. Build output is downloaded after server verification.</p>
