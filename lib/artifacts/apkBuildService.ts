@@ -49,7 +49,7 @@ export async function buildAndDownloadArtifactApk(
       resultReady?: boolean;
       error?: string;
     };
-    if (statusResponse.status === 404) throw new Error('The temporary build job expired. Please start a new build.');
+    if (statusResponse.status === 404) throw new Error('The temporary build job expired. Please start a new build.');\n    if (status.status === 'failed') throw new Error(status.error || 'Android build failed. Open the GitHub Actions build log for details.');
     if (!statusResponse.ok) throw new Error(status.error || 'Could not check the Android build status.');
     if (status.resultReady || status.status === 'complete') {
       onStatus?.('APK ready. Downloading and verifying the file…');
