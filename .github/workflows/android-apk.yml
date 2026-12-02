@@ -59,10 +59,10 @@ jobs:
           npm install --no-audit --no-fund
           npx cap add android
           npx cap sync android
-          if [ -f assets/icon.png ] || [ -f assets/splash.png ]; then
+          if [ -f assets/icon-only.png ] || [ -f assets/splash.png ]; then
             mkdir -p assets
-            if [ ! -f assets/icon.png ]; then cp assets/splash.png assets/icon.png; fi
-            if [ ! -f assets/splash.png ]; then cp assets/icon.png assets/splash.png; fi
+            if [ ! -f assets/icon-only.png ]; then cp assets/splash.png assets/icon-only.png; fi
+            if [ ! -f assets/splash.png ]; then cp assets/icon-only.png assets/splash.png; fi
             npx capacitor-assets generate --android
             node scripts/copy-android-splash.mjs
           fi
