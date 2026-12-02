@@ -40,28 +40,28 @@ const duplicate = buildFunctionReplacement(
   incoming,
   'saveArtifact'
 );
-check('rejects ambiguous duplicate existing function names', !duplicate.ok && duplicate.reason?.includes('duplicated'));
+check('rejects ambiguous duplicate existing function names', Boolean(!duplicate.ok && duplicate.reason?.includes('duplicated')));
 
 const duplicateIncoming = buildFunctionReplacement(
   existing,
   incoming + '\nfunction saveArtifact(id) { return otherSave(id); }',
   'saveArtifact'
 );
-check('rejects duplicate incoming declarations', !duplicateIncoming.ok && duplicateIncoming.reason?.includes('duplicate'));
+check('rejects duplicate incoming declarations', Boolean(!duplicateIncoming.ok && duplicateIncoming.reason?.includes('duplicate')));
 
 const changedSignature = buildFunctionReplacement(
   existing,
   incoming.replace('saveArtifact(id)', 'saveArtifact(id, options)'),
   'saveArtifact'
 );
-check('rejects incompatible parameter counts', !changedSignature.ok && changedSignature.reason?.includes('parameter counts'));
+check('rejects incompatible parameter counts', Boolean(!changedSignature.ok && changedSignature.reason?.includes('parameter counts')));
 
 const changedStyle = buildFunctionReplacement(
   existing,
   incoming.replace('function saveArtifact(id)', 'const saveArtifact = (id) =>'),
   'saveArtifact'
 );
-check('rejects function declaration style changes', !changedStyle.ok && changedStyle.reason?.includes('styles differ'));
+check('rejects function declaration style changes', Boolean(!changedStyle.ok && changedStyle.reason?.includes('styles differ')));
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
 if (failures.length) process.exit(1);
