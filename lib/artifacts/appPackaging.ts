@@ -41,12 +41,9 @@ export function buildArtifactHtmlWithSplash(artifact: Pick<Artifact, 'source' | 
     '<div id="artifex-launch-splash" role="status" aria-label="Launching ' + escapeAttribute(artifact.title) + '"><img src="' + escapeAttribute(image) + '" alt="" /></div>',
     '<style>#artifex-launch-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:' + background + ';opacity:1;visibility:visible;transition:opacity .32s ease,visibility .32s ease}#artifex-launch-splash img{display:block;width:100%;height:100%;object-fit:contain}#artifex-launch-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}@media(prefers-reduced-motion:reduce){#artifex-launch-splash{transition:none}}</style>',
     '<script>(()=>{const s=document.getElementById("artifex-launch-splash");if(!s)return;let h=false;const hide=()=>{if(h)return;h=true;s.classList.add("is-hidden");window.setTimeout(()=>s.remove(),400)};window.addEventListener("load",()=>window.setTimeout(hide,' + duration + '),{once:true});window.setTimeout(hide,' + (duration + 1800) + ')})();</script>',
-  ].join('
-');
-  if (/<\/body\s*>/i.test(artifact.source)) return artifact.source.replace(/<\/body\s*>/i, overlay + '
-</body>');
-  return artifact.source + '
-' + overlay;
+  ].join('\\n');
+  if (/<\/body\s*>/i.test(artifact.source)) return artifact.source.replace(/<\/body\s*>/i, overlay + '\\n</body>');
+  return artifact.source + '\\n' + overlay;
 }
 function safeSlug(value: string): string { return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'artifact'; }
 function safeDownload(blob: Blob, filename: string): void {
