@@ -1,9 +1,9 @@
-name: Build one ARTIFEX Library artifact APK
+name: Build standalone ARTIFEX Android release
 on:
   workflow_dispatch:
     inputs:
       job_id:
-        description: Temporary artifact build job ID
+        description: Temporary APK Builder job ID
         required: true
         type: string
 permissions:
@@ -13,16 +13,16 @@ concurrency:
   group: artifex-apk-${{ inputs.job_id }}
   cancel-in-progress: false
 jobs:
-  build:
+  build-release:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Validate job ID
         env:
           JOB_ID: ${{ inputs.job_id }}
         run: |
           [[ "$JOB_ID" =~ ^[0-9a-f-]{36}$ ]] || exit 1
-      - name: Download temporary artifact package
+      - name: Download isolated build package
         env:
           JOB_ID: ${{ inputs.job_id }}
           WORKER_URL: ${{ vars.ARTIFEX_WORKER_URL }}
@@ -30,63 +30,133 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$WORKER_URL" && test -n "$WORKER_SECRET"
-          curl --fail --silent --show-error -H "Authorization: Bearer $WORKER_SECRET" "$WORKER_URL/runner/input?job=$JOB_ID" -o artifact.zip
-          test -s artifact.zip
+          curl --fail --silent --show-error -H "Authorization: Bearer $WORKER_SECRET" "$WORKER_URL/runner/input?job=$JOB_ID" -o input.zip
           mkdir input
           python3 - <<'PY'
           import zipfile
-          z=zipfile.ZipFile("artifact.zip")
+          z=zipfile.ZipFile("input.zip")
           for n in z.namelist():
-              p=n.replace("\\","/")
+              p=n.replace("\\\\","/")
               if p.startswith("/") or ".." in p.split("/"):
                   raise SystemExit("Unsafe ZIP path: "+n)
           z.extractall("input")
           PY
           test -s input/www/index.html
+          test -s input/android-build-config.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - uses: android-actions/setup-android@v3
-      - name: Prepare Capacitor Android app
+      - name: Install Android 16 SDK
+        run: |
+          set -euo pipefail
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses >/dev/null
+      - name: Prepare Capacitor and branding
         working-directory: input
         run: |
           set -euo pipefail
-          test -s package.json && test -s capacitor.config.ts
           npm install --no-audit --no-fund
           npx cap add android
           npx cap sync android
-          if [ -f assets/icon-only.png ] || [ -f assets/splash.png ]; then
-            mkdir -p assets
-            if [ ! -f assets/icon-only.png ]; then cp assets/splash.png assets/icon-only.png; fi
-            if [ ! -f assets/splash.png ]; then cp assets/icon-only.png assets/splash.png; fi
-            npx capacitor-assets generate --android
-            node scripts/copy-android-splash.mjs
-          fi
-      - name: Build and verify APK
+          npx capacitor-assets generate --android
+          node scripts/apply-native-branding.mjs
+      - name: Configure release signing and Android policies
         working-directory: input
+        env:
+          KEYSTORE_B64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          cd android
-          ./gradlew --no-daemon assembleDebug
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
+          test -n "$KEYSTORE_B64" || { echo "::error::Release keystore secret is missing. Configure ARTIFEX_RELEASE_KEYSTORE_BASE64 and the three release password/alias secrets."; exit 1; }
+          test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          mkdir -p android/app
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > android/app/artifex-release.jks
+          test -s android/app/artifex-release.jks
+          python3 - <<'PY'
+          import json, pathlib, re
+          c=json.loads(pathlib.Path("android-build-config.json").read_text())
+          gradle=pathlib.Path("android/app/build.gradle")
+          s=gradle.read_text()
+          if "android {" not in s: raise SystemExit("Android app Gradle configuration not found")
+          block="""
+          android {
+            compileSdk 36
+            defaultConfig {
+              targetSdk 36
+              versionCode %d
+              versionName "%s"
+            }
+            signingConfigs {
+              release {
+                storeFile file("artifex-release.jks")
+                storePassword System.getenv("STORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+              }
+            }
+            buildTypes {
+              release {
+                signingConfig signingConfigs.release
+                minifyEnabled false
+              }
+            }
+          }
+          """ % (int(c["versionCode"]), str(c["versionName"]).replace('"',''))
+          s += "\\n" + block
+          gradle.write_text(s)
+          manifest=pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          m=manifest.read_text()
+          perms=c.get("permissions",{})
+          names={"camera":"android.permission.CAMERA","microphone":"android.permission.RECORD_AUDIO","location":"android.permission.ACCESS_FINE_LOCATION","notifications":"android.permission.POST_NOTIFICATIONS"}
+          for key,permission in names.items():
+            if perms.get(key) and permission not in m:
+              m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\\n    <application',1)
+          if not c.get("offlineMode",True) and "android.permission.INTERNET" not in m:
+            m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\\n    <application',1)
+          if c.get("orientation") in ("portrait","landscape"):
+            orientation="portrait" if c["orientation"]=="portrait" else "landscape"
+            m=re.sub(r'(<activity[^>]*android:name="[^"]*MainActivity"[^>]*)(>)',lambda x:x.group(1)+f' android:screenOrientation="{orientation}"'+x.group(2),m,count=1)
+          manifest.write_text(m)
+          PY
+      - name: Build signed release APK and AAB
+        working-directory: input/android
+        env:
+          STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon clean assembleRelease bundleRelease
+          APK="app/build/outputs/apk/release/app-release.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$APK" && test -s "$AAB"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose "$APK"
           mkdir -p ../out
-          cp "$APK" ../out/artifex-app.apk
-          sha256sum ../out/artifex-app.apk > ../out/SHA256SUMS.txt
-      - name: Return APK to temporary download endpoint
+          cp "$APK" ../out/artifex-release.apk
+          cp "$AAB" ../out/artifex-release.aab
+          sha256sum ../out/artifex-release.apk ../out/artifex-release.aab > ../out/SHA256SUMS.txt
+      - name: Upload release outputs to workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifex-android-release-${{ inputs.job_id }}
+          path: input/out/
+          retention-days: 7
+      - name: Return APK to temporary download service
         env:
           JOB_ID: ${{ inputs.job_id }}
           WORKER_URL: ${{ vars.ARTIFEX_WORKER_URL }}
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-app.apk "$WORKER_URL/runner/result?job=$JOB_ID"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-release.apk "$WORKER_URL/runner/result?job=$JOB_ID"
       - name: Report failed build to temporary job status
         if: failure()
         env:
@@ -95,9 +165,3 @@ jobs:
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
         run: |
           curl --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" "$WORKER_URL/runner/failure?job=$JOB_ID" || true
-      - name: Upload build checksum for audit
-        uses: actions/upload-artifact@v4
-        with:
-          name: artifex-apk-checksum
-          path: input/out/SHA256SUMS.txt
-          retention-days: 1
