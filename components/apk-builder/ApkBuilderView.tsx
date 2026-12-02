@@ -95,7 +95,7 @@ export function ApkBuilderView() {
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">4. Build and release</h2></div>
       <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Release signing is a separate protected step. Never reuse the Android debug key for production. A stable private release keystore is required for updates to install over the previous version.</div>
-      <Button block disabled={!ready || busy} onClick={onBuild}><Upload className="h-4 w-4"/>{busy ? status || 'Building…' : 'Build Android APK'}</Button>
+      <Button disabled={!ready || busy} onClick={onBuild}><Upload className="h-4 w-4"/>{busy ? status || 'Building…' : 'Build Android APK'}</Button>
       <p className="text-[11px] text-[var(--text-secondary)]">Temporary build package only; not added to Artifact Library. Build output is downloaded after server verification.</p>
     </section>
   </div>;
