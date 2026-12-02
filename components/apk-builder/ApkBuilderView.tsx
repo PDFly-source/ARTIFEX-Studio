@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, FileCode2, ImagePlus, Package, ShieldCheck, Smartphone, Upload, Loader2, Sparkles, Clock3, Zap, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
@@ -30,7 +30,10 @@ export function ApkBuilderView() {
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
   const [analysingBrand, setAnalysingBrand] = useState(false);
-  const ready = Boolean(html && name.trim() && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId) && Number(versionCode)>0);
+  const packageIdValid = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId);
+  const versionCodeValid = /^\d+$/.test(versionCode) && Number(versionCode)>0 && Number.isSafeInteger(Number(versionCode));
+  const supportBytes = support.reduce((total,file)=>total+file.size,0);
+  const ready = Boolean(html && name.trim() && packageIdValid && versionCodeValid && versionName.trim() && supportBytes <= 15*1024*1024);
 
   const analyse = async (file: File) => {
     const source = await file.text();
@@ -153,7 +156,8 @@ export function ApkBuilderView() {
       {html && <p className="text-xs text-[var(--status-success)]">Selected: {html.name} · {(html.size/1024).toFixed(1)} KB</p>}
       <label className={labelClass}>Supporting files and project folder (CSS, JS, images, fonts, media)<input className={inputClass} type="file" multiple {...({ webkitdirectory: true, directory: true } as Record<string, boolean>)} onChange={e=>setSupport(Array.from(e.target.files||[]))}/></label>
       <p className="text-xs text-[var(--text-secondary)]">Choose your project folder to preserve relative paths for CSS, JS, images and fonts. Then select its main HTML file above. Upload limit: 20 MiB compressed package.</p>
-      {support.length>0 && <p className="text-xs text-[var(--status-success)]">{support.length} supporting files selected · {(support.reduce((n,x)=>n+x.size,0)/1024/1024).toFixed(2)} MiB source data</p>}
+      {support.length>0 && <p className="text-xs text-[var(--status-success)]">{support.length} supporting files selected · {(supportBytes/1024/1024).toFixed(2)} MiB source data</p>}
+      {supportBytes > 15*1024*1024 && <p className="text-xs text-red-500">Supporting files exceed the 15 MiB source limit. Remove large or unused files.</p>}
     </section>
 
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
@@ -220,6 +224,7 @@ export function ApkBuilderView() {
         <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-[var(--text-secondary)]"><span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3"/>Package</span><span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin"/>Compile</span><span className="flex items-center gap-1"><Clock3 className="h-3 w-3"/>Download</span></div>
         <p className="mt-3 text-xs text-[var(--text-secondary)]">Keep this page open while the build runs. It may take several minutes; the APK downloads automatically when ready.</p>
       </div>}
+      <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">Before building</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Check your main HTML file, linked assets and package ID.</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">During build</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Keep this page open while the cloud runner works.</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">After download</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Install and test on a device before sharing the APK.</p></div></div>
       <p className="text-[11px] text-[var(--text-secondary)]">Build runs in a temporary isolated workspace. Your source project is not added to Artifact Library.</p>
     </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
