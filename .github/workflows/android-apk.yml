@@ -81,6 +81,14 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @out/artifex-app.apk "$WORKER_URL/runner/result?job=$JOB_ID"
+      - name: Report failed build to temporary job status
+        if: failure()
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          WORKER_URL: ${{ vars.ARTIFEX_WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
+        run: |
+          curl --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" "$WORKER_URL/runner/failure?job=$JOB_ID" || true
       - name: Upload build checksum for audit
         uses: actions/upload-artifact@v4
         with:
