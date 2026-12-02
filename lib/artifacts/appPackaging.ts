@@ -113,7 +113,7 @@ self.addEventListener('fetch', (event) => {
 }
 `);
   if (appIconMatch && appIconExtension === 'png') {
-    zip.file('assets/icon.png', appIconMatch[2], { base64: true });
+    zip.file('assets/icon-only.png', appIconMatch[2], { base64: true });
     web.file('resources/icon.png', appIconMatch[2], { base64: true });
   }
   if (splashImageMatch && splashExtension === 'png') {
