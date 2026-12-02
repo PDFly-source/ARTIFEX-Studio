@@ -47,35 +47,79 @@ export function ApkBuilderView() {
 
   const analyseBrandImages = async () => {
     const files = [icon, splash].filter((f): f is File => Boolean(f));
-    if (!files.length) { toast.error('Choose a logo or splash image first.'); return; }
+    if (!files.length) { toast.error('Choose a logo or splash artwork first.'); return; }
     setAnalysingBrand(true);
     try {
-      const counts = new Map<string, number>();
+      type Lab = [number, number, number];
+      const samples: Lab[] = [];
+      const toLab = (r:number,g:number,b:number):Lab => {
+        const linear = (v:number) => { v/=255; return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4); };
+        const R=linear(r),G=linear(g),B=linear(b);
+        const x=(R*0.4124564+G*0.3575761+B*0.1804375)/0.95047;
+        const y=(R*0.2126729+G*0.7151522+B*0.0721750);
+        const z=(R*0.0193339+G*0.1191920+B*0.9503041)/1.08883;
+        const f=(t:number)=>t>0.008856?Math.cbrt(t):(7.787*t+16/116);
+        const X=f(x),Y=f(y),Z=f(z);
+        return [116*Y-16,500*(X-Y),200*(Y-Z)];
+      };
+      const addRgb=(r:number,g:number,b:number,weight=1)=>{ for(let n=0;n<weight;n++) samples.push(toLab(r,g,b)); };
       for (const file of files) {
-        const url = URL.createObjectURL(file);
+        if (/\.(html?|xhtml)$/i.test(file.name) || file.type==='text/html') {
+          const source=await file.text();
+          for (const m of source.matchAll(/#([0-9a-f]{6})\b/gi)) addRgb(parseInt(m[1].slice(0,2),16),parseInt(m[1].slice(2,4),16),parseInt(m[1].slice(4,6),16),3);
+          for (const m of source.matchAll(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/gi)) addRgb(Math.min(255,+m[1]),Math.min(255,+m[2]),Math.min(255,+m[3]),3);
+          continue;
+        }
+        if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp)$/i.test(file.name)) continue;
+        const url=URL.createObjectURL(file);
         try {
-          const image = new Image(); image.src = url; await image.decode();
-          const canvas = document.createElement('canvas'); canvas.width = 48; canvas.height = 48;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          if (!ctx) continue;
-          ctx.drawImage(image, 0, 0, 48, 48);
-          const pixels = ctx.getImageData(0, 0, 48, 48).data;
-          for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i + 3] < 160) continue;
-            const r = Math.round(pixels[i] / 32) * 32;
-            const g = Math.round(pixels[i + 1] / 32) * 32;
-            const b = Math.round(pixels[i + 2] / 32) * 32;
-            if (Math.max(r,g,b) - Math.min(r,g,b) < 22 && (r+g+b)/3 > 225) continue;
-            const hex = '#' + [r,g,b].map(v => Math.min(255,v).toString(16).padStart(2,'0')).join('').toUpperCase();
-            counts.set(hex, (counts.get(hex) || 0) + 1);
+          const image=new Image(); image.src=url; await image.decode();
+          const canvas=document.createElement('canvas'); canvas.width=96; canvas.height=96;
+          const ctx=canvas.getContext('2d',{willReadFrequently:true}); if(!ctx) continue;
+          ctx.drawImage(image,0,0,96,96);
+          const pixels=ctx.getImageData(0,0,96,96).data;
+          for(let i=0;i<pixels.length;i+=4) {
+            if(pixels[i+3]<150) continue;
+            const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+            if(Math.max(r,g,b)-Math.min(r,g,b)<12 && (r+g+b)/3>242) continue;
+            samples.push(toLab(r,g,b));
           }
         } finally { URL.revokeObjectURL(url); }
       }
-      const palette = [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0,5).map(([hex]) => hex);
-      if (!palette.length) throw new Error('Could not detect usable colours from these images.');
+      if(samples.length<3) throw new Error('No usable image pixels or CSS colours found.');
+      const distance=(a:Lab,b:Lab)=>Math.pow(a[0]-b[0],2)+Math.pow(a[1]-b[1],2)+Math.pow(a[2]-b[2],2);
+      const centers:Lab[]=[samples.reduce((best,s)=>Math.abs(s[1])+Math.abs(s[2])>Math.abs(best[1])+Math.abs(best[2])?s:best,samples[0])];
+      while(centers.length<5) {
+        let candidate=samples[0],best=-1;
+        for(const sample of samples) { const d=Math.min(...centers.map(c=>distance(sample,c))); if(d>best){best=d;candidate=sample;} }
+        if(best<90) break;
+        centers.push(candidate);
+      }
+      let assignments=new Array(samples.length).fill(0);
+      for(let pass=0;pass<18;pass++) {
+        const sums=centers.map(()=>[0,0,0,0]);
+        samples.forEach((sample,i)=>{
+          let winner=0,dist=Infinity;
+          centers.forEach((center,j)=>{const d=distance(sample,center);if(d<dist){dist=d;winner=j;}});
+          assignments[i]=winner; const s=sums[winner];s[0]+=sample[0];s[1]+=sample[1];s[2]+=sample[2];s[3]++;
+        });
+        centers.forEach((center,j)=>{const s=sums[j];if(s[3])centers[j]=[s[0]/s[3],s[1]/s[3],s[2]/s[3]];});
+      }
+      const counts=centers.map((_,i)=>assignments.filter(x=>x===i).length);
+      const toHex=(lab:Lab)=>{
+        const fy=(lab[0]+16)/116,fx=lab[1]/500+fy,fz=fy-lab[2]/200;
+        const inv=(t:number)=>{const t3=t*t*t;return t3>0.008856?t3:(t-16/116)/7.787;};
+        const x=0.95047*inv(fx),y=inv(fy),z=1.08883*inv(fz);
+        const conv=(v:number)=>{const q=v*3.2404542+y*0+z*(-0.4986);return q;};
+        const R=conv(x)+y*(-1.5371385)+z*(-0.4985314),G=x*(-0.969266)+y*1.8760108+z*0.041556,B=x*0.0556434+y*(-0.2040259)+z*1.0572252;
+        const enc=(q:number)=>Math.max(0,Math.min(255,Math.round(255*(q<=0.0031308?12.92*q:1.055*Math.pow(Math.max(0,q),1/2.4)-0.055))));
+        return '#'+[enc(R),enc(G),enc(B)].map(q=>q.toString(16).padStart(2,'0')).join('').toUpperCase();
+      };
+      const palette=centers.map((c,i)=>({hex:toHex(c),count:counts[i]})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count).map(x=>x.hex).filter((c,i,a)=>a.indexOf(c)===i).slice(0,5);
+      if(!palette.length) throw new Error('Could not detect a usable brand palette.');
       setBrandColors(palette); setThemeColor(palette[0]);
-      toast.success('Brand palette detected and primary background applied.');
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not analyse branding images.'); }
+      toast.success('Perceptual colour clustering complete. Primary background applied.');
+    } catch(e) { toast.error(e instanceof Error?e.message:'Could not analyse branding artwork.'); }
     finally { setAnalysingBrand(false); }
   };
 
@@ -126,15 +170,15 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><ImagePlus className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">3. Launcher icon and splash branding</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>Custom launcher icon (optional)<input className={inputClass} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setIcon(e.target.files?.[0]||null)}/><span className="mt-1 block text-[11px]">Or choose generated premium icon based on HTML analysis.</span></label>
-        <label className={labelClass}>Custom splash artwork (optional)<input className={inputClass} type="file" accept="*/*" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&!f.type.startsWith("image/")){toast.error("Select a PNG, JPG or WebP image from Files.");e.target.value="";setSplash(null);return;}setSplash(f);setBrandColors([]);}}/><span className="mt-1 block text-[11px]">Opens the Files picker. Choose PNG, JPG or WebP. Default generates symbol + app name + tagline lockup.</span></label>
+        <label className={labelClass}>Custom splash artwork (optional)<input className={inputClass} type="file" accept="*/*" onChange={e=>{const f=e.target.files?.[0]||null;const ok=!!f&&(/\.(html?|xhtml|png|jpe?g|webp)$/i.test(f.name)||f.type==='text/html'||['image/png','image/jpeg','image/webp'].includes(f.type));if(f&&!ok){toast.error("Choose an HTML, PNG, JPG or WebP splash file.");e.target.value="";setSplash(null);return;}setSplash(f);setBrandColors([]);}}/><span className="mt-1 block text-[11px]">Choose an HTML splash (e.g. Cineflow_Splash.html) or PNG/JPG/WebP image. HTML splash displays after Android's native launch screen.</span></label>
       </div>
       <div className="space-y-2">
         <label className={labelClass}>Brand background colour<input className={inputClass} type="color" value={themeColor} onChange={e=>setThemeColor(e.target.value)}/></label>
         <Button type="button" variant="secondary" disabled={analysingBrand || (!icon && !splash)} onClick={analyseBrandImages}>{analysingBrand ? 'Analysing image colours…' : 'Auto-detect colours from logo & splash'}</Button>
         {brandColors.length>0 && <div className="flex flex-wrap gap-2">{brandColors.map(c=><button type="button" key={c} onClick={()=>setThemeColor(c)} title={`Apply ${c}`} className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-2 py-1.5 text-xs"><span className="h-6 w-6 rounded-lg border border-white/20" style={{backgroundColor:c}}/>{c}{themeColor===c?' · Applied':''}</button>)}</div>}
-        <p className="text-xs text-[var(--text-secondary)]">Analyse uploaded logo and splash artwork to create a matching palette. Tap any detected swatch to apply it as the Android splash/background colour.</p>
+        <p className="text-xs text-[var(--text-secondary)]">Analyse uploaded logo, image or HTML/CSS splash artwork using perceptual colour clustering. Tap a swatch to apply it as the Android splash/background colour.</p>
       </div>
-      <p className="text-xs text-[var(--text-secondary)]">One branded Android 16+ system splash is configured. The HTML splash is not injected as a second launch screen.</p>
+      <p className="text-xs text-[var(--text-secondary)]">Android shows its native launch screen first. If an HTML splash file is selected, it then appears as a full-screen in-app intro and auto-closes after a short display.</p>
     </section>
 
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
