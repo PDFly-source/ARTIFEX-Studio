@@ -12,6 +12,8 @@ const labelClass = 'block text-xs font-medium text-[var(--text-secondary)]';
 
 export function ApkBuilderView() {
   const [html, setHtml] = useState<File | null>(null);
+  const [previewHtml, setPreviewHtml] = useState('');
+  const [previewMode, setPreviewMode] = useState<'mobile'|'tablet'>('mobile');
   const [support, setSupport] = useState<File[]>([]);
   const [icon, setIcon] = useState<File | null>(null);
   const [splash, setSplash] = useState<File | null>(null);
@@ -34,10 +36,11 @@ export function ApkBuilderView() {
   const packageIdValid = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId);
   const versionCodeValid = /^\d+$/.test(versionCode) && Number(versionCode)>0 && Number.isSafeInteger(Number(versionCode));
   const supportBytes = support.reduce((total,file)=>total+file.size,0);
-  const ready = Boolean(html && name.trim() && packageIdValid && versionCodeValid && versionName.trim() && supportBytes <= 15*1024*1024);
+  const ready = Boolean(html && name.trim() && packageIdValid && versionCodeValid && versionName.trim() && supportBytes <= 15*1024*1024 && html.size <= 15*1024*1024);
 
   const analyse = async (file: File) => {
     const source = await file.text();
+    setPreviewHtml(source);
     const doc = new DOMParser().parseFromString(source, 'text/html');
     const title = doc.querySelector('title')?.textContent?.trim() || '';
     const desc = doc.querySelector('meta[name="description"]')?.getAttribute('content') || '';
@@ -156,12 +159,20 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><FileCode2 className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">1. App source files</h2></div>
       <label className={labelClass}>Main HTML5 file <span className="text-red-500">* Mandatory</span><input className={inputClass} type="file" accept=".html,.htm,text/html" onChange={e=>{const f=e.target.files?.[0]||null;setHtml(f);setReport(null);if(f) analyse(f).catch(()=>toast.error('Could not analyse HTML file.'));}}/></label>
       {html && <p className="text-xs text-[var(--status-success)]">Selected: {html.name} · {(html.size/1024).toFixed(1)} KB</p>}
+      {html && html.size > 15*1024*1024 && <p className="text-xs text-red-500">Main HTML file exceeds the 15 MiB source limit.</p>}
       <label className={labelClass}>Supporting files and project folder (CSS, JS, images, fonts, media)<input className={inputClass} type="file" multiple {...({ webkitdirectory: true, directory: true } as Record<string, boolean>)} onChange={e=>setSupport(Array.from(e.target.files||[]))}/></label>
       <p className="text-xs text-[var(--text-secondary)]">Choose your project folder to preserve relative paths for CSS, JS, images and fonts. Then select its main HTML file above. Upload limit: 20 MiB compressed package.</p>
       {support.length>0 && <p className="text-xs text-[var(--status-success)]">{support.length} supporting files selected · {(supportBytes/1024/1024).toFixed(2)} MiB source data</p>}
       {supportBytes > 15*1024*1024 && <p className="text-xs text-red-500">Supporting files exceed the 15 MiB source limit. Remove large or unused files.</p>}
     </section>
 
+    {previewHtml && <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Live app preview</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">Sandboxed preview of your selected HTML5 entry file. External assets may not load until bundled.</p></div><div className="flex gap-1 rounded-xl bg-[var(--bg-main)] p-1"><button type="button" onClick={()=>setPreviewMode('mobile')} aria-pressed={previewMode==='mobile'} className={`rounded-lg px-3 py-1.5 text-xs ${previewMode==='mobile'?'bg-[var(--accent-primary)] text-white':'text-[var(--text-secondary)]'}`}>Phone</button><button type="button" onClick={()=>setPreviewMode('tablet')} aria-pressed={previewMode==='tablet'} className={`rounded-lg px-3 py-1.5 text-xs ${previewMode==='tablet'?'bg-[var(--accent-primary)] text-white':'text-[var(--text-secondary)]'}`}>Tablet</button></div></div>
+      <div className="mx-auto rounded-[2rem] border-[5px] border-slate-700 bg-black p-2 shadow-2xl transition-all" style={{width:previewMode==='mobile'?'min(100%, 300px)':'min(100%, 560px)'}}>
+        <div className="overflow-hidden rounded-[1.35rem] bg-white" style={{height:previewMode==='mobile'?'540px':'390px'}}><iframe title="HTML5 Android app preview" srcDoc={previewHtml} sandbox="allow-scripts allow-forms" className="h-full w-full border-0"/></div>
+      </div>
+      <p className="text-center text-[11px] text-[var(--text-secondary)]">Preview is isolated from ARTIFEX Studio. It does not execute in the final APK build environment.</p>
+    </section>}
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
       <div className="flex items-center gap-2"><Package className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">2. App identity and version</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
