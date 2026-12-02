@@ -74,6 +74,12 @@ export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> 
   if (!web) throw new Error('Could not create the web app package.');
   const appHtml = makeInstallableHtml(artifact);
   web.file('index.html', appHtml);
+  const requestedBackground = artifact.splashScreen?.backgroundColor || '#080B18';
+  const bg = /^#[0-9a-f]{6}$/i.test(requestedBackground) ? requestedBackground : '#080B18';
+  const appIconMatch = artifact.appIconDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
+  const appIconExtension = appIconMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : appIconMatch?.[1]?.toLowerCase();
+  const splashImageMatch = artifact.splashScreen?.imageDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
+  const splashExtension = splashImageMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : splashImageMatch?.[1]?.toLowerCase();
   const manifest = {
     name: artifact.title,
     short_name: artifact.title.slice(0, 24),
@@ -106,12 +112,6 @@ self.addEventListener('fetch', (event) => {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch((error) => console.warn('Offline install unavailable:', error)));
 }
 `);
-  const requestedBackground = artifact.splashScreen?.backgroundColor || '#080B18';
-  const bg = /^#[0-9a-f]{6}$/i.test(requestedBackground) ? requestedBackground : '#080B18';
-  const appIconMatch = artifact.appIconDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
-  const appIconExtension = appIconMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : appIconMatch?.[1]?.toLowerCase();
-  const splashImageMatch = artifact.splashScreen?.imageDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
-  const splashExtension = splashImageMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : splashImageMatch?.[1]?.toLowerCase();
   if (appIconMatch && appIconExtension === 'png') {
     zip.file('assets/icon.png', appIconMatch[2], { base64: true });
     web.file('resources/icon.png', appIconMatch[2], { base64: true });
