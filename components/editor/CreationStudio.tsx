@@ -1015,7 +1015,7 @@ export function CreationStudio({
             </div>
             <div>
               <label className="block text-xs text-[var(--text-secondary)] mb-1">App icon (square PNG/JPG/WebP, max 2 MB)</label>
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.size>2*1024*1024){toast.error('App icon must be under 2 MB.');return;} const reader=new FileReader(); reader.onload=()=>{if(typeof reader.result==='string')setFormAppIcon(reader.result);}; reader.readAsDataURL(file); }} className="block w-full text-xs text-[var(--text-secondary)]" />
+              <input type="file" accept="image/png" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.type!=="image/png" || file.size>2*1024*1024){toast.error('App icon must be a PNG under 2 MB.');return;} const reader=new FileReader(); reader.onload=()=>{if(typeof reader.result==='string')setFormAppIcon(reader.result);}; reader.readAsDataURL(file); }} className="block w-full text-xs text-[var(--text-secondary)]" />
               {formAppIcon && <img src={formAppIcon} alt="App icon preview" className="h-14 w-14 rounded-xl object-cover border border-[var(--border-subtle)]" />}
             </div>
             <div>
