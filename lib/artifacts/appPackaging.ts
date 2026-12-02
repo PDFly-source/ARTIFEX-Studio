@@ -59,15 +59,11 @@ function makeInstallableHtml(artifact: Artifact): string {
   const manifestLink = '<link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="' + bg + '">';
   const headPattern = new RegExp('</head\\s*>', 'i');
   const bodyPattern = new RegExp('</body\\s*>', 'i');
-  if (headPattern.test(html)) html = html.replace(headPattern, manifestLink + '
-</head>');
-  else html = manifestLink + '
-' + html;
+  if (headPattern.test(html)) html = html.replace(headPattern, manifestLink + '\n</head>');
+  else html = manifestLink + '\n' + html;
   const workerScript = '<script src="./register-service-worker.js"></script>';
-  if (bodyPattern.test(html)) return html.replace(bodyPattern, workerScript + '
-</body>');
-  return html + '
-' + workerScript;
+  if (bodyPattern.test(html)) return html.replace(bodyPattern, workerScript + '\n</body>');
+  return html + '\n' + workerScript;
 }
 
 export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> {
