@@ -67,10 +67,11 @@ xml=xml.replace(re, (m,attrs) => '<style'+attrs.replace(/parent="[^"]+"/,'parent
 if(htmlSplash){
   // Android 12+ requires a system splash surface. Use a transparent 1px icon and no logo/branding,
   // so the user sees only the matching solid background before the HTML splash takes over.
-  const transparent=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nWQAAAAASUVORK5CYII=','base64');
   const drawable=resolve(res,'drawable');
   mkdirSync(drawable,{recursive:true});
-  writeFileSync(resolve(drawable,'artifex_transparent.png'),transparent);
+  // Use aapt-safe vector XML instead of a hand-embedded PNG (which can fail AAPT2 resource compilation).
+  writeFileSync(resolve(drawable,'artifex_transparent.xml'),
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="1dp" android:height="1dp" android:viewportWidth="1" android:viewportHeight="1"><path android:fillColor="#00000000" android:pathData="M0,0h1v1h-1z"/></vector>');
 }else{
   copyFileSync(resolve(root,'assets/branding.png'),resolve(target,'branding.png'));
 }
