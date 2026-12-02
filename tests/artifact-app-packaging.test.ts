@@ -52,7 +52,8 @@ async function run() {
   const worker = await zip.file('www/service-worker.js')?.async('string');
   const nativeConfig = await zip.file('capacitor.config.ts')?.async('string');
   const readme = await zip.file('README.md')?.async('string');
-  const nativeSplash = await zip.file('www/resources/splash.png')?.async('base64');\n  const nativeIcon = await zip.file('www/resources/icon.png')?.async('base64');
+  const nativeSplash = await zip.file('www/resources/splash.png')?.async('base64');
+  const nativeIcon = await zip.file('www/resources/icon.png')?.async('base64');
   const splashCopyScript = await zip.file('scripts/copy-android-splash.mjs')?.async('string');
   const releaseBuildScript = await zip.file('scripts/build-release.mjs')?.async('string');
   const packageJson = JSON.parse((await zip.file('package.json')!.async('string')));
@@ -61,7 +62,8 @@ async function run() {
   check('app package includes installable web manifest', Boolean(manifest && JSON.parse(manifest).display === 'standalone'));
   check('app package includes offline service worker', Boolean(worker?.includes('caches.open')));
   check('Capacitor Android config contains app id and splash options', Boolean(nativeConfig?.includes('com.artifex.apps.demoapp') && nativeConfig.includes('launchShowDuration')));
-  check('uploaded app icon is included in native asset resources', nativeIcon === 'aWNvbg==');\n  check('uploaded splash image is included as an Android drawable resource', nativeSplash === 'aGVsbG8=' && Boolean(nativeConfig?.includes("androidSplashResourceName: 'splash'")));
+  check('uploaded app icon is included in native asset resources', nativeIcon === 'aWNvbg==');
+  check('uploaded splash image is included as an Android drawable resource', nativeSplash === 'aGVsbG8=' && Boolean(nativeConfig?.includes("androidSplashResourceName: 'splash'")));
   check('Android setup automatically installs the uploaded splash resource', Boolean(splashCopyScript?.includes('drawable-nodpi') && packageJson.scripts['android:prepare']?.includes('copy-android-splash.mjs')));
   check('README explains APK build and signing requirements', Boolean(readme?.includes('Android Studio') && readme.includes('signing key')));
   check('release APK script requires a private keystore and passwords', Boolean(releaseBuildScript?.includes('ARTIFEX_KEYSTORE_PATH') && releaseBuildScript.includes('ARTIFEX_STORE_PASSWORD') && releaseBuildScript.includes('ARTIFEX_KEY_PASSWORD')));
@@ -70,7 +72,8 @@ async function run() {
   check('release APK script supports Termux native aapt2 override', Boolean(releaseBuildScript?.includes('TERMUX_VERSION') && releaseBuildScript.includes('android.aapt2FromMavenOverride')));
   check('release APK script prefers Termux apksigner on Android phones', Boolean(releaseBuildScript?.includes("if (process.env.TERMUX_VERSION)") && releaseBuildScript.includes("spawnSync('which', ['apksigner']")));
 
-  console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
+  console.log('
+' + passed + ' passed, ' + failures.length + ' failed');
   if (failures.length) process.exit(1);
 }
 run().catch((error) => { console.error(error); process.exit(1); });
