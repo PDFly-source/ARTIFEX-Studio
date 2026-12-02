@@ -2,14 +2,29 @@
 
 This branch is the input branch for the GitHub-hosted Android build. GitHub Actions builds the APK on an Ubuntu runner; your phone only uploads the App Kit ZIP and downloads the resulting APK.
 
-## Build one artifact
+## Build an APK from any HTML5 code
 
-1. Open ARTIFEX Studio on your phone: https://pdfly-source.github.io/ARTIFEX-Studio/
-2. Open the artifact you want to package and choose its Android App Kit / native app download option. Download the ZIP.
-3. Open this repository in your phone browser: https://github.com/PDFly-source/ARTIFEX-Studio/tree/android-build-input
-4. Use **Add file → Upload files** on the `android-build-input` branch. Upload the downloaded ZIP and name it exactly `android-kit.zip` (replace the previous file if present). Commit the change to `android-build-input`.
-5. Open Actions → **Build ARTIFEX artifact Android APK**. Wait for the workflow to finish.
-6. Open the completed run → Artifacts → download `artifex-android-apks`. Extract it on your phone and install `artifex-debug.apk`.
+The cloud workflow accepts any one of these inputs on the `android-build-input` branch:
+
+- `artifact.html` — a single standalone HTML file (HTML, CSS and JavaScript should be embedded or use reachable URLs).
+- `html5-project.zip` — a website/project ZIP containing an `index.html` plus its relative CSS, JS, images, fonts and other assets.
+- `android-kit.zip` — the complete Android App Kit exported by ARTIFEX Studio; use this to include the artifact's configured native splash resources and app metadata.
+
+### From your Android phone
+
+1. Open ARTIFEX Studio: https://pdfly-source.github.io/ARTIFEX-Studio/
+2. To create an artifact, open the HTML editor, paste or type your HTML5 code, or import an `.html` file. Preview it, then save it as an artifact in the local library.
+3. For a one-file build, rename the HTML file to exactly `artifact.html`. For a project with assets, ZIP the folder so its `index.html` and related files are inside the ZIP, then name it exactly `html5-project.zip`. To preserve ARTIFEX native splash/app metadata, download the artifact's Android App Kit ZIP and name it `android-kit.zip`.
+4. Open https://github.com/PDFly-source/ARTIFEX-Studio/tree/android-build-input in your phone browser. Choose **Add file → Upload files** and upload ONE of the three inputs above. Commit to the `android-build-input` branch.
+5. Open https://github.com/PDFly-source/ARTIFEX-Studio/actions/workflows/android-apk.yml and select **Run workflow** on the `android-build-input` branch if the upload did not automatically start a run. Or open the run created by the upload.
+6. When the run succeeds, open its **Artifacts** section and download `artifex-android-apks`. Extract it and install `artifex-debug.apk` on your phone.
+
+### Input and packaging notes
+
+- For `artifact.html` and `html5-project.zip`, the workflow wraps the web files in a Capacitor Android shell and uses the HTML `<title>` as the app name. The generic input route uses the default native splash; use `android-kit.zip` to carry ARTIFEX's custom native splash and metadata.
+- The project ZIP must contain an `index.html` (or `index.htm`) and preserve relative paths. Server-side PHP/Node APIs, databases, and paths that only exist on a development machine are not bundled into a static APK.
+- External network resources still require internet access unless you bundle them locally.
+- The workflow checks ZIP paths before extraction to reject path traversal entries.
 
 ## Important signing information
 
