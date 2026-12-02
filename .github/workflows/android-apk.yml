@@ -5,6 +5,8 @@ on:
     branches: [android-build-input]
     paths:
       - android-kit.zip
+      - artifact.html
+      - html5-project.zip
       - .github/workflows/android-apk.yml
   workflow_dispatch:
 
@@ -24,16 +26,73 @@ jobs:
       - name: Checkout build input
         uses: actions/checkout@v4
 
-      - name: Verify uploaded App Kit
+      - name: Prepare App Kit or arbitrary HTML5 project
         run: |
           set -euo pipefail
-          test -s android-kit.zip || { echo "::error::Upload your artifact App Kit as android-kit.zip to the android-build-input branch."; exit 1; }
-          mkdir appkit
-          unzip -q android-kit.zip -d appkit
-          test -f appkit/package.json
-          test -f appkit/capacitor.config.ts
-          test -f appkit/www/index.html
-          node -e "const p=require('./appkit/package.json'); if(!p.scripts?.['android:prepare'] || !p.scripts?.['android:build'] || !p.scripts?.['android:release']) process.exit(1)"
+          mkdir -p appkit
+          if [ -s android-kit.zip ]; then
+            echo "Using ARTIFEX-exported Android App Kit"
+            python3 - <<'PY'
+          import zipfile
+          z=zipfile.ZipFile("android-kit.zip")
+          for name in z.namelist():
+              p=name.replace("\\","/")
+              if p.startswith("/") or any(x==".." for x in p.split("/")):
+                  raise SystemExit("Unsafe path in App Kit ZIP: "+name)
+          z.extractall("appkit")
+          PY
+            test -f appkit/package.json
+            test -f appkit/capacitor.config.ts
+            test -f appkit/www/index.html
+          elif [ -s html5-project.zip ] || [ -s artifact.html ]; then
+            mkdir -p appkit/www
+            if [ -s html5-project.zip ]; then
+              echo "Using uploaded HTML5 project ZIP"
+              mkdir -p project
+              python3 - <<'PY'
+          import zipfile
+          z=zipfile.ZipFile("html5-project.zip")
+          for name in z.namelist():
+              p=name.replace("\\","/")
+              if p.startswith("/") or any(x==".." for x in p.split("/")):
+                  raise SystemExit("Unsafe path in HTML5 ZIP: "+name)
+          z.extractall("project")
+          PY
+              INDEX="$(find project -type f \( -name index.html -o -name index.htm \) -print -quit)"
+              test -n "$INDEX" || { echo "::error::Project ZIP must contain index.html or index.htm."; exit 1; }
+              ROOT="$(dirname "$INDEX")"
+              cp -R "$ROOT"/. appkit/www/
+              if [ ! -f appkit/www/index.html ] && [ -f appkit/www/index.htm ]; then mv appkit/www/index.htm appkit/www/index.html; fi
+            else
+              echo "Using uploaded standalone HTML5 file"
+              cp artifact.html appkit/www/index.html
+            fi
+            node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('appkit/www/index.html', 'utf8');
+          const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || 'ARTIFEX HTML5 App').replace(/<[^>]*>/g, '').trim().slice(0, 40);
+          const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 24) || 'html5app';
+          const config = {
+            appId: 'com.artifex.apps.' + slug,
+            appName: title,
+            webDir: 'www',
+            bundledWebRuntime: false,
+            plugins: { SplashScreen: { launchShowDuration: 0, launchAutoHide: true, showSpinner: false } }
+          };
+          fs.writeFileSync('appkit/capacitor.config.json', JSON.stringify(config, null, 2));
+          fs.writeFileSync('appkit/package.json', JSON.stringify({
+            name: 'artifex-' + slug, version: '1.0.0', private: true,
+            scripts: { 'android:prepare': 'npx cap add android && npx cap sync android' },
+            dependencies: { '@capacitor/android': '^7.4.3', '@capacitor/core': '^7.4.3' },
+            devDependencies: { '@capacitor/cli': '^7.4.3' }
+          }, null, 2));
+          NODE
+          else
+            echo "::error::Upload android-kit.zip, html5-project.zip, or artifact.html to the android-build-input branch."
+            exit 1
+          fi
+          node -e "const p=require('./appkit/package.json'); if(!p.scripts?.['android:prepare']) process.exit(1)"
+          test -s appkit/www/index.html
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -45,8 +104,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: npm
-          cache-dependency-path: appkit/package.json
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -75,7 +132,6 @@ jobs:
           sha256sum ../dist/artifex-debug.apk | tee ../dist/SHA256SUMS.txt
 
       - name: Build privately signed release APK (only when signing secrets are configured)
-        if: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 != '' && secrets.ARTIFEX_KEY_ALIAS != '' && secrets.ARTIFEX_STORE_PASSWORD != '' && secrets.ARTIFEX_KEY_PASSWORD != '' }}
         working-directory: appkit
         env:
           KEYSTORE_BASE64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
@@ -84,6 +140,14 @@ jobs:
           ARTIFEX_KEY_PASSWORD: ${{ secrets.ARTIFEX_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64$ARTIFEX_KEY_ALIAS$ARTIFEX_STORE_PASSWORD$ARTIFEX_KEY_PASSWORD" ]; then
+            echo "Release signing secrets are not configured; verified debug APK will be uploaded instead."
+            exit 0
+          fi
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$ARTIFEX_KEY_ALIAS" ] || [ -z "$ARTIFEX_STORE_PASSWORD" ] || [ -z "$ARTIFEX_KEY_PASSWORD" ]; then
+            echo "::error::All four release signing secrets must be configured together."
+            exit 1
+          fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/artifex-release.jks"
           chmod 600 "$RUNNER_TEMP/artifex-release.jks"
           export ARTIFEX_KEYSTORE_PATH="$RUNNER_TEMP/artifex-release.jks"
