@@ -134,6 +134,7 @@ export async function createArtifact(input: {
   notes?: string;
   customLabels?: string[];
   splashScreen?: ArtifactSplashConfig | null;
+  appIconDataUrl?: string | null;
   kind?: 'initial' | 'import';
 }): Promise<Artifact> {
   const title = input.title.trim();
@@ -161,6 +162,7 @@ export async function createArtifact(input: {
     description: input.description.trim(),
     source: input.source,
     splashScreen: input.splashScreen ?? null,
+    appIconDataUrl: input.appIconDataUrl ?? null,
     thumbnail: input.thumbnail ?? generateArtifactThumbnail(title, input.source),
     collectionId: input.collectionId || null,
     tags: cleanTags,
@@ -219,6 +221,7 @@ export async function updateArtifact(
     isFavorite?: boolean;
     isPinned?: boolean;
     splashScreen?: ArtifactSplashConfig | null;
+    appIconDataUrl?: string | null;
   },
   options?: {
     createVersionSnapshot?: boolean;
@@ -313,6 +316,7 @@ export async function updateArtifact(
           : existing.description,
       source: nextSource,
       splashScreen: changes.splashScreen !== undefined ? changes.splashScreen : (existing.splashScreen ?? null),
+      appIconDataUrl: changes.appIconDataUrl !== undefined ? changes.appIconDataUrl : (existing.appIconDataUrl ?? null),
       thumbnail:
         changes.thumbnail !== undefined
           ? changes.thumbnail
