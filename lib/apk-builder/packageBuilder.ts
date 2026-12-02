@@ -50,10 +50,10 @@ const re=/<style([^>]*name="AppTheme.NoActionBarLaunch"[^>]*)>/;
 if(!re.test(xml)) throw new Error('Could not locate Android launch theme; refusing unbranded splash.');
 xml=xml.replace(re, (m,attrs) => '<style'+attrs.replace(/parent="[^"]+"/,'parent="Theme.SplashScreen"')+'>');
 const items=[
-  '<item name="windowSplashScreenBackground">#'+(process.env.ARTIFEX_SPLASH_BG||'10172A').replace('#','')+'</item>',
-  '<item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>',
+  '<item name="android:windowSplashScreenBackground">#'+(process.env.ARTIFEX_SPLASH_BG||'10172A').replace('#','')+'</item>',
+  '<item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>',
   '<item name="android:windowSplashScreenBrandingImage">@drawable/branding</item>',
-  '<item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>'
+  '<item name="android:postSplashScreenTheme">@style/AppTheme.NoActionBar</item>'
 ];
 for(const item of items){const name=item.match(/name="([^"]+)"/)[1];if(!xml.includes(name))xml=xml.replace(re,m=>m+'\\n    '+item);}
 writeFileSync(styles,xml);
