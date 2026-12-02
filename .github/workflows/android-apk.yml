@@ -64,7 +64,7 @@ jobs:
           npx cap add android
           npx cap sync android
           npx capacitor-assets generate --android
-          node scripts/apply-native-branding.mjs
+          ARTIFEX_SPLASH_BG=$(python3 -c 'import json;print(json.load(open("android-build-config.json"))["themeColor"])') node scripts/apply-native-branding.mjs
       - name: Configure release signing and Android policies
         working-directory: input
         env:
