@@ -26,7 +26,8 @@ export function ApkBuilderView() {
   const [offlineMode, setOfflineMode] = useState(true);
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);\n  const [buildComplete, setBuildComplete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [buildComplete, setBuildComplete] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
   const [analysingBrand, setAnalysingBrand] = useState(false);
@@ -133,7 +134,8 @@ export function ApkBuilderView() {
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
       await buildAndDownloadApkPackage(zip,name,setStatus);
-      setBuildComplete(true); setStatus('APK downloaded and verified.');\n      toast.success('Your Android APK is ready!');
+      setBuildComplete(true); setStatus('APK downloaded and verified.');
+      toast.success('Your Android APK is ready!');
     } catch(e) { toast.error(e instanceof Error ? e.message : 'APK build failed.'); }
     finally { setBusy(false); }
   };
