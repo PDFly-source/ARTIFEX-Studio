@@ -8,7 +8,7 @@ export interface ApkBuilderOptions {
   offlineMode?: boolean;
   permissions?: { camera: boolean; microphone: boolean; location: boolean; notifications: boolean; files: boolean };
 }
-const safePath=(v:string)=>{const p=v.replace(/\\/g,'/').split('/').filter(x=>x&&x!=='.'&&x!=='..');if(!p.length)throw new Error('Invalid supporting-file path.');return p.join('/')};
+const safePath=(v:string)=>{const normalized=v.replace(/\\/g,'/');if(!normalized||normalized.startsWith('/')||/^[a-z]:\//i.test(normalized)||normalized.split('/').some(x=>x==='..'))throw new Error('Unsafe supporting-file path. Remove absolute paths and parent-directory segments.');const p=normalized.split('/').filter(x=>x&&x!=='.');if(!p.length)throw new Error('Invalid supporting-file path.');return p.join('/')};
 const slug=(v:string)=>v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,36)||'app';
 const esc=(v:string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 async function png(svg:string,w:number,h:number):Promise<Blob>{const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{const im=new Image();im.src=url;await im.decode();const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)throw new Error('Image renderer unavailable.');x.drawImage(im,0,0,w,h);return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('PNG render failed.')),'image/png'));}finally{URL.revokeObjectURL(url)}}
@@ -22,6 +22,9 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  if(!o.appName.trim())throw new Error('App name is required.');
  if(!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(o.packageId))throw new Error('Package ID must look like com.company.myapp.');
  if(!Number.isInteger(o.versionCode)||o.versionCode<1)throw new Error('Version code must be a positive whole number.');
+ const supportBytes=o.supportFiles.reduce((sum,file)=>sum+file.size,0);if(supportBytes>15*1024*1024)throw new Error('Supporting files exceed 15 MiB. Remove large or unused files.');
+ const seenPaths=new Set<string>();for(const file of o.supportFiles){const raw=file.webkitRelativePath||file.name;const relative=file.webkitRelativePath?raw.split('/').slice(1).join('/'):raw;const path=safePath(relative);const key=path.toLocaleLowerCase('en-US');if(seenPaths.has(key))throw new Error('Duplicate supporting-file path: '+path+'. Keep only one copy.');seenPaths.add(key);}
+ if(o.appName.trim().length>48)throw new Error('App name must be 48 characters or fewer.');if(!o.versionName.trim()||o.versionName.length>32)throw new Error('Version name is required and must be 32 characters or fewer.');if(!/^#[0-9a-f]{6}$/i.test(o.themeColor))throw new Error('Choose a valid six-digit theme colour.');
  const meta=analyse(source,o.themeColor), colors=meta.colors;
  const symbol='<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">'+markSvg(colors)+'</svg>';
  const lockup='<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500"><rect width="1600" height="500" fill="none"/><g transform="translate(25 0) scale(.47)">'+markSvg(colors)+'</g><text x="540" y="205" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="108" font-weight="700">'+esc(o.appName.slice(0,28))+'</text><path d="M540 270H1500" stroke="'+colors[0]+'" stroke-width="6"/><text x="540" y="365" fill="#E0E7FF" font-family="Arial,sans-serif" font-size="34" letter-spacing="6">'+esc(o.tagline.slice(0,52))+'</text></svg>';
@@ -43,7 +46,7 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  const zip=new JSZip(),web=zip.folder('www');if(!web)throw new Error('Cannot create web app folder.');
  web.file('index.html',appSource);
  if(splashIsHtml&&o.customSplash)web.file(splashHtmlName,await o.customSplash.text());
- for(const f of o.supportFiles){const raw=f.webkitRelativePath||f.name;const relative=f.webkitRelativePath?raw.split('/').slice(1).join('/'):raw;const path=safePath(relative);if(path.toLowerCase()!==o.htmlFile.name.toLowerCase()&&path.toLowerCase()!=='index.html')web.file(path,f);}
+ for(const f of o.supportFiles){const raw=f.webkitRelativePath||f.name;const relative=f.webkitRelativePath?raw.split('/').slice(1).join('/'):raw;const path=safePath(relative);if(path.toLowerCase()!=='index.html')web.file(path,f);}
  zip.file('assets/icon-only.png',new Uint8Array(await icon.arrayBuffer()));
  zip.file('assets/icon.png',new Uint8Array(await icon.arrayBuffer()));
  zip.file('assets/splash.png',new Uint8Array(await brand.arrayBuffer()));
@@ -88,5 +91,5 @@ console.log(htmlSplash?'HTML splash mode: system splash reduced to a plain match
 `);
  zip.file('package.json',JSON.stringify({name:slug(o.appName),version:'1.0.0',private:true,scripts:{'android:prepare':'npx cap add android && npx cap sync android && npx capacitor-assets generate --android && node scripts/apply-native-branding.mjs'},dependencies:{'@capacitor/android':'^8.0.0','@capacitor/core':'^8.0.0','@capacitor/splash-screen':'^8.0.0'},devDependencies:{'@capacitor/cli':'^8.0.0','@capacitor/assets':'^3.0.5',typescript:'^5.9.3'}},null,2));
  zip.file('README.md','# '+o.appName+'\n\nGenerated by ARTIFEX APK Builder. Capacitor 8; Android API 36 (Android 16); minimum API 24. HTML5 and assets are packaged in a temporary workspace, not Artifact Library. Native Android launch branding followed, when selected, by a full-screen HTML splash that auto-closes after 2.8 seconds.\n');
- return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+ const output=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});if(output.size>20*1024*1024)throw new Error('Compressed Android build package exceeds the 20 MiB cloud limit. Remove or optimize large media assets.');return output;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AlertCircle, CheckCircle2, FileCode2, ImagePlus, Package, ShieldCheck, Smartphone, Upload, Loader2, Sparkles, Clock3, Zap, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
@@ -12,6 +12,8 @@ const labelClass = 'block text-xs font-medium text-[var(--text-secondary)]';
 
 export function ApkBuilderView() {
   const [html, setHtml] = useState<File | null>(null);
+  const [previewHtml, setPreviewHtml] = useState('');
+  const [previewMode, setPreviewMode] = useState<'mobile'|'tablet'>('mobile');
   const [support, setSupport] = useState<File[]>([]);
   const [icon, setIcon] = useState<File | null>(null);
   const [splash, setSplash] = useState<File | null>(null);
@@ -26,14 +28,19 @@ export function ApkBuilderView() {
   const [offlineMode, setOfflineMode] = useState(true);
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);\n  const [buildComplete, setBuildComplete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [buildComplete, setBuildComplete] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
   const [analysingBrand, setAnalysingBrand] = useState(false);
-  const ready = Boolean(html && name.trim() && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId) && Number(versionCode)>0);
+  const packageIdValid = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId);
+  const versionCodeValid = /^\d+$/.test(versionCode) && Number(versionCode)>0 && Number.isSafeInteger(Number(versionCode));
+  const supportBytes = support.reduce((total,file)=>total+file.size,0);
+  const ready = Boolean(html && name.trim() && packageIdValid && versionCodeValid && versionName.trim() && supportBytes <= 15*1024*1024 && html.size <= 15*1024*1024);
 
   const analyse = async (file: File) => {
     const source = await file.text();
+    setPreviewHtml(source);
     const doc = new DOMParser().parseFromString(source, 'text/html');
     const title = doc.querySelector('title')?.textContent?.trim() || '';
     const desc = doc.querySelector('meta[name="description"]')?.getAttribute('content') || '';
@@ -130,7 +137,8 @@ export function ApkBuilderView() {
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
       await buildAndDownloadApkPackage(zip,name,setStatus);
-      setBuildComplete(true); setStatus('APK downloaded and verified.');\n      toast.success('Your Android APK is ready!');
+      setBuildComplete(true); setStatus('APK downloaded and verified.');
+      toast.success('Your Android APK is ready!');
     } catch(e) { toast.error(e instanceof Error ? e.message : 'APK build failed.'); }
     finally { setBusy(false); }
   };
@@ -151,18 +159,27 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><FileCode2 className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">1. App source files</h2></div>
       <label className={labelClass}>Main HTML5 file <span className="text-red-500">* Mandatory</span><input className={inputClass} type="file" accept=".html,.htm,text/html" onChange={e=>{const f=e.target.files?.[0]||null;setHtml(f);setReport(null);if(f) analyse(f).catch(()=>toast.error('Could not analyse HTML file.'));}}/></label>
       {html && <p className="text-xs text-[var(--status-success)]">Selected: {html.name} · {(html.size/1024).toFixed(1)} KB</p>}
+      {html && html.size > 15*1024*1024 && <p className="text-xs text-red-500">Main HTML file exceeds the 15 MiB source limit.</p>}
       <label className={labelClass}>Supporting files and project folder (CSS, JS, images, fonts, media)<input className={inputClass} type="file" multiple {...({ webkitdirectory: true, directory: true } as Record<string, boolean>)} onChange={e=>setSupport(Array.from(e.target.files||[]))}/></label>
       <p className="text-xs text-[var(--text-secondary)]">Choose your project folder to preserve relative paths for CSS, JS, images and fonts. Then select its main HTML file above. Upload limit: 20 MiB compressed package.</p>
-      {support.length>0 && <p className="text-xs text-[var(--status-success)]">{support.length} supporting files selected · {(support.reduce((n,x)=>n+x.size,0)/1024/1024).toFixed(2)} MiB source data</p>}
+      {support.length>0 && <p className="text-xs text-[var(--status-success)]">{support.length} supporting files selected · {(supportBytes/1024/1024).toFixed(2)} MiB source data</p>}
+      {supportBytes > 15*1024*1024 && <p className="text-xs text-red-500">Supporting files exceed the 15 MiB source limit. Remove large or unused files.</p>}
     </section>
 
+    {previewHtml && <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Live app preview</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">Sandboxed preview of your selected HTML5 entry file. External assets may not load until bundled.</p></div><div className="flex gap-1 rounded-xl bg-[var(--bg-main)] p-1"><button type="button" onClick={()=>setPreviewMode('mobile')} aria-pressed={previewMode==='mobile'} className={`rounded-lg px-3 py-1.5 text-xs ${previewMode==='mobile'?'bg-[var(--accent-primary)] text-white':'text-[var(--text-secondary)]'}`}>Phone</button><button type="button" onClick={()=>setPreviewMode('tablet')} aria-pressed={previewMode==='tablet'} className={`rounded-lg px-3 py-1.5 text-xs ${previewMode==='tablet'?'bg-[var(--accent-primary)] text-white':'text-[var(--text-secondary)]'}`}>Tablet</button></div></div>
+      <div className="mx-auto rounded-[2rem] border-[5px] border-slate-700 bg-black p-2 shadow-2xl transition-all" style={{width:previewMode==='mobile'?'min(100%, 300px)':'min(100%, 560px)'}}>
+        <div className="overflow-hidden rounded-[1.35rem] bg-white" style={{height:previewMode==='mobile'?'540px':'390px'}}><iframe title="HTML5 Android app preview" srcDoc={previewHtml} sandbox="allow-scripts allow-forms" className="h-full w-full border-0"/></div>
+      </div>
+      <p className="text-center text-[11px] text-[var(--text-secondary)]">Preview is isolated from ARTIFEX Studio. It does not execute in the final APK build environment.</p>
+    </section>}
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
       <div className="flex items-center gap-2"><Package className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">2. App identity and version</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>App name *<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} placeholder="My Premium App"/></label>
-        <label className={labelClass}>Package ID *<input className={inputClass} value={packageId} onChange={e=>setPackageId(e.target.value)} placeholder="com.company.myapp"/></label>
+        <label className={labelClass}>Package ID *<input className={inputClass} value={packageId} onChange={e=>setPackageId(e.target.value.trim())} placeholder="com.company.myapp" aria-invalid={!packageIdValid}/>{!packageIdValid && <span className="mt-1 block text-[11px] text-red-500">Use at least three dot-separated parts, e.g. com.company.myapp.</span>}</label>
         <label className={labelClass}>Version name<input className={inputClass} value={versionName} onChange={e=>setVersionName(e.target.value)}/></label>
-        <label className={labelClass}>Version code<input className={inputClass} type="number" min="1" value={versionCode} onChange={e=>setVersionCode(e.target.value)}/></label>
+        <label className={labelClass}>Version code<input className={inputClass} type="number" min="1" step="1" value={versionCode} onChange={e=>setVersionCode(e.target.value)} aria-invalid={!versionCodeValid}/>{!versionCodeValid && <span className="mt-1 block text-[11px] text-red-500">Enter a positive whole number.</span>}</label>
       </div>
       <label className={labelClass}>App description<textarea className={inputClass} rows={2} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Describe your app"/></label>
       <label className={labelClass}>Brand tagline<input className={inputClass} value={tagline} onChange={e=>setTagline(e.target.value)} placeholder="YOUR APP • YOUR EXPERIENCE"/></label>
@@ -206,7 +223,7 @@ export function ApkBuilderView() {
           <div className="artifex-success-pop flex h-20 w-20 items-center justify-center rounded-full border border-[var(--status-success)]/30 bg-[var(--status-success)]/15 text-[var(--status-success)] shadow-lg"><svg viewBox="0 0 52 52" className="h-12 w-12" fill="none" aria-hidden="true"><circle cx="26" cy="26" r="23" stroke="currentColor" strokeWidth="2.5" className="artifex-success-ring"/><path d="m14 27 8 8 17-18" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="artifex-success-check"/></svg></div>
           <p className="mt-4 text-xs font-bold uppercase tracking-[.2em] text-[var(--status-success)]">Build completed</p>
           <h3 className="mt-1 text-xl font-bold">Your APK is ready!</h3>
-          <p className="mt-2 max-w-md text-sm leading-6 text-[var(--text-secondary)]">The APK was downloaded and passed the builder's file verification. Install it on your Android device to test your app.</p>
+          <p className="mt-2 max-w-md text-sm leading-6 text-[var(--text-secondary)]">The APK was downloaded and passed the builder&apos;s file verification. Install it on your Android device to test your app.</p>
           <div className="mt-4 grid w-full max-w-md grid-cols-2 gap-2 text-left">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">APP NAME</p><p className="mt-1 truncate text-sm font-semibold">{name}</p></div>
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">VERSION</p><p className="mt-1 text-sm font-semibold">{versionName} ({versionCode})</p></div>
@@ -220,6 +237,7 @@ export function ApkBuilderView() {
         <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-[var(--text-secondary)]"><span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3"/>Package</span><span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin"/>Compile</span><span className="flex items-center gap-1"><Clock3 className="h-3 w-3"/>Download</span></div>
         <p className="mt-3 text-xs text-[var(--text-secondary)]">Keep this page open while the build runs. It may take several minutes; the APK downloads automatically when ready.</p>
       </div>}
+      <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">Before building</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Check your main HTML file, linked assets and package ID.</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">During build</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Keep this page open while the cloud runner works.</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">After download</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Install and test on a device before sharing the APK.</p></div></div>
       <p className="text-[11px] text-[var(--text-secondary)]">Build runs in a temporary isolated workspace. Your source project is not added to Artifact Library.</p>
     </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
