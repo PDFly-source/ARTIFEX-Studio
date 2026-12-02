@@ -40,6 +40,7 @@ import {
 } from '@/lib/utils/htmlAnalysis';
 import type {
   Artifact,
+  ArtifactSplashConfig,
   Collection,
   ScriptPermissionMode,
   WorkspaceSettings,
@@ -85,6 +86,11 @@ export function ArtifactDetailView({
   );
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [appIconDataUrl, setAppIconDataUrl] = useState(artifact.appIconDataUrl || '');
+  const [splashImage, setSplashImage] = useState(artifact.splashScreen?.imageDataUrl || '');
+  const [splashEnabled, setSplashEnabled] = useState(artifact.splashScreen?.enabled ?? false);
+  const [splashColor, setSplashColor] = useState(artifact.splashScreen?.backgroundColor || '#080B18');
+  const [splashDuration, setSplashDuration] = useState(artifact.splashScreen?.durationMs || 1800);
 
   const analysis = useMemo(
     () => analyzeHtmlDocument(artifact.source),
@@ -124,6 +130,8 @@ export function ArtifactDetailView({
           .split(',')
           .map((l) => l.trim())
           .filter(Boolean),
+        appIconDataUrl: appIconDataUrl || null,
+        splashScreen: splashImage ? { enabled: splashEnabled, imageDataUrl: splashImage, backgroundColor: splashColor, durationMs: splashDuration } as ArtifactSplashConfig : null,
       });
       toast.success('Artifact metadata saved.');
     } catch (err) {
@@ -318,6 +326,14 @@ export function ArtifactDetailView({
             />
           </div>
 
+          <div className="rounded-xl border border-[var(--border-subtle)] p-3 space-y-3">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Native app branding</h3>
+            <label className="block text-xs text-[var(--text-secondary)]">Launcher icon <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(f.size>2*1024*1024){toast.error('Icon must be under 2 MB.');return;}const r=new FileReader();r.onload=()=>{if(typeof r.result==='string')setAppIconDataUrl(r.result);};r.readAsDataURL(f);}} className="block w-full mt-1" /></label>
+            {appIconDataUrl && <img src={appIconDataUrl} alt="Launcher icon preview" className="h-12 w-12 rounded-xl object-cover" />}
+            <label className="block text-xs text-[var(--text-secondary)]">Splash image <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(f.size>4*1024*1024){toast.error('Splash image must be under 4 MB.');return;}const r=new FileReader();r.onload=()=>{if(typeof r.result==='string'){setSplashImage(r.result);setSplashEnabled(true);}};r.readAsDataURL(f);}} className="block w-full mt-1" /></label>
+            {splashImage && <img src={splashImage} alt="Splash preview" className="h-16 w-full object-contain rounded-lg" />}
+            <div className="flex flex-wrap gap-3 items-center text-xs"><label><input type="checkbox" checked={splashEnabled} onChange={(e)=>setSplashEnabled(e.target.checked)} /> Enable splash</label><label>Background <input type="color" value={splashColor} onChange={(e)=>setSplashColor(e.target.value)} /></label><label>Duration <select value={splashDuration} onChange={(e)=>setSplashDuration(Number(e.target.value))}><option value={1000}>1 sec</option><option value={1800}>1.8 sec</option><option value={3000}>3 sec</option><option value={4500}>4.5 sec</option><option value={6000}>6 sec</option></select></label></div>
+          </div>
           <div className="text-[11px] font-mono text-[var(--text-secondary)] border-t border-[var(--border-subtle)] pt-3 space-y-1">
             <div>Fingerprint: {artifact.metadata.sourceFingerprint}</div>
             <div>
