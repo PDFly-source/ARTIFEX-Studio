@@ -63,6 +63,8 @@ async function run() {
   check('app package includes offline service worker', Boolean(worker?.includes('caches.open')));
   check('Capacitor Android config contains app id and splash options', Boolean(nativeConfig?.includes('com.artifex.apps.demoapp') && nativeConfig.includes('launchShowDuration')));
   check('uploaded app icon is included in native asset resources', nativeIcon === 'aWNvbg==');
+  const nativeIconSource = await zip.file('assets/icon-only.png')?.async('base64');
+  check('Capacitor assets receives the documented icon-only source file', nativeIconSource === 'aWNvbg==');
   check('uploaded splash image is included as an Android drawable resource', nativeSplash === 'aGVsbG8=' && Boolean(nativeConfig?.includes("androidSplashResourceName: 'splash'")));
   check('Android setup automatically installs the uploaded splash resource', Boolean(splashCopyScript?.includes('drawable-nodpi') && packageJson.scripts['android:prepare']?.includes('copy-android-splash.mjs')));
   check('README explains APK build and signing requirements', Boolean(readme?.includes('Android Studio') && readme.includes('signing key')));
