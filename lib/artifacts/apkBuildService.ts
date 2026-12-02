@@ -8,6 +8,7 @@ const BUILD_TIMEOUT_MS = 36 * 60 * 1000;
 interface BuildJobResponse {
   jobId: string;
   status: string;
+  jobToken: string;
   error?: string;
 }
 
@@ -28,7 +29,7 @@ export async function buildAndDownloadArtifactApk(
     body: zip,
   });
   const job = (await submitted.json().catch(() => ({}))) as BuildJobResponse;
-  if (!submitted.ok || !job.jobId) {
+  if (!submitted.ok || !job.jobId || !job.jobToken) {
     throw new Error(job.error || 'Could not start the Android build. Check the cloud builder configuration.');
   }
 
@@ -38,6 +39,7 @@ export async function buildAndDownloadArtifactApk(
     await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
     const statusResponse = await fetch(BUILDER_URL + '/jobs/' + encodeURIComponent(job.jobId), {
       cache: 'no-store',
+      headers: { 'X-Job-Token': job.jobToken },
     });
     const status = (await statusResponse.json().catch(() => ({}))) as {
       status?: string;
@@ -50,6 +52,7 @@ export async function buildAndDownloadArtifactApk(
       onStatus?.('APK ready. Downloading and verifying the file…');
       const download = await fetch(BUILDER_URL + '/jobs/' + encodeURIComponent(job.jobId) + '/download', {
         cache: 'no-store',
+        headers: { 'X-Job-Token': job.jobToken },
       });
       if (!download.ok) throw new Error('The APK is not available for download yet.');
       const apk = await download.blob();
