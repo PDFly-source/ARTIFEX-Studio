@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { AlertCircle, CheckCircle2, FileCode2, ImagePlus, Package, ShieldCheck, Smartphone, Upload, Loader2, Sparkles, Clock3, Zap, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
