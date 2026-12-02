@@ -2,7 +2,7 @@ name: Verify feature branches
 
 on:
   push:
-    branches: [feat/native-artifact-splash-live, feat/android-builder-studio-upgrade]
+    branches: [feat/native-artifact-splash-live, feat/android-builder-studio-upgrade, feat/android-studio-phase1]
   pull_request:
     branches: [main, redesign/artifex-premium-workspace]
   workflow_dispatch:
