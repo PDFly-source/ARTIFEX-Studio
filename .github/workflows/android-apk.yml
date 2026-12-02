@@ -36,7 +36,7 @@ jobs:
           import zipfile
           z=zipfile.ZipFile("input.zip")
           for n in z.namelist():
-              p=n.replace("\\\\","/")
+              p=n.replace("\\","/")
               if p.startswith("/") or ".." in p.split("/"):
                   raise SystemExit("Unsafe ZIP path: "+n)
           z.extractall("input")
