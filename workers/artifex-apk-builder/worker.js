@@ -83,7 +83,7 @@ export default {
     if(!input)return json({error:"Input expired"},404,origin);
     return new Response(input,{headers:{"Content-Type":"application/zip","Cache-Control":"no-store"}});
    }
-   if(p[0]==="runner" && p[1]==="result" && validId(u.searchParams.get("job")) && req.method==="POST") {
+   if(p[0]==="runner" && p[1]==="failure" && validId(u.searchParams.get("job")) && req.method==="POST") {\n    if(req.headers.get("Authorization")!=="Bearer "+env.WORKER_SHARED_SECRET)return json({error:"Unauthorized"},401);\n    const id=u.searchParams.get("job"), old=await env.APK_TEMP.get("job:"+id+":meta","json");\n    if(old) await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({...old,status:"failed",error:"Android build failed. Open the build log for details."}),{expirationTtl:TTL});\n    return json({ok:true,jobId:id});\n   }\n   if(p[0]==="runner" && p[1]==="result" && validId(u.searchParams.get("job")) && req.method==="POST") {
     if(req.headers.get("Authorization")!=="Bearer "+env.WORKER_SHARED_SECRET)return json({error:"Unauthorized"},401);
     const id=u.searchParams.get("job"), bytes=await req.arrayBuffer();
     if(!bytes.byteLength||bytes.byteLength>MAX)return json({error:"Invalid APK size"},413,origin);
