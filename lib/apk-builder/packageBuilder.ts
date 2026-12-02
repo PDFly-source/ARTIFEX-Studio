@@ -1,0 +1,50 @@
+import JSZip from 'jszip';
+
+export interface ApkBuilderOptions {
+  htmlFile: File; supportFiles: File[]; appName: string; packageId: string;
+  versionName: string; versionCode: number; description: string; tagline: string;
+  themeColor: string; customIcon?: File | null; customSplash?: File | null;
+}
+const safePath=(v:string)=>{const p=v.replace(/\\/g,'/').split('/').filter(x=>x&&x!=='.'&&x!=='..');if(!p.length)throw new Error('Invalid supporting-file path.');return p.join('/')};
+const slug=(v:string)=>v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,36)||'app';
+const esc=(v:string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+async function png(svg:string,w:number,h:number):Promise<Blob>{const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{const im=new Image();im.src=url;await im.decode();const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)throw new Error('Image renderer unavailable.');x.drawImage(im,0,0,w,h);return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('PNG render failed.')),'image/png'));}finally{URL.revokeObjectURL(url)}}
+async function imagePng(file:File,limit:number):Promise<Blob>{if(!file.type.startsWith('image/')||file.size>limit)throw new Error('Invalid or oversized branding image.');const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;await im.decode();const s=Math.min(1,2048/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));const x=c.getContext('2d');if(!x)throw new Error('Image renderer unavailable.');x.drawImage(im,0,0,c.width,c.height);return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('Image conversion failed.')),'image/png'));}finally{URL.revokeObjectURL(u)}}
+function analyse(source:string,color:string){const d=new DOMParser().parseFromString(source,'text/html');const title=d.querySelector('title')?.textContent?.trim()||'';const description=d.querySelector('meta[name="description"]')?.getAttribute('content')||'';const text=(title+' '+description+' '+(d.body?.textContent||'').slice(0,4000)).toLowerCase();const found=[...source.matchAll(/#[0-9a-f]{6}\b/gi)].map(x=>x[0].toUpperCase());const colors=[...new Set(found)].slice(0,2);if(!colors.length)colors.push(/^#[0-9a-f]{6}$/i.test(color)?color:'#2563EB');if(colors.length===1)colors.push('#8B5CF6');const keywords=['media','music','video','photo','shop','store','finance','travel','food','game','fitness','education','portfolio','dashboard','chat','social'].filter(x=>text.includes(x));return{title,description,colors,keywords};}
+function markSvg(colors:string[]){return '<defs><linearGradient id="g"><stop stop-color="'+colors[0]+'"/><stop offset="1" stop-color="'+colors[1]+'"/></linearGradient></defs><rect x="24" y="24" width="976" height="976" rx="230" fill="#0B1022"/><rect x="44" y="44" width="936" height="936" rx="210" fill="url(#g)"/><path d="M300 260h250c180 0 300 110 300 250S730 760 550 760H300V260zm175 150v200h60c80 0 135-38 135-100s-55-100-135-100h-60z" fill="none" stroke="#fff" stroke-width="68" stroke-linejoin="round"/>';}
+export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
+ if(!o.htmlFile||!/\.(html|htm)$/i.test(o.htmlFile.name))throw new Error('Upload the main HTML5 file first. This is mandatory.');
+ if(o.htmlFile.size>15*1024*1024)throw new Error('Main HTML file exceeds 15 MiB.');
+ const source=await o.htmlFile.text();if(!/^\s*<!doctype html/i.test(source.slice(0,1000))||!/<html[\s>]/i.test(source.slice(0,10000)))throw new Error('A valid HTML5 document with <!doctype html> is required.');
+ if(!o.appName.trim())throw new Error('App name is required.');
+ if(!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(o.packageId))throw new Error('Package ID must look like com.company.myapp.');
+ if(!Number.isInteger(o.versionCode)||o.versionCode<1)throw new Error('Version code must be a positive whole number.');
+ const meta=analyse(source,o.themeColor), colors=meta.colors;
+ const symbol='<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">'+markSvg(colors)+'</svg>';
+ const lockup='<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500"><rect width="1600" height="500" fill="none"/><g transform="translate(15 0) scale(.47)">'+markSvg(colors)+'</g><text x="540" y="235" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="108" font-weight="700">'+esc(o.appName.slice(0,28))+'</text><path d="M540 290H1500" stroke="'+colors[0]+'" stroke-width="6"/><text x="540" y="370" fill="#E0E7FF" font-family="Arial,sans-serif" font-size="34" letter-spacing="6">'+esc(o.tagline.slice(0,52))+'</text></svg>';
+ const icon=o.customIcon?await imagePng(o.customIcon,4*1024*1024):await png(symbol,1024,1024);
+ const brand=o.customSplash?await imagePng(o.customSplash,8*1024*1024):await png(lockup,1600,500);
+ const zip=new JSZip(),web=zip.folder('www');if(!web)throw new Error('Cannot create web app folder.');
+ web.file('index.html',source);
+ for(const f of o.supportFiles){const path=safePath(f.webkitRelativePath||f.name);if(path.toLowerCase()!==o.htmlFile.name.toLowerCase()&&path.toLowerCase()!=='index.html')web.file(path,f);}
+ zip.file('assets/icon-only.png',new Uint8Array(await icon.arrayBuffer()));
+ zip.file('assets/splash.png',new Uint8Array(await icon.arrayBuffer()));
+ zip.file('assets/branding.png',new Uint8Array(await brand.arrayBuffer()));
+ web.file('manifest.webmanifest',JSON.stringify({name:o.appName,short_name:o.appName.slice(0,24),description:o.description,start_url:'./',scope:'./',display:'standalone',background_color:o.themeColor,theme_color:o.themeColor,icons:[{src:'./icons/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]},null,2));
+ zip.file('capacitor.config.ts',"import type { CapacitorConfig } from '@capacitor/cli';\nconst config: CapacitorConfig = { appId: "+JSON.stringify(o.packageId)+", appName: "+JSON.stringify(o.appName)+", webDir: 'www', plugins: { SplashScreen: { launchShowDuration: 0, launchAutoHide: true, backgroundColor: "+JSON.stringify(o.themeColor)+", showSpinner: false } } };\nexport default config;\n");
+ zip.file('app-meta.json',JSON.stringify({appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,description:o.description,tagline:o.tagline,targetSdk:36,minSdk:24,buildType:'release',htmlAnalysis:meta,splashMode:'single-native-system-splash',supportFileCount:o.supportFiles.length},null,2));
+ zip.file('scripts/apply-native-branding.mjs',[
+ "import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';",
+ "import { resolve } from 'node:path';",
+ "const root=process.cwd(),res=resolve(root,'android/app/src/main/res'),target=resolve(res,'drawable-nodpi');",
+ "mkdirSync(target,{recursive:true});copyFileSync(resolve(root,'assets/branding.png'),resolve(target,'branding.png'));",
+ "const styles=resolve(res,'values/styles.xml');if(!existsSync(styles))throw new Error('Android launch theme not found.');",
+ "let xml=readFileSync(styles,'utf8');const re=/<style[^>]+name=\\"AppTheme\\.NoActionBar\\.Launcher\\"[^>]*>/;",
+ "if(!re.test(xml))throw new Error('Could not locate Android launch theme; refusing unbranded splash.');",
+ "if(!xml.includes('windowSplashScreenBrandingImage'))xml=xml.replace(re,m=>m+'\\\\n    <item name=\\"android:windowSplashScreenBrandingImage\\">@drawable/branding</item>');",
+ "writeFileSync(styles,xml);console.log('Single branded Android system splash applied; no HTML splash injected.');"
+ ].join('\n'));
+ zip.file('package.json',JSON.stringify({name:slug(o.appName),version:'1.0.0',private:true,scripts:{'android:prepare':'npx cap add android && npx cap sync android && npx capacitor-assets generate --android && node scripts/apply-native-branding.mjs'},dependencies:{'@capacitor/android':'^8.0.0','@capacitor/core':'^8.0.0','@capacitor/splash-screen':'^8.0.0'},devDependencies:{'@capacitor/cli':'^8.0.0','@capacitor/assets':'^3.0.5',typescript:'^5.9.3'}},null,2));
+ zip.file('README.md','# '+o.appName+'\n\nGenerated by ARTIFEX APK Builder. Capacitor 8; Android API 36 (Android 16); minimum API 24. HTML5 and assets are packaged in a temporary workspace, not Artifact Library. Single native system splash with app icon and wordmark/tagline branding; no injected second HTML splash.\n');
+ return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+}
