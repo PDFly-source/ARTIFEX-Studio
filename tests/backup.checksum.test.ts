@@ -78,7 +78,7 @@ async function main() {
   console.log('\n== Restore write-boundary protection ==');
   let rejected = false;
   try {
-    await restoreWorkspaceBackup(tampered as WorkspaceBackupPayload, { mode: 'merge' });
+    await restoreWorkspaceBackup(tampered as unknown as WorkspaceBackupPayload, { mode: 'merge' });
   } catch (error) {
     rejected = /checksum verification failed/i.test(String(error));
   }
@@ -101,7 +101,7 @@ async function main() {
   check('duplicate artifact IDs are surfaced in preview', duplicatePreview.valid && duplicatePreview.internalDuplicateIds?.includes('duplicate-id') === true);
   let duplicateRejected = false;
   try {
-    await restoreWorkspaceBackup(duplicatePayload as WorkspaceBackupPayload, { mode: 'merge' });
+    await restoreWorkspaceBackup(duplicatePayload as unknown as WorkspaceBackupPayload, { mode: 'merge' });
   } catch (error) {
     duplicateRejected = /duplicate record IDs/i.test(String(error));
   }
@@ -121,7 +121,7 @@ async function main() {
   check('orphan versions are surfaced in preview', orphanPreview.valid && orphanPreview.orphanVersionIds?.includes('orphan-version') === true);
   let orphanRejected = false;
   try {
-    await restoreWorkspaceBackup(orphanPayload as WorkspaceBackupPayload, { mode: 'merge' });
+    await restoreWorkspaceBackup(orphanPayload as unknown as WorkspaceBackupPayload, { mode: 'merge' });
   } catch (error) {
     orphanRejected = /orphan version records/i.test(String(error));
   }
