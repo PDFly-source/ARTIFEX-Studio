@@ -25,7 +25,7 @@ async function run() {
   const splash = { enabled: true, imageDataUrl: 'data:image/png;base64,aGVsbG8=', backgroundColor: '#102030', durationMs: 2200 };
   const artifact = {
     id: 'art_test', title: 'Demo App', description: 'Test artifact', source,
-    splashScreen: splash, thumbnail: null, collectionId: null, tags: [],
+    splashScreen: splash, appIconDataUrl: 'data:image/png;base64,aWNvbg==', thumbnail: null, collectionId: null, tags: [],
     isFavorite: false, isPinned: false, createdAt: 1, updatedAt: 1,
     currentVersionId: null, metadata: { byteSize: source.length, lineCount: 1, wordCount: 1, charCount: source.length, sourceFingerprint: 'x', hasExternalResources: false, externalResourceCount: 0, hasInlineScripts: false },
   } as Artifact;
@@ -52,7 +52,7 @@ async function run() {
   const worker = await zip.file('www/service-worker.js')?.async('string');
   const nativeConfig = await zip.file('capacitor.config.ts')?.async('string');
   const readme = await zip.file('README.md')?.async('string');
-  const nativeSplash = await zip.file('www/resources/splash.png')?.async('base64');
+  const nativeSplash = await zip.file('www/resources/splash.png')?.async('base64');\n  const nativeIcon = await zip.file('www/resources/icon.png')?.async('base64');
   const splashCopyScript = await zip.file('scripts/copy-android-splash.mjs')?.async('string');
   const releaseBuildScript = await zip.file('scripts/build-release.mjs')?.async('string');
   const packageJson = JSON.parse((await zip.file('package.json')!.async('string')));
@@ -61,7 +61,7 @@ async function run() {
   check('app package includes installable web manifest', Boolean(manifest && JSON.parse(manifest).display === 'standalone'));
   check('app package includes offline service worker', Boolean(worker?.includes('caches.open')));
   check('Capacitor Android config contains app id and splash options', Boolean(nativeConfig?.includes('com.artifex.apps.demoapp') && nativeConfig.includes('launchShowDuration')));
-  check('uploaded splash image is included as an Android drawable resource', nativeSplash === 'aGVsbG8=' && Boolean(nativeConfig?.includes("androidSplashResourceName: 'splash'")));
+  check('uploaded app icon is included in native asset resources', nativeIcon === 'aWNvbg==');\n  check('uploaded splash image is included as an Android drawable resource', nativeSplash === 'aGVsbG8=' && Boolean(nativeConfig?.includes("androidSplashResourceName: 'splash'")));
   check('Android setup automatically installs the uploaded splash resource', Boolean(splashCopyScript?.includes('drawable-nodpi') && packageJson.scripts['android:prepare']?.includes('copy-android-splash.mjs')));
   check('README explains APK build and signing requirements', Boolean(readme?.includes('Android Studio') && readme.includes('signing key')));
   check('release APK script requires a private keystore and passwords', Boolean(releaseBuildScript?.includes('ARTIFEX_KEYSTORE_PATH') && releaseBuildScript.includes('ARTIFEX_STORE_PASSWORD') && releaseBuildScript.includes('ARTIFEX_KEY_PASSWORD')));
