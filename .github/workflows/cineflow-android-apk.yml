@@ -39,6 +39,9 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install image tooling
+        run: |
+          python3 -m pip install --user --break-system-packages Pillow
       - name: Prepare branded Android project
         run: |
           set -euo pipefail
