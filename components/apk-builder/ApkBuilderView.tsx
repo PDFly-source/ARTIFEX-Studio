@@ -28,7 +28,7 @@ export function ApkBuilderView() {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
-  const ready = Boolean(html && name.trim() && /^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){2,}$/i.test(packageId) && Number(versionCode)>0);
+  const ready = Boolean(html && name.trim() && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId) && Number(versionCode)>0);
 
   const analyse = async (file: File) => {
     const source = await file.text();
@@ -37,9 +37,9 @@ export function ApkBuilderView() {
     const desc = doc.querySelector('meta[name="description"]')?.getAttribute('content') || '';
     const text = (title+' '+desc+' '+(doc.body?.textContent||'').slice(0,5000)).toLowerCase();
     const keywords = ['media','music','video','photo','shop','store','finance','travel','food','game','fitness','education','portfolio','dashboard','chat','social'].filter(x=>text.includes(x));
-    const colors = [...new Set([...source.matchAll(/#[0-9a-f]{6}\\b/gi)].map(x=>x[0].toUpperCase()))].slice(0,2);
+    const colors = [...new Set([...source.matchAll(/#[0-9a-f]{6}\b/gi)].map(x=>x[0].toUpperCase()))].slice(0,2);
     setReport({title,description:desc,keywords,colors});
-    if(!name.trim()) setName(title || file.name.replace(/\\.(html?|xhtml)$/i,''));
+    if(!name.trim()) setName(title || file.name.replace(/\.(html?|xhtml)$/i,''));
     if(!description.trim()) setDescription(desc);
   };
 
