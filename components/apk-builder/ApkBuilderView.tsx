@@ -177,9 +177,9 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><Package className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">2. App identity and version</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>App name *<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} placeholder="My Premium App"/></label>
-        <label className={labelClass}>Package ID *<input className={inputClass} value={packageId} onChange={e=>setPackageId(e.target.value)} placeholder="com.company.myapp"/></label>
+        <label className={labelClass}>Package ID *<input className={inputClass} value={packageId} onChange={e=>setPackageId(e.target.value.trim())} placeholder="com.company.myapp" aria-invalid={!packageIdValid}/>{!packageIdValid && <span className="mt-1 block text-[11px] text-red-500">Use at least three dot-separated parts, e.g. com.company.myapp.</span>}</label>
         <label className={labelClass}>Version name<input className={inputClass} value={versionName} onChange={e=>setVersionName(e.target.value)}/></label>
-        <label className={labelClass}>Version code<input className={inputClass} type="number" min="1" value={versionCode} onChange={e=>setVersionCode(e.target.value)}/></label>
+        <label className={labelClass}>Version code<input className={inputClass} type="number" min="1" step="1" value={versionCode} onChange={e=>setVersionCode(e.target.value)} aria-invalid={!versionCodeValid}/>{!versionCodeValid && <span className="mt-1 block text-[11px] text-red-500">Enter a positive whole number.</span>}</label>
       </div>
       <label className={labelClass}>App description<textarea className={inputClass} rows={2} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Describe your app"/></label>
       <label className={labelClass}>Brand tagline<input className={inputClass} value={tagline} onChange={e=>setTagline(e.target.value)} placeholder="YOUR APP • YOUR EXPERIENCE"/></label>
