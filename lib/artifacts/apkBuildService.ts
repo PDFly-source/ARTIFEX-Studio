@@ -1,0 +1,73 @@
+import type { Artifact } from '@/types';
+import { buildArtifactAppKitZip } from '@/lib/artifacts/appPackaging';
+
+const BUILDER_URL = 'https://artifex-apk-builder.sbn50088.workers.dev';
+const POLL_INTERVAL_MS = 6000;
+const BUILD_TIMEOUT_MS = 36 * 60 * 1000;
+
+interface BuildJobResponse {
+  jobId: string;
+  status: string;
+  error?: string;
+}
+
+export async function buildAndDownloadArtifactApk(
+  artifact: Artifact,
+  onStatus?: (message: string) => void
+): Promise<void> {
+  onStatus?.('Preparing your selected artifact…');
+  const zip = await buildArtifactAppKitZip(artifact);
+  if (zip.size > 20 * 1024 * 1024) {
+    throw new Error('This artifact package is larger than the 20 MiB cloud-build limit.');
+  }
+
+  onStatus?.('Uploading this artifact securely for a temporary build…');
+  const submitted = await fetch(BUILDER_URL + '/jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/zip' },
+    body: zip,
+  });
+  const job = (await submitted.json().catch(() => ({}))) as BuildJobResponse;
+  if (!submitted.ok || !job.jobId) {
+    throw new Error(job.error || 'Could not start the Android build. Check the cloud builder configuration.');
+  }
+
+  onStatus?.('Build queued. Compiling Android APK…');
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < BUILD_TIMEOUT_MS) {
+    await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
+    const statusResponse = await fetch(BUILDER_URL + '/jobs/' + encodeURIComponent(job.jobId), {
+      cache: 'no-store',
+    });
+    const status = (await statusResponse.json().catch(() => ({}))) as {
+      status?: string;
+      resultReady?: boolean;
+      error?: string;
+    };
+    if (statusResponse.status === 404) throw new Error('The temporary build job expired. Please start a new build.');
+    if (!statusResponse.ok) throw new Error(status.error || 'Could not check the Android build status.');
+    if (status.resultReady || status.status === 'complete') {
+      onStatus?.('APK ready. Downloading and verifying the file…');
+      const download = await fetch(BUILDER_URL + '/jobs/' + encodeURIComponent(job.jobId) + '/download', {
+        cache: 'no-store',
+      });
+      if (!download.ok) throw new Error('The APK is not available for download yet.');
+      const apk = await download.blob();
+      if (apk.size < 1024 || apk.type !== 'application/vnd.android.package-archive') {
+        throw new Error('The build returned an invalid APK file.');
+      }
+      const url = URL.createObjectURL(apk);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) + '.apk';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      onStatus?.('APK downloaded.');
+      return;
+    }
+    onStatus?.('Android build running… this can take several minutes.');
+  }
+  throw new Error('The Android build timed out. The temporary job will expire automatically.');
+}
