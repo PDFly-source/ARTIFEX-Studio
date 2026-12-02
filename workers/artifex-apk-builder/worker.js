@@ -1,6 +1,7 @@
 const REPO = "PDFly-source/ARTIFEX-Studio";
 const TTL = 86400;
 const MAX = 20 * 1024 * 1024;
+const MAX_APK = 24 * 1024 * 1024;
 function allowedOrigin(origin) {
   if (!origin) return false;
   try {
@@ -68,7 +69,7 @@ export default {
     if(!meta)return json({error:"Job expired or not found"},404,origin);
     if(!meta.tokenHash || !constantTimeEqual(meta.tokenHash, await sign(req.headers.get("X-Job-Token")||"", env.WORKER_SHARED_SECRET))) return json({error:"Invalid job token"},403,origin);
     const has=!!await env.APK_TEMP.get("job:"+p[1]+":result","arrayBuffer");
-    return json({jobId:p[1],status:has?"complete":meta.status,expiresAt:meta.expires,resultReady:has});
+    return json({jobId:p[1],status:has?"complete":meta.status,error:meta.error||undefined,expiresAt:meta.expires,resultReady:has});
    }
    if(p[0]==="jobs" && validId(p[1]) && p[2]==="download" && req.method==="GET") {
     const result=await env.APK_TEMP.get("job:"+p[1]+":result","arrayBuffer");
@@ -92,7 +93,7 @@ export default {
    if(p[0]==="runner" && p[1]==="result" && validId(u.searchParams.get("job")) && req.method==="POST") {
     if(req.headers.get("Authorization")!=="Bearer "+env.WORKER_SHARED_SECRET)return json({error:"Unauthorized"},401);
     const id=u.searchParams.get("job"), bytes=await req.arrayBuffer();
-    if(!bytes.byteLength||bytes.byteLength>MAX)return json({error:"Invalid APK size"},413,origin);
+    if(!bytes.byteLength||bytes.byteLength>MAX_APK)return json({error:"Invalid APK size (maximum 24 MiB)"},413,origin);
     await env.APK_TEMP.put("job:"+id+":result",bytes,{expirationTtl:TTL});
     const old=await env.APK_TEMP.get("job:"+id+":meta","json");
     if(old)await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({...old,status:"complete"}),{expirationTtl:TTL});
