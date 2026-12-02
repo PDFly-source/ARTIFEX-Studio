@@ -14,12 +14,12 @@ interface BuildJobResponse {
   githubDetail?: string;
 }
 
-export async function buildAndDownloadArtifactApk(
-  artifact: Artifact,
+export async function buildAndDownloadApkPackage(
+  zip: Blob,
+  appName: string,
   onStatus?: (message: string) => void
 ): Promise<void> {
-  onStatus?.('Preparing your selected artifact…');
-  const zip = await buildArtifactAppKitZip(artifact);
+  onStatus?.('Preparing your Android app package…');
   if (zip.size > 20 * 1024 * 1024) {
     throw new Error('This artifact package is larger than the 20 MiB cloud-build limit.');
   }
@@ -66,7 +66,7 @@ export async function buildAndDownloadArtifactApk(
       const url = URL.createObjectURL(apk);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) + '.apk';
+      anchor.download = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) + '.apk';
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -77,4 +77,10 @@ export async function buildAndDownloadArtifactApk(
     onStatus?.('Android build running… this can take several minutes.');
   }
   throw new Error('The Android build timed out. The temporary job will expire automatically.');
+}
+
+export async function buildAndDownloadArtifactApk(artifact: Artifact, onStatus?: (message: string) => void): Promise<void> {
+  onStatus?.('Preparing your selected artifact…');
+  const zip = await buildArtifactAppKitZip(artifact);
+  return buildAndDownloadApkPackage(zip, artifact.title, onStatus);
 }
