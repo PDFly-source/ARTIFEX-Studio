@@ -140,6 +140,10 @@ jobs:
           ARTIFEX_KEY_PASSWORD: ${{ secrets.ARTIFEX_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ ! -f scripts/build-release.mjs ]; then
+            echo "This HTML5 project uses the standard Capacitor debug build; custom release signer is not included."
+            exit 0
+          fi
           if [ -z "$KEYSTORE_BASE64$ARTIFEX_KEY_ALIAS$ARTIFEX_STORE_PASSWORD$ARTIFEX_KEY_PASSWORD" ]; then
             echo "Release signing secrets are not configured; verified debug APK will be uploaded instead."
             exit 0
