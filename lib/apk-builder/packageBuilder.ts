@@ -28,9 +28,10 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  web.file('index.html',source);
  for(const f of o.supportFiles){const path=safePath(f.webkitRelativePath||f.name);if(path.toLowerCase()!==o.htmlFile.name.toLowerCase()&&path.toLowerCase()!=='index.html')web.file(path,f);}
  zip.file('assets/icon-only.png',new Uint8Array(await icon.arrayBuffer()));
- zip.file('assets/splash.png',new Uint8Array(await icon.arrayBuffer()));
+ zip.file('assets/splash.png',new Uint8Array(await brand.arrayBuffer()));
  zip.file('assets/branding.png',new Uint8Array(await brand.arrayBuffer()));
  web.file('manifest.webmanifest',JSON.stringify({name:o.appName,short_name:o.appName.slice(0,24),description:o.description,start_url:'./',scope:'./',display:'standalone',background_color:o.themeColor,theme_color:o.themeColor,icons:[{src:'./icons/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]},null,2));
+ zip.file('app-meta.json',JSON.stringify({appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,description:o.description,tagline:o.tagline,targetSdk:36,minSdk:24,buildType:'release',htmlAnalysis:meta,splashMode:'single-native-system-splash',supportFileCount:o.supportFiles.length},null,2));
  zip.file('capacitor.config.ts',"import type { CapacitorConfig } from '@capacitor/cli';\nconst config: CapacitorConfig = { appId: "+JSON.stringify(o.packageId)+", appName: "+JSON.stringify(o.appName)+", webDir: 'www', plugins: { SplashScreen: { launchShowDuration: 0, launchAutoHide: true, backgroundColor: "+JSON.stringify(o.themeColor)+", showSpinner: false } } };\nexport default config;\n");
  zip.file('app-meta.json',JSON.stringify({appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,description:o.description,tagline:o.tagline,targetSdk:36,minSdk:24,buildType:'release',htmlAnalysis:meta,splashMode:'single-native-system-splash',supportFileCount:o.supportFiles.length},null,2));
  zip.file('scripts/apply-native-branding.mjs',[
