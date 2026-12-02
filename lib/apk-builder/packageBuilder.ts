@@ -47,14 +47,14 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  const accent=/^#[0-9a-f]{6}$/i.test(o.accentColor||'')?(o.accentColor as string):'#8B5CF6';
  const themeMode=o.themeMode||'system';
  const themeCss='<style id="artifex-app-theme">:root{color-scheme:'+(themeMode==='system'?'light dark':themeMode)+';--artifex-primary:'+o.themeColor+';--artifex-accent:'+accent+'}'+(themeMode==='dark'?'html,body{background:#0b1020!important;color:#f8fafc!important}':themeMode==='light'?'html,body{background:#fff!important;color:#111827!important}':'@media(prefers-color-scheme:dark){html,body{background-color:#0b1020;color:#f8fafc}}')+'</style><meta name="theme-color" content="'+o.themeColor+'">';
- appSource=/<\\/head\\s*>/i.test(appSource)?appSource.replace(/<\\/head\\s*>/i,themeCss+'</head>'):themeCss+appSource;
+ appSource=/<\/head\s*>/i.test(appSource)?appSource.replace(/<\/head\s*>/i,themeCss+'</head>'):themeCss+appSource;
  if(o.onboardingEnabled){
    const title=esc((o.onboardingTitle||'Welcome to your app').slice(0,64));
    const subtitle=esc((o.onboardingSubtitle||'A better experience starts here.').slice(0,140));
    const onboarding='<section id="artifex-onboarding" role="dialog" aria-modal="true" aria-labelledby="artifex-onboarding-title" style="position:fixed;inset:0;z-index:2147483000;display:none;place-items:center;padding:24px;background:linear-gradient(145deg,'+o.themeColor+',#111827);color:#fff;font-family:system-ui,sans-serif"><div style="width:min(100%,420px);text-align:center"><div style="margin:0 auto 24px;width:72px;height:72px;border-radius:24px;background:'+accent+';display:grid;place-items:center;font-size:32px">✦</div><h1 id="artifex-onboarding-title" style="font-size:28px;font-weight:750;margin:0 0 12px">'+title+'</h1><p style="font-size:15px;line-height:1.6;opacity:.82;margin:0 0 32px">'+subtitle+'</p><button id="artifex-onboarding-continue" style="width:100%;padding:15px;border:0;border-radius:14px;background:'+accent+';color:white;font-weight:700">Continue</button><button id="artifex-onboarding-skip" style="margin-top:12px;padding:12px 20px;border:0;background:transparent;color:white;opacity:.8">Skip</button></div></section>';
    const onboardingScript='<script>(function(){try{var key="artifex-onboarding-seen-v1";if(localStorage.getItem(key))return;var root=document.getElementById("artifex-onboarding");if(!root)return;root.style.display="grid";var done=function(){try{localStorage.setItem(key,"1")}catch(e){}root.remove()};document.getElementById("artifex-onboarding-continue").addEventListener("click",done);document.getElementById("artifex-onboarding-skip").addEventListener("click",done)}catch(e){}})();</script>';
    const onboardingBlock=onboarding+onboardingScript;
-   appSource=/<\\/body\\s*>/i.test(appSource)?appSource.replace(/<\\/body\\s*>/i,onboardingBlock+'</body>'):appSource+onboardingBlock;
+   appSource=/<\/body\s*>/i.test(appSource)?appSource.replace(/<\/body\s*>/i,onboardingBlock+'</body>'):appSource+onboardingBlock;
  }
  const brand=splashIsHtml?await png(lockup,1600,500):o.customSplash?await imagePng(o.customSplash,8*1024*1024):await png(lockup,1600,500);
  const zip=new JSZip(),web=zip.folder('www');if(!web)throw new Error('Cannot create web app folder.');
