@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - name: Validate job ID
@@ -53,11 +53,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: 12266719
-          packages: platform-tools
-      - name: Install Android 16 SDK
-        run: |
-          set -euo pipefail
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
       - name: Prepare Capacitor and branding
         working-directory: input
         run: |
