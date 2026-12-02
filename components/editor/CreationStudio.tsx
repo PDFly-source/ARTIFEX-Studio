@@ -66,6 +66,7 @@ import {
 } from '@/lib/backup/backupService';
 import type {
   Artifact,
+  ArtifactSplashConfig,
   Collection,
   ScriptPermissionMode,
   SessionDraft,
@@ -238,6 +239,11 @@ export function CreationStudio({
   const [formTags, setFormTags] = useState('');
   const [formNotes, setFormNotes] = useState('');
   const [formCustomThumb, setFormCustomThumb] = useState<string | null>(null);
+  const [formAppIcon, setFormAppIcon] = useState<string | null>(null);
+  const [formSplashImage, setFormSplashImage] = useState<string | null>(null);
+  const [formSplashEnabled, setFormSplashEnabled] = useState(false);
+  const [formSplashColor, setFormSplashColor] = useState('#080B18');
+  const [formSplashDuration, setFormSplashDuration] = useState(1800);
   const [saving, setSaving] = useState(false);
 
   const activeSource = activeTab?.source || '';
@@ -284,6 +290,13 @@ export function CreationStudio({
     setFormTags(activeTab.tags.join(', '));
     setFormNotes(activeTab.notes || '');
     setFormCustomThumb(null);
+    const saved = tabs.find((tab) => tab.tabId === activeTabId)?.artifactId;
+    const existingArtifact = saved ? undefined : undefined;
+    setFormAppIcon(null);
+    setFormSplashImage(null);
+    setFormSplashEnabled(false);
+    setFormSplashColor('#080B18');
+    setFormSplashDuration(1800);
     setSaveDialogOpen(true);
   };
 
@@ -384,6 +397,8 @@ export function CreationStudio({
             tags: parsedTags,
             notes: formNotes,
             ...(formCustomThumb ? { thumbnail: formCustomThumb } : {}),
+            ...(formAppIcon ? { appIconDataUrl: formAppIcon } : {}),
+            ...(formSplashImage ? { splashScreen: { enabled: formSplashEnabled, imageDataUrl: formSplashImage, backgroundColor: formSplashColor, durationMs: formSplashDuration } as ArtifactSplashConfig } : {}),
           },
           {
             createVersionSnapshot: settings.autoSnapshotOnSave,
@@ -402,6 +417,8 @@ export function CreationStudio({
           notes: formNotes,
           thumbnail:
             formCustomThumb ?? generateArtifactThumbnail(formTitle.trim(), activeTab.source),
+          appIconDataUrl: formAppIcon,
+          splashScreen: formSplashImage ? { enabled: formSplashEnabled, imageDataUrl: formSplashImage, backgroundColor: formSplashColor, durationMs: formSplashDuration } : null,
         });
         onArtifactSaved(activeTab.tabId, artifact);
         toast.success(`Created "${artifact.title}" in your local library.`);
@@ -991,6 +1008,27 @@ export function CreationStudio({
             />
           </div>
 
+          <div className="rounded-xl border border-[var(--border-subtle)] p-3 space-y-3">
+            <div>
+              <p className="text-sm font-semibold text-[var(--text-primary)]">Native app branding</p>
+              <p className="text-xs text-[var(--text-secondary)]">Set a launcher icon and an optional launch splash for this artifact's APK.</p>
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--text-secondary)] mb-1">App icon (square PNG/JPG/WebP, max 2 MB)</label>
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.size>2*1024*1024){toast.error('App icon must be under 2 MB.');return;} const reader=new FileReader(); reader.onload=()=>{if(typeof reader.result==='string')setFormAppIcon(reader.result);}; reader.readAsDataURL(file); }} className="block w-full text-xs text-[var(--text-secondary)]" />
+              {formAppIcon && <img src={formAppIcon} alt="App icon preview" className="h-14 w-14 rounded-xl object-cover border border-[var(--border-subtle)]" />}
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--text-secondary)] mb-1">Splash screen image (PNG/JPG/WebP, max 4 MB)</label>
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.size>4*1024*1024){toast.error('Splash image must be under 4 MB.');return;} const reader=new FileReader(); reader.onload=()=>{if(typeof reader.result==='string'){setFormSplashImage(reader.result);setFormSplashEnabled(true);}}; reader.readAsDataURL(file); }} className="block w-full text-xs text-[var(--text-secondary)]" />
+              {formSplashImage && <img src={formSplashImage} alt="Splash preview" className="h-20 w-full rounded-lg object-contain border border-[var(--border-subtle)]" />}
+              <div className="flex flex-wrap items-center gap-3 mt-2">
+                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" checked={formSplashEnabled} onChange={(e)=>setFormSplashEnabled(e.target.checked)} /> Enable splash</label>
+                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">Background <input type="color" value={formSplashColor} onChange={(e)=>setFormSplashColor(e.target.value)} className="h-7 w-10 rounded" /></label>
+                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">Duration <select value={formSplashDuration} onChange={(e)=>setFormSplashDuration(Number(e.target.value))} className="h-8 rounded bg-[var(--bg-main)] border border-[var(--border-subtle)] px-2"><option value={1000}>1 sec</option><option value={1800}>1.8 sec</option><option value={3000}>3 sec</option><option value={4500}>4.5 sec</option><option value={6000}>6 sec</option></select></label>
+              </div>
+            </div>
+          </div>
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
               Cancel
