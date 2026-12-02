@@ -67,11 +67,11 @@ export default {
     const meta=await env.APK_TEMP.get("job:"+p[1]+":meta","json");
     if(!meta)return json({error:"Job expired or not found"},404,origin);
     if(!meta.tokenHash || !constantTimeEqual(meta.tokenHash, await sign(req.headers.get("X-Job-Token")||"", env.WORKER_SHARED_SECRET))) return json({error:"Invalid job token"},403,origin);
-    const has=!!await env.APK_TEMP.get("job:"+p[1]+":result");
+    const has=!!await env.APK_TEMP.get("job:"+p[1]+":result","arrayBuffer");
     return json({jobId:p[1],status:has?"complete":meta.status,expiresAt:meta.expires,resultReady:has});
    }
    if(p[0]==="jobs" && validId(p[1]) && p[2]==="download" && req.method==="GET") {
-    const result=await env.APK_TEMP.get("job:"+p[1]+":result");
+    const result=await env.APK_TEMP.get("job:"+p[1]+":result","arrayBuffer");
     const meta=await env.APK_TEMP.get("job:"+p[1]+":meta","json");
     if(!meta || !meta.tokenHash || !constantTimeEqual(meta.tokenHash, await sign(req.headers.get("X-Job-Token")||"", env.WORKER_SHARED_SECRET))) return json({error:"Invalid job token"},403,origin);
     if(!result)return json({error:"APK not ready or expired"},404,origin);
@@ -79,7 +79,7 @@ export default {
    }
    if(p[0]==="runner" && p[1]==="input" && validId(u.searchParams.get("job"))) {
     if(!env.WORKER_SHARED_SECRET)return json({error:"Worker shared secret is not configured"},503,origin);if(req.headers.get("Authorization")!=="Bearer "+env.WORKER_SHARED_SECRET)return json({error:"Unauthorized"},401);
-    const id=u.searchParams.get("job"), input=await env.APK_TEMP.get("job:"+id+":input");
+    const id=u.searchParams.get("job"), input=await env.APK_TEMP.get("job:"+id+":input","arrayBuffer");
     if(!input)return json({error:"Input expired"},404,origin);
     return new Response(input,{headers:{"Content-Type":"application/zip","Cache-Control":"no-store"}});
    }
