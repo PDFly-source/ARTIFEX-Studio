@@ -51,7 +51,16 @@ export default {
     await env.APK_TEMP.put("job:"+id+":input",bytes,{expirationTtl:TTL});
     await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({id,status:"queued",createdAt:Date.now(),expires,tokenHash:await sign(token,env.WORKER_SHARED_SECRET)}),{expirationTtl:TTL});
     const dispatch=await fetch("https://api.github.com/repos/"+REPO+"/actions/workflows/android-apk.yml/dispatches",{method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"ARTIFEX-APK-Builder"},body:JSON.stringify({ref:"main",inputs:{job_id:id}})});
-    if(!dispatch.ok){await env.APK_TEMP.delete("job:"+id+":input");await env.APK_TEMP.delete("job:"+id+":meta");return json({error:"GitHub could not start the build",status:dispatch.status},502,origin);}
+    if(!dispatch.ok){
+      const githubDetail=(await dispatch.text()).slice(0,700);
+      await env.APK_TEMP.delete("job:"+id+":input");
+      await env.APK_TEMP.delete("job:"+id+":meta");
+      return json({
+        error:"GitHub could not start the build",
+        githubStatus:dispatch.status,
+        githubDetail
+      },502,origin);
+    }
     return json({jobId:id,jobToken:token,status:"queued",expiresAt:expires},202,origin);
    }
    if(p[0]==="jobs" && validId(p[1]) && p.length===2 && req.method==="GET") {
