@@ -24,6 +24,11 @@ export function ApkBuilderView() {
   const [description, setDescription] = useState('');
   const [tagline, setTagline] = useState('YOUR APP • YOUR EXPERIENCE');
   const [themeColor, setThemeColor] = useState('#10172A');
+  const [accentColor, setAccentColor] = useState('#8B5CF6');
+  const [themeMode, setThemeMode] = useState<'system'|'light'|'dark'>('system');
+  const [onboardingEnabled, setOnboardingEnabled] = useState(false);
+  const [onboardingTitle, setOnboardingTitle] = useState('Welcome to your app');
+  const [onboardingSubtitle, setOnboardingSubtitle] = useState('A better experience starts here.');
   const [orientation, setOrientation] = useState<'portrait'|'landscape'|'unspecified'>('unspecified');
   const [offlineMode, setOfflineMode] = useState(true);
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
@@ -133,7 +138,7 @@ export function ApkBuilderView() {
     if(!html) { toast.error('Upload the main HTML5 file.'); return; }
     setBuildComplete(false); setBusy(true); setStatus('Analysing HTML5 source…');
     try {
-      const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,customIcon:icon,customSplash:splash,orientation,offlineMode,permissions};
+      const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,accentColor,themeMode,onboardingEnabled,onboardingTitle,onboardingSubtitle,customIcon:icon,customSplash:splash,orientation,offlineMode,permissions};
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
       await buildAndDownloadApkPackage(zip,name,setStatus);
@@ -202,7 +207,19 @@ export function ApkBuilderView() {
     </section>
 
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
-      <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">4. Android capabilities</h2></div>
+      <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">4. App Theme & Onboarding Studio</h2></div>
+      <p className="text-xs text-[var(--text-secondary)]">These settings are packaged into your app and work offline. Your original HTML file is not modified.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={labelClass}>App appearance<select className={inputClass} value={themeMode} onChange={e=>setThemeMode(e.target.value as typeof themeMode)}><option value="system">Follow Android system</option><option value="light">Always light</option><option value="dark">Always dark</option></select></label>
+        <label className={labelClass}>Accent colour<input className={inputClass} type="color" value={accentColor} onChange={e=>setAccentColor(e.target.value)}/></label>
+      </div>
+      <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><span><span className="block text-sm font-semibold">First-launch onboarding</span><span className="mt-1 block text-xs text-[var(--text-secondary)]">Show a welcome screen once, with Skip and Continue controls.</span></span><input aria-label="Enable first-launch onboarding" type="checkbox" checked={onboardingEnabled} onChange={e=>setOnboardingEnabled(e.target.checked)} className="h-5 w-5"/></label>
+      {onboardingEnabled && <div className="grid gap-3 sm:grid-cols-2"><label className={labelClass}>Welcome heading<input className={inputClass} maxLength={64} value={onboardingTitle} onChange={e=>setOnboardingTitle(e.target.value)}/></label><label className={labelClass}>Welcome description<input className={inputClass} maxLength={140} value={onboardingSubtitle} onChange={e=>setOnboardingSubtitle(e.target.value)}/></label></div>}
+      <div className="flex items-center gap-2 rounded-xl bg-[var(--bg-main)] p-3"><span className="h-8 w-8 rounded-lg" style={{background:themeColor}}/><span className="h-8 w-8 rounded-lg" style={{background:accentColor}}/><span className="text-xs text-[var(--text-secondary)]">Palette preview · {themeMode} appearance</span></div>
+    </section>
+
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">5. Android capabilities</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>Screen orientation<select className={inputClass} value={orientation} onChange={e=>setOrientation(e.target.value as typeof orientation)}><option value="unspecified">Auto rotate</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={offlineMode} onChange={e=>setOfflineMode(e.target.checked)}/> Offline-first mode (no Internet permission)</label>
@@ -214,7 +231,7 @@ export function ApkBuilderView() {
       <p className="text-xs text-[var(--text-secondary)]">Sensitive permissions are off by default. Android may still require runtime permission prompts inside the app.</p>
     </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
-      <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">5. Build and release</h2></div>
+      <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">6. Build and release</h2></div>
       <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Release signing is a separate protected step. Never reuse the Android debug key for production. A stable private release keystore is required for updates to install over the previous version.</div>
       <Button disabled={!ready || busy} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building your APK…' : 'Build Android APK'}</Button>
       {buildComplete && <div role="status" aria-live="polite" className="relative overflow-hidden rounded-2xl border border-[var(--status-success)]/40 bg-[var(--status-success)]/10 p-5">
