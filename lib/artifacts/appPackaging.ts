@@ -84,17 +84,17 @@ export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> 
   if (splashImageMatch && splashExtension === 'png') {
     zip.file('assets/splash.png', splashImageMatch[2], { base64: true });
   }
-  zip.file('capacitor.config.ts', "import type { CapacitorConfig } from '@capacitor/cli';
+  zip.file('capacitor.config.ts', `import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
-  appId: '" + appId + "',
-  appName: " + JSON.stringify(artifact.title) + ",
+  appId: '${appId}',
+  appName: ${JSON.stringify(artifact.title)},
   webDir: 'www',
   bundledWebRuntime: false,
-  plugins: { SplashScreen: { launchShowDuration: " + (artifact.splashScreen?.enabled ? Math.min(6000, Math.max(600, artifact.splashScreen.durationMs || 1800)) : 0) + ", launchAutoHide: true, backgroundColor: '" + bg + "', showSpinner: false, androidSplashResourceName: '" + 'splash' + "', androidScaleType: 'CENTER_INSIDE' } }
+  plugins: { SplashScreen: { launchShowDuration: ${artifact.splashScreen?.enabled ? Math.min(6000, Math.max(600, artifact.splashScreen.durationMs || 1800)) : 0}, launchAutoHide: true, backgroundColor: '${bg}', showSpinner: false, androidSplashResourceName: 'splash', androidScaleType: 'CENTER_INSIDE' } }
 };
 export default config;
-");
-  zip.file('scripts/copy-android-splash.mjs', "import { access, copyFile, mkdir } from 'node:fs/promises';
+`);
+  zip.file('scripts/copy-android-splash.mjs', `import { access, copyFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 const root = process.cwd();
 const sourceDir = resolve(root, 'www/resources');
@@ -106,8 +106,8 @@ for (const extension of ['png', 'jpg', 'webp']) {
   catch (error) { if (error?.code !== 'ENOENT') throw error; }
 }
 if (!copied) console.log('No custom splash image found; keeping the default Android splash.');
-");
-  zip.file('.gitignore', 'node_modules/
+`);
+  zip.file('.gitignore', `node_modules/
 android/
 dist/
 *.jks
@@ -117,7 +117,7 @@ dist/
 .env
 .env.*
 !.env.example
-');
+`);
   zip.file('package.json', JSON.stringify({ name: 'artifex-' + slug, version: '1.0.0', private: true, description: artifact.description || artifact.title + ' Android and installable web app', scripts: { android: 'npx cap sync android', 'android:open': 'npx cap open android', 'android:prepare': 'npx cap add android && npx capacitor-assets generate --android && node scripts/copy-android-splash.mjs && npx cap sync android', 'android:sync': 'node scripts/copy-android-splash.mjs && npx cap sync android', 'android:build': 'node scripts/copy-android-splash.mjs && cd android && ./gradlew assembleDebug', 'android:release': 'node scripts/build-release.mjs' }, dependencies: { '@capacitor/android': '^7.4.3', '@capacitor/core': '^7.4.3', '@capacitor/splash-screen': '^7.0.0' }, devDependencies: { '@capacitor/cli': '^7.4.3', '@capacitor/assets': '^3.0.5', typescript: '^5.9.3' } }, null, 2));
   zip.file('scripts/build-release.mjs', String.raw`import { existsSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
