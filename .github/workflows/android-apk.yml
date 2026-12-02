@@ -76,9 +76,9 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose "$APK"
-          mkdir -p ../../out
-          cp "$APK" ../../out/artifex-app.apk
-          sha256sum ../../out/artifex-app.apk > ../../out/SHA256SUMS.txt
+          mkdir -p ../out
+          cp "$APK" ../out/artifex-app.apk
+          sha256sum ../out/artifex-app.apk > ../out/SHA256SUMS.txt
       - name: Return APK to temporary download endpoint
         env:
           JOB_ID: ${{ inputs.job_id }}
@@ -99,5 +99,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: artifex-apk-checksum
-          path: out/SHA256SUMS.txt
+          path: input/out/SHA256SUMS.txt
           retention-days: 1
