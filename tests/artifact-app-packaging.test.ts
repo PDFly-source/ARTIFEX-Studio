@@ -72,8 +72,7 @@ async function run() {
   check('release APK script supports Termux native aapt2 override', Boolean(releaseBuildScript?.includes('TERMUX_VERSION') && releaseBuildScript.includes('android.aapt2FromMavenOverride')));
   check('release APK script prefers Termux apksigner on Android phones', Boolean(releaseBuildScript?.includes("if (process.env.TERMUX_VERSION)") && releaseBuildScript.includes("spawnSync('which', ['apksigner']")));
 
-  console.log('
-' + passed + ' passed, ' + failures.length + ' failed');
+  console.log('\\n' + passed + ' passed, ' + failures.length + ' failed');
   if (failures.length) process.exit(1);
 }
 run().catch((error) => { console.error(error); process.exit(1); });
