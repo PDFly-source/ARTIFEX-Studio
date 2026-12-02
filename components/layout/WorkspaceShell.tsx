@@ -28,6 +28,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   Tag,
