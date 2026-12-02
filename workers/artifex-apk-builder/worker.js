@@ -9,6 +9,7 @@ const cors = {
 };
 const json = (data, status=200) => new Response(JSON.stringify(data), {status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
 const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+function constantTimeEqual(a,b){ if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false; let diff=0; for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i); return diff===0; }
 async function sign(value, secret) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(value)));
@@ -21,7 +22,8 @@ export default {
   try {
    if(p[0]==="health" && req.method==="GET") return json({ok:true,service:"ARTIFEX APK Builder",storage:"Workers KV temporary",r2:false});
    if(p[0]==="jobs" && p.length===1 && req.method==="POST") {
-    if(u.origin!=="https://pdfly-source.github.io") return json({error:"Origin not allowed"},403);
+    if(req.headers.get("Origin")!=="https://pdfly-source.github.io") return json({error:"Origin not allowed"},403);
+    if(!env.WORKER_SHARED_SECRET || !env.GITHUB_TOKEN) return json({error:"APK builder secrets are not configured"},503);
     const len=Number(req.headers.get("content-length")||0);
     if(len>MAX) return json({error:"Selected artifact package exceeds 20 MiB upload limit."},413);
     const bytes=await req.arrayBuffer();
@@ -39,11 +41,14 @@ export default {
    if(p[0]==="jobs" && validId(p[1]) && p.length===2 && req.method==="GET") {
     const meta=await env.APK_TEMP.get("job:"+p[1]+":meta","json");
     if(!meta)return json({error:"Job expired or not found"},404);
+    if(!meta.tokenHash || !constantTimeEqual(meta.tokenHash, await sign(req.headers.get("X-Job-Token")||"", env.WORKER_SHARED_SECRET))) return json({error:"Invalid job token"},403);
     const has=!!await env.APK_TEMP.get("job:"+p[1]+":result");
     return json({jobId:p[1],status:has?"complete":meta.status,expiresAt:meta.expires,resultReady:has});
    }
    if(p[0]==="jobs" && validId(p[1]) && p[2]==="download" && req.method==="GET") {
     const result=await env.APK_TEMP.get("job:"+p[1]+":result");
+    const meta=await env.APK_TEMP.get("job:"+p[1]+":meta","json");
+    if(!meta || !meta.tokenHash || !constantTimeEqual(meta.tokenHash, await sign(req.headers.get("X-Job-Token")||"", env.WORKER_SHARED_SECRET))) return json({error:"Invalid job token"},403);
     if(!result)return json({error:"APK not ready or expired"},404);
     return new Response(result,{headers:{...cors,"Content-Type":"application/vnd.android.package-archive","Content-Disposition":'attachment; filename="artifex-app.apk"',"Cache-Control":"no-store"}});
    }
