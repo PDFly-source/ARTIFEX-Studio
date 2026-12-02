@@ -169,7 +169,7 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><ImagePlus className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">3. Launcher icon and splash branding</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>Custom launcher icon (optional)<input className={inputClass} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setIcon(e.target.files?.[0]||null)}/><span className="mt-1 block text-[11px]">Or choose generated premium icon based on HTML analysis.</span></label>
-        <label className={labelClass}>Custom splash artwork (optional)<input className={inputClass} type="file" accept="*/*" onChange={e=>{const f=e.target.files?.[0]||null;const ok=!!f&&(/\.(html?|xhtml|png|jpe?g|webp)$/i.test(f.name)||f.type==='text/html'||['image/png','image/jpeg','image/webp'].includes(f.type));if(f&&!ok){toast.error("Choose an HTML, PNG, JPG or WebP splash file.");e.target.value="";setSplash(null);return;}setSplash(f);setBrandColors([]);}}/><span className="mt-1 block text-[11px]">Choose an HTML splash (e.g. Cineflow_Splash.html) or PNG/JPG/WebP image. HTML splash displays after Android's native launch screen.</span></label>
+        <label className={labelClass}>Custom splash artwork (optional)<input className={inputClass} type="file" accept="*/*" onChange={e=>{const f=e.target.files?.[0]||null;const ok=!!f&&(/\.(html?|xhtml|png|jpe?g|webp)$/i.test(f.name)||f.type==='text/html'||['image/png','image/jpeg','image/webp'].includes(f.type));if(f&&!ok){toast.error("Choose an HTML, PNG, JPG or WebP splash file.");e.target.value="";setSplash(null);return;}setSplash(f);setBrandColors([]);}}/><span className="mt-1 block text-[11px]">Choose an HTML splash (e.g. Cineflow_Splash.html) or PNG/JPG/WebP image. HTML splash replaces the branded native launch screen.</span></label>
       </div>
       <div className="space-y-2">
         <label className={labelClass}>Brand background colour<input className={inputClass} type="color" value={themeColor} onChange={e=>setThemeColor(e.target.value)}/></label>
@@ -177,7 +177,7 @@ export function ApkBuilderView() {
         {brandColors.length>0 && <div className="flex flex-wrap gap-2">{brandColors.map(c=><button type="button" key={c} onClick={()=>setThemeColor(c)} title={`Apply ${c}`} className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-2 py-1.5 text-xs"><span className="h-6 w-6 rounded-lg border border-white/20" style={{backgroundColor:c}}/>{c}{themeColor===c?' · Applied':''}</button>)}</div>}
         <p className="text-xs text-[var(--text-secondary)]">Analyse uploaded logo, image or HTML/CSS splash artwork using perceptual colour clustering. Tap a swatch to apply it as the Android splash/background colour.</p>
       </div>
-      <p className="text-xs text-[var(--text-secondary)]">Android shows its native launch screen first. If an HTML splash file is selected, it then appears as a full-screen in-app intro and auto-closes after a short display.</p>
+      <p className="text-xs text-[var(--text-secondary)]">When HTML splash is selected, Android still requires a brief plain system launch surface; its icon and branding are hidden, then your HTML splash appears full-screen.</p>
     </section>
 
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
