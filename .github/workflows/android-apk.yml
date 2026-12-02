@@ -112,6 +112,28 @@ jobs:
             m=re.sub(r'(<activity[^>]*android:name="[^"]*MainActivity"[^>]*)(>)',lambda x:x.group(1)+f' android:screenOrientation="{orientation}"'+x.group(2),m,count=1)
           manifest.write_text(m)
           PY
+      - name: Configure resilient Maven Central mirror
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/00-artifex-maven-mirror.gradle" <<'GRADLE'
+          allprojects {
+            buildscript {
+              repositories {
+                maven {
+                  name = "GoogleHostedMavenCentral"
+                  url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                }
+              }
+            }
+            repositories {
+              maven {
+                name = "GoogleHostedMavenCentral"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+            }
+          }
+          GRADLE
       - name: Build signed release APK and AAB
         working-directory: input/android
         env:
@@ -120,7 +142,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon clean assembleRelease bundleRelease
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace clean assembleRelease bundleRelease; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Android Gradle build failed after 3 attempts. See Gradle stacktrace above."
+              exit 1
+            fi
+            echo "Gradle build attempt $attempt failed; retrying after dependency mirror/cache refresh."
+            sleep $((attempt * 15))
+          done
           APK="app/build/outputs/apk/release/app-release.apk"
           AAB="app/build/outputs/bundle/release/app-release.aab"
           test -s "$APK" && test -s "$AAB"
