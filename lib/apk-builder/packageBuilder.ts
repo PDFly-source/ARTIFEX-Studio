@@ -4,6 +4,9 @@ export interface ApkBuilderOptions {
   htmlFile: File; supportFiles: File[]; appName: string; packageId: string;
   versionName: string; versionCode: number; description: string; tagline: string;
   themeColor: string; customIcon?: File | null; customSplash?: File | null;
+  orientation?: 'portrait' | 'landscape' | 'unspecified';
+  offlineMode?: boolean;
+  permissions?: { camera: boolean; microphone: boolean; location: boolean; notifications: boolean; files: boolean };
 }
 const safePath=(v:string)=>{const p=v.replace(/\\/g,'/').split('/').filter(x=>x&&x!=='.'&&x!=='..');if(!p.length)throw new Error('Invalid supporting-file path.');return p.join('/')};
 const slug=(v:string)=>v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,36)||'app';
@@ -32,6 +35,7 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  zip.file('assets/branding.png',new Uint8Array(await brand.arrayBuffer()));
  web.file('manifest.webmanifest',JSON.stringify({name:o.appName,short_name:o.appName.slice(0,24),description:o.description,start_url:'./',scope:'./',display:'standalone',background_color:o.themeColor,theme_color:o.themeColor,icons:[{src:'./icons/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]},null,2));
  zip.file('app-meta.json',JSON.stringify({appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,description:o.description,tagline:o.tagline,targetSdk:36,minSdk:24,buildType:'release',htmlAnalysis:meta,splashMode:'single-native-system-splash',supportFileCount:o.supportFiles.length},null,2));
+ zip.file('android-build-config.json',JSON.stringify({schemaVersion:1,appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,targetSdk:36,minSdk:24,orientation:o.orientation||'unspecified',offlineMode:o.offlineMode??true,permissions:o.permissions||{camera:false,microphone:false,location:false,notifications:true,files:true}},null,2));
  zip.file('capacitor.config.ts',"import type { CapacitorConfig } from '@capacitor/cli';\nconst config: CapacitorConfig = { appId: "+JSON.stringify(o.packageId)+", appName: "+JSON.stringify(o.appName)+", webDir: 'www', plugins: { SplashScreen: { launchShowDuration: 0, launchAutoHide: true, backgroundColor: "+JSON.stringify(o.themeColor)+", showSpinner: false } } };\nexport default config;\n");
  zip.file('scripts/apply-native-branding.mjs', String.raw`import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
