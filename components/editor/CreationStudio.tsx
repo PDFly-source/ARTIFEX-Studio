@@ -1011,7 +1011,7 @@ export function CreationStudio({
           <div className="rounded-xl border border-[var(--border-subtle)] p-3 space-y-3">
             <div>
               <p className="text-sm font-semibold text-[var(--text-primary)]">Native app branding</p>
-              <p className="text-xs text-[var(--text-secondary)]">Set a launcher icon and an optional launch splash for this artifact's APK.</p>
+              <p className="text-xs text-[var(--text-secondary)]">Set a launcher icon and an optional launch splash for this artifact&apos;s APK.</p>
             </div>
             <div>
               <label className="block text-xs text-[var(--text-secondary)] mb-1">App icon (square PNG/JPG/WebP, max 2 MB)</label>
