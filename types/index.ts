@@ -26,6 +26,7 @@ export type WorkspaceScreen =
   | 'gifts'
   | 'templates'
   | 'advanced'
+  | 'apk-builder'
   | 'settings';
 
 export interface ArtifactMetadata {
