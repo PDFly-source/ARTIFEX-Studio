@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, FileCode2, ImagePlus, Package, ShieldCheck, Smartphone, Upload } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileCode2, ImagePlus, Package, ShieldCheck, Smartphone, Upload, Loader2, Sparkles, Clock3, Zap, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
 import { buildApkBuilderPackage, type ApkBuilderOptions } from '@/lib/apk-builder/packageBuilder';
@@ -136,10 +136,14 @@ export function ApkBuilderView() {
   };
 
   return <div className="mx-auto w-full max-w-5xl space-y-6 pb-10">
-    <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7">
-      <div className="flex items-start gap-3"><span className="rounded-2xl bg-[var(--accent-primary)]/10 p-3 text-[var(--accent-primary)]"><Smartphone className="h-6 w-6"/></span><div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[var(--accent-primary)]">Independent build service</p><h1 className="mt-1 text-2xl font-semibold">Android APK Builder</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">Build directly from an HTML5 upload. This service does not save build projects or packages into Artifact Library.</p></div></div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        {[['HTML5 upload','Required · main entry point'],['Branding','Custom or generated defaults'],['Android target','API 36 · Android 16']].map(([a,b])=><div key={a} className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-sm font-semibold">{a}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{b}</p></div>)}
+    <section className="relative overflow-hidden rounded-[28px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7">
+      <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[var(--accent-primary)]/10 blur-3xl"/>
+      <div className="relative flex items-start gap-4">
+        <span className="rounded-2xl border border-[var(--accent-primary)]/20 bg-[var(--accent-primary)]/10 p-3 text-[var(--accent-primary)]"><Smartphone className="h-7 w-7"/></span>
+        <div className="min-w-0 flex-1"><p className="text-[11px] font-bold uppercase tracking-[.2em] text-[var(--accent-primary)]">ARTIFEX · Native app studio</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Android APK Builder</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">Turn your HTML5 experience into an installable Android app. Add your own icon, launch screen, app identity and device capabilities — then build and download.</p></div>
+      </div>
+      <div className="relative mt-6 grid grid-cols-3 gap-2">
+        {[['HTML5','Your app'],['Branding','Your identity'],['APK','Installable']].map(([a,b])=><div key={a} className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-main)]/80 p-3"><p className="text-sm font-semibold">{a}</p><p className="mt-1 text-[11px] text-[var(--text-secondary)]">{b}</p></div>)}
       </div>
     </section>
 
@@ -195,8 +199,25 @@ export function ApkBuilderView() {
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">5. Build and release</h2></div>
       <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Release signing is a separate protected step. Never reuse the Android debug key for production. A stable private release keystore is required for updates to install over the previous version.</div>
-      <Button disabled={!ready || busy} onClick={onBuild}><Upload className="h-4 w-4"/>{busy ? status || 'Building…' : 'Build Android APK'}</Button>
-      <p className="text-[11px] text-[var(--text-secondary)]">Temporary build package only; not added to Artifact Library. Build output is downloaded after server verification.</p>
+      <Button disabled={!ready || busy} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building your APK…' : 'Build Android APK'}</Button>
+      {busy && <div role="status" aria-live="polite" className="overflow-hidden rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/5 p-4">
+        <div className="flex items-center gap-3"><span className="rounded-xl bg-[var(--accent-primary)]/15 p-2 text-[var(--accent-primary)]"><Loader2 className="h-5 w-5 animate-spin"/></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Your Android app is being built</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{status || 'Preparing build…'}</p></div><span className="text-xs font-semibold text-[var(--accent-primary)] animate-pulse">IN PROGRESS</span></div>
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full w-2/5 rounded-full bg-[var(--accent-primary)]" style={{animation:'artifex-apk-progress 1.6s ease-in-out infinite alternate'}}/></div>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-[var(--text-secondary)]"><span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3"/>Package</span><span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin"/>Compile</span><span className="flex items-center gap-1"><Clock3 className="h-3 w-3"/>Download</span></div>
+        <p className="mt-3 text-xs text-[var(--text-secondary)]">Keep this page open while the build runs. It may take several minutes; the APK downloads automatically when ready.</p>
+      </div>}
+      <p className="text-[11px] text-[var(--text-secondary)]">Build runs in a temporary isolated workspace. Your source project is not added to Artifact Library.</p>
     </section>
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">Included in your APK</h2></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex gap-3 rounded-xl bg-[var(--bg-main)] p-3"><Zap className="mt-0.5 h-4 w-4 text-[var(--accent-primary)]"/><div><p className="text-sm font-medium">Native Android package</p><p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">HTML5 app bundled inside a Capacitor Android shell, ready for sideload installation.</p></div></div>
+        <div className="flex gap-3 rounded-xl bg-[var(--bg-main)] p-3"><ShieldCheck className="mt-0.5 h-4 w-4 text-[var(--accent-primary)]"/><div><p className="text-sm font-medium">Permission-aware build</p><p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Only the selected Android capabilities are added to the manifest.</p></div></div>
+        <div className="flex gap-3 rounded-xl bg-[var(--bg-main)] p-3"><ImagePlus className="mt-0.5 h-4 w-4 text-[var(--accent-primary)]"/><div><p className="text-sm font-medium">Custom app branding</p><p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Launcher icon, native splash assets and optional HTML splash artwork.</p></div></div>
+        <div className="flex gap-3 rounded-xl bg-[var(--bg-main)] p-3"><Info className="mt-0.5 h-4 w-4 text-[var(--accent-primary)]"/><div><p className="text-sm font-medium">Build details</p><p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Android API 36 target · minimum API 24 · APK checksum included in workflow output.</p></div></div>
+      </div>
+      <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5 text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Testing vs production:</strong> The current one-click output is a debug-signed APK for testing and sideloading. For long-term updates, use a private release keystore and keep it backed up securely. Google Play publishing is not part of this builder flow.</div>
+    </section>
+    <style>{'@keyframes artifex-apk-progress{from{transform:translateX(-25%)}to{transform:translateX(175%)}}'}</style>
   </div>;
 }
