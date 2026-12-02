@@ -10,6 +10,8 @@ interface BuildJobResponse {
   status: string;
   jobToken: string;
   error?: string;
+  githubStatus?: number;
+  githubDetail?: string;
 }
 
 export async function buildAndDownloadArtifactApk(
@@ -30,7 +32,8 @@ export async function buildAndDownloadArtifactApk(
   });
   const job = (await submitted.json().catch(() => ({}))) as BuildJobResponse;
   if (!submitted.ok || !job.jobId || !job.jobToken) {
-    throw new Error(job.error || 'Could not start the Android build. Check the cloud builder configuration.');
+    const detail = [job.error, job.githubStatus ? `GitHub HTTP ${job.githubStatus}` : '', job.githubDetail || ''].filter(Boolean).join(' — ');
+    throw new Error(detail || `Could not start the Android build (HTTP ${submitted.status}). Check the cloud builder configuration.`);
   }
 
   onStatus?.('Build queued. Compiling Android APK…');
