@@ -41,9 +41,12 @@ export function buildArtifactHtmlWithSplash(artifact: Pick<Artifact, 'source' | 
     '<div id="artifex-launch-splash" role="status" aria-label="Launching ' + escapeAttribute(artifact.title) + '"><img src="' + escapeAttribute(image) + '" alt="" /></div>',
     '<style>#artifex-launch-splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:' + background + ';opacity:1;visibility:visible;transition:opacity .32s ease,visibility .32s ease}#artifex-launch-splash img{display:block;width:100%;height:100%;object-fit:contain}#artifex-launch-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}@media(prefers-reduced-motion:reduce){#artifex-launch-splash{transition:none}}</style>',
     '<script>(()=>{const s=document.getElementById("artifex-launch-splash");if(!s)return;let h=false;const hide=()=>{if(h)return;h=true;s.classList.add("is-hidden");window.setTimeout(()=>s.remove(),400)};window.addEventListener("load",()=>window.setTimeout(hide,' + duration + '),{once:true});window.setTimeout(hide,' + (duration + 1800) + ')})();</script>',
-  ].join('\n');
-  if (/<\/body\s*>/i.test(artifact.source)) return artifact.source.replace(/<\/body\s*>/i, overlay + '\n</body>');
-  return artifact.source + '\n' + overlay;
+  ].join('
+');
+  if (/<\/body\s*>/i.test(artifact.source)) return artifact.source.replace(/<\/body\s*>/i, overlay + '
+</body>');
+  return artifact.source + '
+' + overlay;
 }
 function safeSlug(value: string): string { return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'artifact'; }
 function safeDownload(blob: Blob, filename: string): void {
@@ -59,11 +62,15 @@ function makeInstallableHtml(artifact: Artifact): string {
   const manifestLink = '<link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="' + bg + '">';
   const headPattern = new RegExp('</head\\s*>', 'i');
   const bodyPattern = new RegExp('</body\\s*>', 'i');
-  if (headPattern.test(html)) html = html.replace(headPattern, manifestLink + '\n</head>');
-  else html = manifestLink + '\n' + html;
+  if (headPattern.test(html)) html = html.replace(headPattern, manifestLink + '
+</head>');
+  else html = manifestLink + '
+' + html;
   const workerScript = '<script src="./register-service-worker.js"></script>';
-  if (bodyPattern.test(html)) return html.replace(bodyPattern, workerScript + '\n</body>');
-  return html + '\n' + workerScript;
+  if (bodyPattern.test(html)) return html.replace(bodyPattern, workerScript + '
+</body>');
+  return html + '
+' + workerScript;
 }
 
 export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> {
@@ -76,15 +83,48 @@ export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> 
   web.file('index.html', appHtml);
   const requestedBackground = artifact.splashScreen?.backgroundColor || '#080B18';
   const bg = /^#[0-9a-f]{6}$/i.test(requestedBackground) ? requestedBackground : '#080B18';
-  const appIconMatch = artifact.appIconDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);\n  const appIconExtension = appIconMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : appIconMatch?.[1]?.toLowerCase();\n  if (appIconMatch && appIconExtension === 'png') {
+  const appIconMatch = artifact.appIconDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
+  const appIconExtension = appIconMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : appIconMatch?.[1]?.toLowerCase();
+  if (appIconMatch && appIconExtension === 'png') {
     zip.file('assets/icon.png', appIconMatch[2], { base64: true });
   }
   if (splashImageMatch && splashExtension === 'png') {
     zip.file('assets/splash.png', splashImageMatch[2], { base64: true });
   }
-  zip.file('capacitor.config.ts', "import type { CapacitorConfig } from '@capacitor/cli';\nconst config: CapacitorConfig = {\n  appId: '" + appId + "',\n  appName: " + JSON.stringify(artifact.title) + ",\n  webDir: 'www',\n  bundledWebRuntime: false,\n  plugins: { SplashScreen: { launchShowDuration: " + (artifact.splashScreen?.enabled ? Math.min(6000, Math.max(600, artifact.splashScreen.durationMs || 1800)) : 0) + ", launchAutoHide: true, backgroundColor: '" + bg + "', showSpinner: false, androidSplashResourceName: '" + 'splash' + "', androidScaleType: 'CENTER_INSIDE' } }\n};\nexport default config;\n");
-  zip.file('scripts/copy-android-splash.mjs', "import { access, copyFile, mkdir } from 'node:fs/promises';\nimport { resolve } from 'node:path';\nconst root = process.cwd();\nconst sourceDir = resolve(root, 'www/resources');\nconst targetDir = resolve(root, 'android/app/src/main/res/drawable-nodpi');\nlet copied = false;\nfor (const extension of ['png', 'jpg', 'webp']) {\n  const source = resolve(sourceDir, 'splash.' + extension);\n  try { await access(source); await mkdir(targetDir, { recursive: true }); await copyFile(source, resolve(targetDir, 'splash.' + extension)); console.log('Installed native splash resource: splash.' + extension); copied = true; break; }\n  catch (error) { if (error?.code !== 'ENOENT') throw error; }\n}\nif (!copied) console.log('No custom splash image found; keeping the default Android splash.');\n");
-  zip.file('.gitignore', 'node_modules/\nandroid/\ndist/\n*.jks\n*.keystore\n*.p12\n*.pem\n.env\n.env.*\n!.env.example\n');
+  zip.file('capacitor.config.ts', "import type { CapacitorConfig } from '@capacitor/cli';
+const config: CapacitorConfig = {
+  appId: '" + appId + "',
+  appName: " + JSON.stringify(artifact.title) + ",
+  webDir: 'www',
+  bundledWebRuntime: false,
+  plugins: { SplashScreen: { launchShowDuration: " + (artifact.splashScreen?.enabled ? Math.min(6000, Math.max(600, artifact.splashScreen.durationMs || 1800)) : 0) + ", launchAutoHide: true, backgroundColor: '" + bg + "', showSpinner: false, androidSplashResourceName: '" + 'splash' + "', androidScaleType: 'CENTER_INSIDE' } }
+};
+export default config;
+");
+  zip.file('scripts/copy-android-splash.mjs', "import { access, copyFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+const root = process.cwd();
+const sourceDir = resolve(root, 'www/resources');
+const targetDir = resolve(root, 'android/app/src/main/res/drawable-nodpi');
+let copied = false;
+for (const extension of ['png', 'jpg', 'webp']) {
+  const source = resolve(sourceDir, 'splash.' + extension);
+  try { await access(source); await mkdir(targetDir, { recursive: true }); await copyFile(source, resolve(targetDir, 'splash.' + extension)); console.log('Installed native splash resource: splash.' + extension); copied = true; break; }
+  catch (error) { if (error?.code !== 'ENOENT') throw error; }
+}
+if (!copied) console.log('No custom splash image found; keeping the default Android splash.');
+");
+  zip.file('.gitignore', 'node_modules/
+android/
+dist/
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+!.env.example
+');
   zip.file('package.json', JSON.stringify({ name: 'artifex-' + slug, version: '1.0.0', private: true, description: artifact.description || artifact.title + ' Android and installable web app', scripts: { android: 'npx cap sync android', 'android:open': 'npx cap open android', 'android:prepare': 'npx cap add android && npx capacitor-assets generate --android && node scripts/copy-android-splash.mjs && npx cap sync android', 'android:sync': 'node scripts/copy-android-splash.mjs && npx cap sync android', 'android:build': 'node scripts/copy-android-splash.mjs && cd android && ./gradlew assembleDebug', 'android:release': 'node scripts/build-release.mjs' }, dependencies: { '@capacitor/android': '^7.4.3', '@capacitor/core': '^7.4.3', '@capacitor/splash-screen': '^7.0.0' }, devDependencies: { '@capacitor/cli': '^7.4.3', '@capacitor/assets': '^3.0.5', typescript: '^5.9.3' } }, null, 2));
   zip.file('scripts/build-release.mjs', String.raw`import { existsSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
@@ -125,7 +165,9 @@ if (process.env.TERMUX_VERSION && process.env.PREFIX) {
   const fs = await import('node:fs');
   const existingProperties = existsSync(propertiesFile) ? fs.readFileSync(propertiesFile, 'utf8') : '';
   if (!existingProperties.includes('android.aapt2FromMavenOverride=')) {
-    fs.appendFileSync(propertiesFile, '\nandroid.aapt2FromMavenOverride=' + nativeAapt2 + '\n');
+    fs.appendFileSync(propertiesFile, '
+android.aapt2FromMavenOverride=' + nativeAapt2 + '
+');
   }
 }
 const buildTypesIndex = gradleSource.indexOf('buildTypes {');
@@ -134,11 +176,26 @@ if (buildTypesIndex < 0) {
   process.exit(1);
 }
 if (!gradleSource.includes('signingConfigs {')) {
-  const signing = "signingConfigs {\n        release {\n            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))\n            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')\n            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')\n            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')\n        }\n    }\n    ";
+  const signing = "signingConfigs {
+        release {
+            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))
+            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')
+            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')
+            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')
+        }
+    }
+    ";
   gradleSource = gradleSource.slice(0, buildTypesIndex) + signing + gradleSource.slice(buildTypesIndex);
 } else if (!/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(gradleSource)) {
   const signingStart = gradleSource.indexOf('signingConfigs {') + 'signingConfigs {'.length;
-  const releaseSigning = "\n        release {\n            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))\n            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')\n            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')\n            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')\n        }\n    ";
+  const releaseSigning = "
+        release {
+            storeFile file(System.getenv('ARTIFEX_KEYSTORE_PATH'))
+            storePassword System.getenv('ARTIFEX_STORE_PASSWORD')
+            keyAlias System.getenv('ARTIFEX_KEY_ALIAS')
+            keyPassword System.getenv('ARTIFEX_KEY_PASSWORD')
+        }
+    ";
   gradleSource = gradleSource.slice(0, signingStart) + releaseSigning + gradleSource.slice(signingStart);
 }
 const currentBuildTypesIndex = gradleSource.indexOf('buildTypes {');
@@ -148,14 +205,16 @@ if (releaseIndex < 0) {
   process.exit(1);
 }
 const releaseOpenBrace = gradleSource.indexOf('{', releaseIndex) + 1;
-const releaseCloseBrace = gradleSource.indexOf('\n        }', releaseOpenBrace);
+const releaseCloseBrace = gradleSource.indexOf('
+        }', releaseOpenBrace);
 if (releaseCloseBrace < 0) {
   console.error('Could not safely locate release build type body.');
   process.exit(1);
 }
 const releaseBody = gradleSource.slice(releaseOpenBrace, releaseCloseBrace);
 if (!releaseBody.includes('signingConfig signingConfigs.release')) {
-  gradleSource = gradleSource.slice(0, releaseOpenBrace) + "\n            signingConfig signingConfigs.release" + gradleSource.slice(releaseOpenBrace);
+  gradleSource = gradleSource.slice(0, releaseOpenBrace) + "
+            signingConfig signingConfigs.release" + gradleSource.slice(releaseOpenBrace);
 }
   (await import('node:fs')).writeFileSync(gradleFile, gradleSource);
 const env = { ...process.env, ARTIFEX_KEYSTORE_PATH: keystore };
@@ -171,7 +230,8 @@ const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 let apksigner;
 if (process.env.TERMUX_VERSION) {
   const lookup = spawnSync('which', ['apksigner'], { encoding: 'utf8' });
-  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?\n/)[0];
+  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?
+/)[0];
 }
 if (!apksigner && sdk) {
   const buildTools = resolve(sdk, 'build-tools');
@@ -185,7 +245,8 @@ if (!apksigner && sdk) {
 }
 if (!apksigner) {
   const lookup = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['apksigner'], { encoding: 'utf8' });
-  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?\n/)[0];
+  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?
+/)[0];
 }
 if (apksigner) {
   const verify = spawnSync(apksigner, ['verify', '--verbose', apk], { stdio: 'inherit' });
@@ -205,7 +266,58 @@ const digest = createHash('sha256').update(await import('node:fs').then(({ readF
 console.log('Signed release APK: ' + out);
 console.log('SHA-256: ' + digest);
 `);
-  zip.file('README.md', '# ' + artifact.title + '\n\n' + "# Generated by ARTIFEX Studio\n\nIncludes your standalone HTML5 app, configured launch splash, offline web manifest and Capacitor Android project starter.\n\n## Install as a web app\n\n1. Host the contents of the www/ folder on any HTTPS static host.\n2. Open the hosted URL in Chrome on Android.\n3. Use the browser menu → Install app / Add to Home screen.\n\n## Build an Android APK\n\nAn APK is not pre-signed or generated inside this ZIP. APKs must be compiled and signed with an Android build environment and your own signing key. A PC is not required: Android phones can use Termux, but ARM/Gradle/Android SDK compatibility depends on the device and toolchain.\n\n### Android phone (Termux)\n\n1. Install Termux only from the official F-Droid page or official GitHub releases; do not use unrelated APK mirrors. Open it and run `pkg update && pkg upgrade -y`.\n2. Install the phone build tools with `pkg install -y git nodejs-lts openjdk-21 android-sdk apksigner`. The official Termux `android-sdk` package supplies SDK tools; `apksigner` is a Termux-native signing command. If a package is unavailable in your configured Termux repository, stop and check the official Termux package documentation instead of downloading random binaries.\n3. Check `uname -m`, `java -version`, `node -v`, `which aapt2 d8 apksigner zipalign sdkmanager`. Most current phones use `aarch64`; all build executables must support the phone's architecture.\n4. Set `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the Android SDK directory provided by Termux (commonly `$PREFIX/opt/android-sdk`), and add its `platform-tools` and `build-tools` directories to `PATH`. Use `sdkmanager` to install the Android platform/build-tools versions required by the Capacitor project.\n5. Extract this ZIP into Termux's private home directory (not `/sdcard`, which may be mounted `noexec`), enter the extracted folder, then run `npm install`.\n6. Run `npm run android:prepare`, then `npm run android:release`. The release script automatically configures Gradle to use Termux's native `aapt2` and prefers Termux's native `apksigner`.\n7. If Gradle, a native tool, or the phone's memory/thermal limits prevent the build, stop and retain the error log; do not disable signature or SDK checks to force a build.\n\n### PC (optional)\n\n1. Install Node.js 20+ and Android Studio with Android SDK.\n2. Run npm install in this folder.\n3. Run npm run android:prepare to create the Android project, install Capacitor and automatically copy your selected splash image into Android's native drawable resources.\n4. Run npm run android:open to open Android Studio and build a signed APK, or run npm run android:build to create a debug APK.\n5. If you change the splash artwork later, run npm run android:sync before building again.\n\n`npm run android:build` creates a debug APK for development/testing (Android debug signing). For a distributable release APK, use only `npm run android:release` with your private release keystore and Android SDK Build Tools installed.\n\n## Secure release signing (direct APK install; no Play Store upload)\n\nCreate one private release keystore on your own computer (JDK keytool is included with a JDK):\n\n```bash\nkeytool -genkeypair -v -keystore artifex-release.jks -alias artifex-release -keyalg RSA -keysize 4096 -validity 10000\n```\n\nBack up this keystore and its passwords in at least two secure offline locations. Losing it means future updates cannot use the same Android signing identity. Never upload the keystore, passwords, or signing files to GitHub, ARTIFEX, or a public ZIP. Keep the keystore outside this project folder.\n\nSet these environment variables in your local terminal (do not paste passwords into source files): `ARTIFEX_KEYSTORE_PATH`, `ARTIFEX_KEY_ALIAS`, `ARTIFEX_STORE_PASSWORD`, and `ARTIFEX_KEY_PASSWORD`. Then run `npm run android:release`. The build script creates a release APK, requires Android SDK `apksigner` to verify its signature, copies it into `dist/`, and prints its SHA-256 checksum. If `apksigner` is unavailable or verification fails, the script stops and does not publish the APK.\n\nInstall the APK only from a source you control. On Android, allow installation for the specific app (for example, Chrome or Files) that opened the APK. Keep Google Play Protect enabled; it may still warn about or block an unfamiliar app, and this project does not bypass those protections. Do not re-sign an existing app with a different key when issuing updates.\n\nThe native SplashScreen plugin is configured to use your splash resource, background and duration. Android 12+ may apply the system splash-screen icon treatment and can limit custom full-screen artwork. The release APK is not built or signed by ARTIFEX Studio; signing happens locally with your private key.\n");
+  zip.file('README.md', '# ' + artifact.title + '
+
+' + "# Generated by ARTIFEX Studio
+
+Includes your standalone HTML5 app, configured launch splash, offline web manifest and Capacitor Android project starter.
+
+## Install as a web app
+
+1. Host the contents of the www/ folder on any HTTPS static host.
+2. Open the hosted URL in Chrome on Android.
+3. Use the browser menu → Install app / Add to Home screen.
+
+## Build an Android APK
+
+An APK is not pre-signed or generated inside this ZIP. APKs must be compiled and signed with an Android build environment and your own signing key. A PC is not required: Android phones can use Termux, but ARM/Gradle/Android SDK compatibility depends on the device and toolchain.
+
+### Android phone (Termux)
+
+1. Install Termux only from the official F-Droid page or official GitHub releases; do not use unrelated APK mirrors. Open it and run `pkg update && pkg upgrade -y`.
+2. Install the phone build tools with `pkg install -y git nodejs-lts openjdk-21 android-sdk apksigner`. The official Termux `android-sdk` package supplies SDK tools; `apksigner` is a Termux-native signing command. If a package is unavailable in your configured Termux repository, stop and check the official Termux package documentation instead of downloading random binaries.
+3. Check `uname -m`, `java -version`, `node -v`, `which aapt2 d8 apksigner zipalign sdkmanager`. Most current phones use `aarch64`; all build executables must support the phone's architecture.
+4. Set `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the Android SDK directory provided by Termux (commonly `$PREFIX/opt/android-sdk`), and add its `platform-tools` and `build-tools` directories to `PATH`. Use `sdkmanager` to install the Android platform/build-tools versions required by the Capacitor project.
+5. Extract this ZIP into Termux's private home directory (not `/sdcard`, which may be mounted `noexec`), enter the extracted folder, then run `npm install`.
+6. Run `npm run android:prepare`, then `npm run android:release`. The release script automatically configures Gradle to use Termux's native `aapt2` and prefers Termux's native `apksigner`.
+7. If Gradle, a native tool, or the phone's memory/thermal limits prevent the build, stop and retain the error log; do not disable signature or SDK checks to force a build.
+
+### PC (optional)
+
+1. Install Node.js 20+ and Android Studio with Android SDK.
+2. Run npm install in this folder.
+3. Run npm run android:prepare to create the Android project, install Capacitor and automatically copy your selected splash image into Android's native drawable resources.
+4. Run npm run android:open to open Android Studio and build a signed APK, or run npm run android:build to create a debug APK.
+5. If you change the splash artwork later, run npm run android:sync before building again.
+
+`npm run android:build` creates a debug APK for development/testing (Android debug signing). For a distributable release APK, use only `npm run android:release` with your private release keystore and Android SDK Build Tools installed.
+
+## Secure release signing (direct APK install; no Play Store upload)
+
+Create one private release keystore on your own computer (JDK keytool is included with a JDK):
+
+```bash
+keytool -genkeypair -v -keystore artifex-release.jks -alias artifex-release -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Back up this keystore and its passwords in at least two secure offline locations. Losing it means future updates cannot use the same Android signing identity. Never upload the keystore, passwords, or signing files to GitHub, ARTIFEX, or a public ZIP. Keep the keystore outside this project folder.
+
+Set these environment variables in your local terminal (do not paste passwords into source files): `ARTIFEX_KEYSTORE_PATH`, `ARTIFEX_KEY_ALIAS`, `ARTIFEX_STORE_PASSWORD`, and `ARTIFEX_KEY_PASSWORD`. Then run `npm run android:release`. The build script creates a release APK, requires Android SDK `apksigner` to verify its signature, copies it into `dist/`, and prints its SHA-256 checksum. If `apksigner` is unavailable or verification fails, the script stops and does not publish the APK.
+
+Install the APK only from a source you control. On Android, allow installation for the specific app (for example, Chrome or Files) that opened the APK. Keep Google Play Protect enabled; it may still warn about or block an unfamiliar app, and this project does not bypass those protections. Do not re-sign an existing app with a different key when issuing updates.
+
+The native SplashScreen plugin is configured to use your splash resource, background and duration. Android 12+ may apply the system splash-screen icon treatment and can limit custom full-screen artwork. The release APK is not built or signed by ARTIFEX Studio; signing happens locally with your private key.
+");
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
 }
 
