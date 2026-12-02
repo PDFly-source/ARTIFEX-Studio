@@ -2,7 +2,7 @@ import { buildFunctionReplacement } from '@/lib/evolution/functionReplacement';
 
 let passed = 0;
 const failures: string[] = [];
-function check(name: string, condition: boolean) {
+function check(name: string, condition: boolean | undefined) {
   if (condition) { passed += 1; console.log('  PASS  ' + name); }
   else { failures.push(name); console.log('  FAIL  ' + name); }
 }
