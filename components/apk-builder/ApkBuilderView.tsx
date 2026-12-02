@@ -26,7 +26,7 @@ export function ApkBuilderView() {
   const [offlineMode, setOfflineMode] = useState(true);
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [buildComplete, setBuildComplete] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
   const [analysingBrand, setAnalysingBrand] = useState(false);
@@ -124,13 +124,13 @@ export function ApkBuilderView() {
 
   const onBuild = async () => {
     if(!html) { toast.error('Upload the main HTML5 file.'); return; }
-    setBusy(true); setStatus('Analysing HTML5 source…');
+    setBuildComplete(false); setBusy(true); setStatus('Analysing HTML5 source…');
     try {
       const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,customIcon:icon,customSplash:splash,orientation,offlineMode,permissions};
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
       await buildAndDownloadApkPackage(zip,name,setStatus);
-      toast.success('Android build returned. Check the downloaded APK package.');
+      setBuildComplete(true); setStatus('APK downloaded and verified.');\n      toast.success('Your Android APK is ready!');
     } catch(e) { toast.error(e instanceof Error ? e.message : 'APK build failed.'); }
     finally { setBusy(false); }
   };
@@ -200,6 +200,20 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">5. Build and release</h2></div>
       <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Release signing is a separate protected step. Never reuse the Android debug key for production. A stable private release keystore is required for updates to install over the previous version.</div>
       <Button disabled={!ready || busy} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building your APK…' : 'Build Android APK'}</Button>
+      {buildComplete && <div role="status" aria-live="polite" className="relative overflow-hidden rounded-2xl border border-[var(--status-success)]/40 bg-[var(--status-success)]/10 p-5">
+        <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-[var(--status-success)]/15 blur-3xl"/>
+        <div className="relative flex flex-col items-center text-center">
+          <div className="artifex-success-pop flex h-20 w-20 items-center justify-center rounded-full border border-[var(--status-success)]/30 bg-[var(--status-success)]/15 text-[var(--status-success)] shadow-lg"><svg viewBox="0 0 52 52" className="h-12 w-12" fill="none" aria-hidden="true"><circle cx="26" cy="26" r="23" stroke="currentColor" strokeWidth="2.5" className="artifex-success-ring"/><path d="m14 27 8 8 17-18" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="artifex-success-check"/></svg></div>
+          <p className="mt-4 text-xs font-bold uppercase tracking-[.2em] text-[var(--status-success)]">Build completed</p>
+          <h3 className="mt-1 text-xl font-bold">Your APK is ready!</h3>
+          <p className="mt-2 max-w-md text-sm leading-6 text-[var(--text-secondary)]">The APK was downloaded and passed the builder's file verification. Install it on your Android device to test your app.</p>
+          <div className="mt-4 grid w-full max-w-md grid-cols-2 gap-2 text-left">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">APP NAME</p><p className="mt-1 truncate text-sm font-semibold">{name}</p></div>
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">VERSION</p><p className="mt-1 text-sm font-semibold">{versionName} ({versionCode})</p></div>
+          </div>
+          <button type="button" onClick={()=>setBuildComplete(false)} className="mt-4 rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold hover:bg-[var(--bg-main)]">Build another APK</button>
+        </div>
+      </div>}
       {busy && <div role="status" aria-live="polite" className="overflow-hidden rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/5 p-4">
         <div className="flex items-center gap-3"><span className="rounded-xl bg-[var(--accent-primary)]/15 p-2 text-[var(--accent-primary)]"><Loader2 className="h-5 w-5 animate-spin"/></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Your Android app is being built</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{status || 'Preparing build…'}</p></div><span className="text-xs font-semibold text-[var(--accent-primary)] animate-pulse">IN PROGRESS</span></div>
         <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[var(--border-subtle)]"><div className="h-full w-2/5 rounded-full bg-[var(--accent-primary)]" style={{animation:'artifex-apk-progress 1.6s ease-in-out infinite alternate'}}/></div>
@@ -218,6 +232,6 @@ export function ApkBuilderView() {
       </div>
       <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5 text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Testing vs production:</strong> The current one-click output is a debug-signed APK for testing and sideloading. For long-term updates, use a private release keystore and keep it backed up securely. Google Play publishing is not part of this builder flow.</div>
     </section>
-    <style>{'@keyframes artifex-apk-progress{from{transform:translateX(-25%)}to{transform:translateX(175%)}}'}</style>
+    <style>{'@keyframes artifex-apk-progress{from{transform:translateX(-25%)}to{transform:translateX(175%)}} @keyframes artifex-success-pop{0%{transform:scale(.55);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}} @keyframes artifex-success-ring{0%{stroke-dasharray:0 145}100%{stroke-dasharray:145 145}} @keyframes artifex-success-check{0%{stroke-dasharray:0 40;opacity:0}100%{stroke-dasharray:40 40;opacity:1}} .artifex-success-pop{animation:artifex-success-pop .55s cubic-bezier(.2,.8,.2,1) both} .artifex-success-ring{stroke-dasharray:145;animation:artifex-success-ring .65s ease-out both} .artifex-success-check{stroke-dasharray:40;animation:artifex-success-check .45s .35s ease-out both} @media(prefers-reduced-motion:reduce){.artifex-success-pop,.artifex-success-ring,.artifex-success-check{animation:none!important}}'}</style>
   </div>;
 }
