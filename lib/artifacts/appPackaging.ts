@@ -78,11 +78,15 @@ export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> 
   const bg = /^#[0-9a-f]{6}$/i.test(requestedBackground) ? requestedBackground : '#080B18';
   const appIconMatch = artifact.appIconDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
   const appIconExtension = appIconMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : appIconMatch?.[1]?.toLowerCase();
+  const splashImageMatch = artifact.splashScreen?.imageDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
+  const splashExtension = splashImageMatch?.[1]?.toLowerCase() === 'jpeg' ? 'jpg' : splashImageMatch?.[1]?.toLowerCase();
   if (appIconMatch && appIconExtension === 'png') {
     zip.file('assets/icon.png', appIconMatch[2], { base64: true });
+    web.file('resources/icon.png', appIconMatch[2], { base64: true });
   }
   if (splashImageMatch && splashExtension === 'png') {
     zip.file('assets/splash.png', splashImageMatch[2], { base64: true });
+    web.file('resources/splash.png', splashImageMatch[2], { base64: true });
   }
   zip.file('capacitor.config.ts', `import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
