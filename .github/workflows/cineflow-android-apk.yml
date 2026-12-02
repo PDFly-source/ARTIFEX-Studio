@@ -1,0 +1,107 @@
+name: Build CineFlow Android APK
+on:
+  push:
+    paths:
+      - "cineflow-apk/**"
+      - ".github/workflows/cineflow-android-apk.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cineflow-android-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout CineFlow source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Prepare branded Android project
+        run: |
+          set -euo pipefail
+          mkdir -p app/www assets
+          cp cineflow-apk/source/splash.html app/www/index.html
+          cp cineflow-apk/source/app.html app/www/app.html
+          base64 -d cineflow-apk/assets/logo-image.b64 > assets/logo.jpg
+          python3 - <<'PY'
+          from PIL import Image
+          logo = Image.open("assets/logo.jpg").convert("RGBA")
+          logo = logo.resize((1024,1024), Image.Resampling.LANCZOS)
+          logo.save("assets/icon-only.png", "PNG", optimize=True)
+          canvas = Image.new("RGB", (2732,2732), "white")
+          mark = Image.open("assets/logo.jpg").convert("RGB")
+          mark.thumbnail((2050,2050), Image.Resampling.LANCZOS)
+          canvas.paste(mark, ((2732-mark.width)//2,(2732-mark.height)//2))
+          canvas.save("assets/splash.png", "PNG", optimize=True)
+          PY
+          cat > package.json <<'JSON'
+          {
+            "name": "cineflow-private-cinema",
+            "version": "1.0.0",
+            "private": true,
+            "description": "CineFlow Private Cinema Android app",
+            "scripts": { "build:android": "cap sync android" },
+            "dependencies": {
+              "@capacitor/android": "^7.4.3",
+              "@capacitor/core": "^7.4.3",
+              "@capacitor/splash-screen": "^7.0.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^7.4.3",
+              "@capacitor/assets": "^3.0.5"
+            }
+          }
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.cineflow.privatecinema",
+            "appName": "CineFlow",
+            "webDir": "app/www",
+            "plugins": {
+              "SplashScreen": {
+                "launchShowDuration": 650,
+                "launchAutoHide": true,
+                "backgroundColor": "#FFFFFF",
+                "showSpinner": false,
+                "androidScaleType": "CENTER_INSIDE"
+              }
+            }
+          }
+          JSON
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          npx capacitor-assets generate --android
+      - name: Build debug APK
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew --no-daemon assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          mkdir -p ../dist
+          cp "$APK" ../dist/CineFlow-Private-Cinema.apk
+          sha256sum ../dist/CineFlow-Private-Cinema.apk > ../dist/SHA256SUMS.txt
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CineFlow-Android-APK
+          path: |
+            dist/CineFlow-Private-Cinema.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
