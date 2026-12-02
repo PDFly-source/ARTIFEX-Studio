@@ -50,6 +50,7 @@ import {
 } from '@/lib/storage/workspaceService';
 import { ArtifactThumbnail } from '@/components/artifacts/ArtifactThumbnail';
 import { SmartUpdateDialog } from '@/components/merge/SmartUpdateDialog';
+import { buildAndDownloadArtifactApk } from '@/lib/artifacts/apkBuildService';
 import type { Artifact, Collection, TagRecord } from '@/types';
 
 interface ArtifactLibraryViewProps {
@@ -76,6 +77,8 @@ export function ArtifactLibraryView({
   onShareArtifact,
 }: ArtifactLibraryViewProps) {
   const [smartUpdateArtifact, setSmartUpdateArtifact] = useState<Artifact | null>(null);
+  const [apkBuildId, setApkBuildId] = useState<string | null>(null);
+  const [apkBuildStatus, setApkBuildStatus] = useState('');
   const [rawQuery, setRawQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [collectionId, setCollectionId] = useState<string | 'all' | 'uncategorized'>(
@@ -163,6 +166,22 @@ export function ArtifactLibraryView({
       toast.success(`Downloaded "${art.title}" as standalone HTML.`);
     } catch {
       toast.error('Download failed. Your browser may be blocking file downloads.');
+    }
+  };
+
+  const handleBuildApk = async (art: Artifact) => {
+    if (apkBuildId) return;
+    setApkBuildId(art.id);
+    setApkBuildStatus('Preparing…');
+    try {
+      await buildAndDownloadArtifactApk(art, setApkBuildStatus);
+      toast.success(`APK downloaded for "${art.title}". Keep Play Protect enabled when installing.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Android APK build failed.';
+      toast.error(message);
+      setApkBuildStatus('');
+    } finally {
+      setApkBuildId(null);
     }
   };
 
@@ -563,6 +582,16 @@ export function ArtifactLibraryView({
                         Open
                       </Button>
                       <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => handleBuildApk(art)}
+                        disabled={Boolean(apkBuildId)}
+                        title="Build an installable Android APK for this artifact"
+                      >
+                        {apkBuildId === art.id ? apkBuildStatus : 'Build APK'}
+                      </Button>
+                      <Button
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7"
@@ -688,6 +717,9 @@ export function ArtifactLibraryView({
                       <div className="flex items-center justify-end gap-1">
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => onOpenInStudio(art)}>
                           Edit
+                        </Button>
+                        <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" onClick={() => handleBuildApk(art)} disabled={Boolean(apkBuildId)} title="Build an installable Android APK for this artifact">
+                          {apkBuildId === art.id ? 'Building…' : 'APK'}
                         </Button>
                         <Button
                           size="icon"
