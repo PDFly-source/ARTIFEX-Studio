@@ -68,8 +68,9 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><FileCode2 className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">1. App source files</h2></div>
       <label className={labelClass}>Main HTML5 file <span className="text-red-500">* Mandatory</span><input className={inputClass} type="file" accept=".html,.htm,text/html" onChange={e=>{const f=e.target.files?.[0]||null;setHtml(f);setReport(null);if(f) analyse(f).catch(()=>toast.error('Could not analyse HTML file.'));}}/></label>
       {html && <p className="text-xs text-[var(--status-success)]">Selected: {html.name} · {(html.size/1024).toFixed(1)} KB</p>}
-      <label className={labelClass}>Supporting files (CSS, JS, images, fonts, media)<input className={inputClass} type="file" multiple onChange={e=>setSupport(Array.from(e.target.files||[]))}/></label>
-      <p className="text-xs text-[var(--text-secondary)]">Keep the HTML and related folders together when uploading assets. Main HTML is mandatory.</p>
+      <label className={labelClass}>Supporting files and project folder (CSS, JS, images, fonts, media)<input className={inputClass} type="file" multiple {...({ webkitdirectory: true, directory: true } as Record<string, boolean>)} onChange={e=>setSupport(Array.from(e.target.files||[]))}/></label>
+      <p className="text-xs text-[var(--text-secondary)]">Choose your project folder to preserve relative paths for CSS, JS, images and fonts. Then select its main HTML file above. Upload limit: 20 MiB compressed package.</p>
+      {support.length>0 && <p className="text-xs text-[var(--status-success)]">{support.length} supporting files selected · {(support.reduce((n,x)=>n+x.size,0)/1024/1024).toFixed(2)} MiB source data</p>}
     </section>
 
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
