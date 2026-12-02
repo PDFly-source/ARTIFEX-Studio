@@ -74,6 +74,38 @@ export async function buildArtifactAppKitZip(artifact: Artifact): Promise<Blob> 
   if (!web) throw new Error('Could not create the web app package.');
   const appHtml = makeInstallableHtml(artifact);
   web.file('index.html', appHtml);
+  const manifest = {
+    name: artifact.title,
+    short_name: artifact.title.slice(0, 24),
+    description: artifact.description || artifact.title,
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    background_color: bg,
+    theme_color: bg,
+    icons: appIconMatch ? [{ src: './resources/icon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] : [],
+  };
+  web.file('manifest.webmanifest', JSON.stringify(manifest, null, 2));
+  web.file('service-worker.js', `const CACHE_NAME = 'artifex-${slug}-v1';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest'];
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
+    if (response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)); }
+    return response;
+  }).catch(() => caches.match('./index.html'))));
+});
+`);
+  web.file('register-service-worker.js', `if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch((error) => console.warn('Offline install unavailable:', error)));
+}
+`);
   const requestedBackground = artifact.splashScreen?.backgroundColor || '#080B18';
   const bg = /^#[0-9a-f]{6}$/i.test(requestedBackground) ? requestedBackground : '#080B18';
   const appIconMatch = artifact.appIconDataUrl?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
