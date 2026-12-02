@@ -73,10 +73,10 @@ jobs:
           gradle=pathlib.Path("android/app/build.gradle")
           s=gradle.read_text()
           if "android {" not in s: raise SystemExit("Android app Gradle configuration not found")
-          s=re.sub(r'compileSdk(?:Version)?\\s*(?:=\\s*)?[^\\n]+','compileSdk 36',s,count=1)
+          s=re.sub(r'compileSdk(?:Version)?\s*(?:=\s*)?[^\n]+','compileSdk 36',s,count=1)
           values={"targetSdkVersion":"36","versionCode":str(int(c["versionCode"])),"versionName":'"'+str(c["versionName"]).replace('"','')+'"'}
           for key,value in values.items():
-            pattern=r'(?m)^([ \\t]*)'+key+r'\\s*(?:=\\s*)?[^\\n]+'
+            pattern=r'(?m)^([ \t]*)'+key+r'\s*(?:=\s*)?[^\n]+'
             if re.search(pattern,s): s=re.sub(pattern,lambda m:m.group(1)+key+' '+value,s,count=1)
             else: raise SystemExit("Expected Gradle field missing: "+key)
           gradle.write_text(s)
@@ -86,9 +86,9 @@ jobs:
           names={"camera":"android.permission.CAMERA","microphone":"android.permission.RECORD_AUDIO","location":"android.permission.ACCESS_FINE_LOCATION","notifications":"android.permission.POST_NOTIFICATIONS"}
           for key,permission in names.items():
             if perms.get(key) and permission not in m:
-              m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\\n    <application',1)
+              m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\n    <application',1)
           if not c.get("offlineMode",True) and "android.permission.INTERNET" not in m:
-            m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\\n    <application',1)
+            m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
           manifest.write_text(m)
           PY
       - name: Configure resilient Maven Central mirror
