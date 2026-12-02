@@ -28,6 +28,8 @@ export function ApkBuilderView() {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
+  const [brandColors, setBrandColors] = useState<string[]>([]);
+  const [analysingBrand, setAnalysingBrand] = useState(false);
   const ready = Boolean(html && name.trim() && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId) && Number(versionCode)>0);
 
   const analyse = async (file: File) => {
@@ -41,6 +43,40 @@ export function ApkBuilderView() {
     setReport({title,description:desc,keywords,colors});
     if(!name.trim()) setName(title || file.name.replace(/\.(html?|xhtml)$/i,''));
     if(!description.trim()) setDescription(desc);
+  };
+
+  const analyseBrandImages = async () => {
+    const files = [icon, splash].filter((f): f is File => Boolean(f));
+    if (!files.length) { toast.error('Choose a logo or splash image first.'); return; }
+    setAnalysingBrand(true);
+    try {
+      const counts = new Map<string, number>();
+      for (const file of files) {
+        const url = URL.createObjectURL(file);
+        try {
+          const image = new Image(); image.src = url; await image.decode();
+          const canvas = document.createElement('canvas'); canvas.width = 48; canvas.height = 48;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (!ctx) continue;
+          ctx.drawImage(image, 0, 0, 48, 48);
+          const pixels = ctx.getImageData(0, 0, 48, 48).data;
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i + 3] < 160) continue;
+            const r = Math.round(pixels[i] / 32) * 32;
+            const g = Math.round(pixels[i + 1] / 32) * 32;
+            const b = Math.round(pixels[i + 2] / 32) * 32;
+            if (Math.max(r,g,b) - Math.min(r,g,b) < 22 && (r+g+b)/3 > 225) continue;
+            const hex = '#' + [r,g,b].map(v => Math.min(255,v).toString(16).padStart(2,'0')).join('').toUpperCase();
+            counts.set(hex, (counts.get(hex) || 0) + 1);
+          }
+        } finally { URL.revokeObjectURL(url); }
+      }
+      const palette = [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0,5).map(([hex]) => hex);
+      if (!palette.length) throw new Error('Could not detect usable colours from these images.');
+      setBrandColors(palette); setThemeColor(palette[0]);
+      toast.success('Brand palette detected and primary background applied.');
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not analyse branding images.'); }
+    finally { setAnalysingBrand(false); }
   };
 
   const onBuild = async () => {
@@ -90,9 +126,14 @@ export function ApkBuilderView() {
       <div className="flex items-center gap-2"><ImagePlus className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">3. Launcher icon and splash branding</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>Custom launcher icon (optional)<input className={inputClass} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setIcon(e.target.files?.[0]||null)}/><span className="mt-1 block text-[11px]">Or choose generated premium icon based on HTML analysis.</span></label>
-        <label className={labelClass}>Custom splash artwork (optional)<input className={inputClass} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setSplash(e.target.files?.[0]||null)}/><span className="mt-1 block text-[11px]">Default generates symbol + app name + tagline lockup.</span></label>
+        <label className={labelClass}>Custom splash artwork (optional)<input className={inputClass} type="file" accept="*/*" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&!f.type.startsWith("image/")){toast.error("Select a PNG, JPG or WebP image from Files.");e.target.value="";setSplash(null);return;}setSplash(f);setBrandColors([]);}}/><span className="mt-1 block text-[11px]">Opens the Files picker. Choose PNG, JPG or WebP. Default generates symbol + app name + tagline lockup.</span></label>
       </div>
-      <label className={labelClass}>Brand background colour<input className={inputClass} type="color" value={themeColor} onChange={e=>setThemeColor(e.target.value)}/></label>
+      <div className="space-y-2">
+        <label className={labelClass}>Brand background colour<input className={inputClass} type="color" value={themeColor} onChange={e=>setThemeColor(e.target.value)}/></label>
+        <Button type="button" variant="secondary" disabled={analysingBrand || (!icon && !splash)} onClick={analyseBrandImages}>{analysingBrand ? 'Analysing image colours…' : 'Auto-detect colours from logo & splash'}</Button>
+        {brandColors.length>0 && <div className="flex flex-wrap gap-2">{brandColors.map(c=><button type="button" key={c} onClick={()=>setThemeColor(c)} title={`Apply ${c}`} className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-2 py-1.5 text-xs"><span className="h-6 w-6 rounded-lg border border-white/20" style={{backgroundColor:c}}/>{c}{themeColor===c?' · Applied':''}</button>)}</div>}
+        <p className="text-xs text-[var(--text-secondary)]">Analyse uploaded logo and splash artwork to create a matching palette. Tap any detected swatch to apply it as the Android splash/background colour.</p>
+      </div>
       <p className="text-xs text-[var(--text-secondary)]">One branded Android 16+ system splash is configured. The HTML splash is not injected as a second launch screen.</p>
     </section>
 
