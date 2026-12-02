@@ -58,6 +58,7 @@ jobs:
           test -s package.json && test -s capacitor.config.ts
           npm install --no-audit --no-fund
           npx cap add android
+          node scripts/copy-android-splash.mjs
           npx cap sync android
       - name: Build and verify APK
         working-directory: input
