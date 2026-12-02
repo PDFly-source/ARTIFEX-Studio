@@ -1,0 +1,4502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070811" />
+  <title>CineFlow MX Ultra — Private Cinema &amp; 4K Gesture Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0d19'/%3E%3Cpath d='M23 19l24 13-24 13V19z' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <style>
+    /* ==========================================================================
+       1. CINEFLOW OBSIDIAN INDIGO DESIGN TOKENS
+       ========================================================================== */
+    :root {
+      color-scheme: dark;
+      --bg-canvas: #070811;
+      --surface-1: #0e101d;
+      --surface-2: #15182b;
+      --surface-3: #1d223b;
+      --surface-glass: rgba(14, 16, 29, 0.88);
+      --surface-drawer: rgba(10, 12, 22, 0.96);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f4f6fb;
+      --text-secondary: #98a2b8;
+      --text-muted: #64708a;
+      --accent-indigo: #6366f1;
+      --accent-violet: #818cf8;
+      --accent-cyan: #38bdf8;
+      --accent-gold: #e2b857;
+      --accent-glow: rgba(99, 102, 241, 0.32);
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sub-size: clamp(1rem, 2.4vw, 1.45rem);
+      --sub-color: #ffffff;
+      --sub-bg: rgba(6, 8, 15, 0.82);
+      --sub-bottom-pct: 15%;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      min-height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+      overflow-y: auto;
+    }
+
+    body {
+      min-height: 100dvh;
+      height: auto;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+
+    button, select, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--accent-violet);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       2. TOP CINEFLOW HEADER BAR
+       ========================================================================== */
+    .cf-header {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(7, 8, 17, 0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      z-index: 30;
+    }
+
+    .cf-logo {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .cf-logo-word {
+      color: #ffffff;
+    }
+
+    .cf-logo-word span {
+      background: linear-gradient(95deg, #60a5fa, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .cf-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .circle-icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      color: var(--text-secondary);
+      transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.14s;
+    }
+
+    .circle-icon-btn:hover {
+      background: var(--surface-3);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .circle-icon-btn:active { transform: scale(0.94); }
+
+    .circle-icon-btn--accent {
+      background: rgba(99, 102, 241, 0.18);
+      border-color: rgba(129, 140, 248, 0.38);
+      color: var(--accent-cyan);
+    }
+
+    /* ==========================================================================
+       3. APP SHELL VIEWS & POSTER CARDS
+       ========================================================================== */
+    .app-container {
+      width: 100%;
+      max-width: 980px;
+      margin-inline: auto;
+      padding: 14px 16px calc(126px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .app-view {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      animation: viewFade 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-view.active { display: flex; }
+
+    @keyframes viewFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* CineFlow Hero Banner */
+    .cf-hero-card {
+      position: relative;
+      border-radius: var(--radius-xl);
+      padding: 24px 20px 22px;
+      background:
+        radial-gradient(circle at 76% 32%, rgba(251, 146, 60, 0.42) 0%, rgba(99, 102, 241, 0.25) 36%, transparent 66%),
+        linear-gradient(155deg, #161832 0%, #0d0f1e 65%, #090b15 100%);
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .cf-hero-card::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      height: 84px;
+      background: linear-gradient(168deg, transparent 42%, rgba(7, 8, 17, 0.72) 43%);
+      pointer-events: none;
+    }
+
+    .device-badge {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 19, 34, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--accent-cyan);
+    }
+
+    .cf-hero-title {
+      font-size: clamp(1.75rem, 5.2vw, 2.45rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      z-index: 1;
+    }
+
+    .cf-hero-sub {
+      font-size: 0.89rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      max-width: 50ch;
+      z-index: 1;
+    }
+
+    .cf-hero-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 2px;
+      z-index: 1;
+    }
+
+    .cf-cta-primary {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 999px;
+      background: linear-gradient(95deg, #4f46e5, #6366f1, #38bdf8);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+      transition: transform 0.15s, filter 0.15s;
+    }
+
+    .cf-cta-primary:hover { filter: brightness(1.08); }
+    .cf-cta-primary:active { transform: scale(0.98); }
+
+    .cf-cta-secondary {
+      width: 100%;
+      min-height: 43px;
+      border-radius: 999px;
+      background: rgba(15, 18, 32, 0.86);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+    }
+
+    .cf-cta-secondary:hover { background: var(--surface-3); border-color: var(--accent-violet); }
+    .cf-cta-secondary:active { transform: scale(0.98); }
+
+    .cf-hero-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* CineFlow Surface Cards */
+    .cf-card {
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cf-card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .cf-card-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .cf-icon-tile {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(99, 102, 241, 0.28);
+      color: var(--accent-violet);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .cf-icon-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .cf-card-title {
+      font-size: 0.93rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .cf-card-desc {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+      margin-top: 2px;
+    }
+
+    .cf-pill-action {
+      min-height: 35px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .cf-pill-action:hover { background: var(--surface-3); border-color: var(--accent-violet); }
+
+    .cf-badge-green {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: var(--success);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .cf-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .cf-section-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cf-group-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* ==========================================================================
+       REAL MOVIE & VIDEO POSTER SHOWCASE GRID
+       ========================================================================== */
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+      gap: 12px;
+    }
+
+    .movie-poster-card {
+      position: relative;
+      border-radius: var(--radius-lg);
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s, box-shadow 0.18s;
+    }
+
+    .movie-poster-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-indigo);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    .poster-media-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: linear-gradient(135deg, #111526, #1a2038);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .poster-media-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+
+    .movie-poster-card:hover .poster-media-box img {
+      transform: scale(1.04);
+    }
+
+    .poster-play-badge {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(6, 8, 16, 0.88) 0%, rgba(6, 8, 16, 0.15) 55%, transparent 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .poster-play-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(99, 102, 241, 0.9);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    .poster-top-tags {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .poster-res-tag {
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(5, 7, 14, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+
+    .poster-dur-tag {
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(5, 7, 14, 0.82);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .poster-info {
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .poster-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .poster-meta {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Stats Strip */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+
+    .stat-lbl {
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Library Search & Filter Chips */
+    .cf-search-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      height: 44px;
+      border-radius: 999px;
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .cf-search-box input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      font-size: 0.88rem;
+      color: var(--text-primary);
+    }
+
+    .cf-chip-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .cf-filter-chip {
+      min-height: 36px;
+      padding: 0 15px;
+      border-radius: 999px;
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .cf-filter-chip.active {
+      background: rgba(99, 102, 241, 0.22);
+      border-color: var(--accent-indigo);
+      color: #ffffff;
+    }
+
+    /* Toggle Switch */
+    .cf-switch {
+      position: relative;
+      width: 46px;
+      height: 26px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .cf-switch input { opacity: 0; width: 0; height: 0; }
+
+    .cf-switch-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: var(--surface-3);
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .cf-switch-slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cf-switch input:checked + .cf-switch-slider {
+      background: var(--accent-indigo);
+      border-color: var(--accent-violet);
+    }
+
+    .cf-switch input:checked + .cf-switch-slider::before {
+      transform: translateX(20px);
+    }
+
+    /* ==========================================================================
+       4. CINEFLOW BRANDED FOOTER (VISIBLE ACROSS ALL NAVIGATION TABS)
+       ========================================================================== */
+    .cf-brand-footer {
+      margin-top: 24px;
+      padding: 28px 16px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .cf-footer-logo {
+      font-size: 1.48rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+    }
+
+    .cf-footer-logo span {
+      background: linear-gradient(95deg, #60a5fa, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .cf-footer-tagline {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+    }
+
+    .cf-footer-credit {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .cf-footer-credit strong {
+      color: #ffffff;
+      font-weight: 800;
+    }
+
+    .cf-footer-copy {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       5. FLOATING PILL BOTTOM NAVIGATION + CENTER '+' FAB
+       ========================================================================== */
+    .cf-bottom-nav-wrap {
+      position: fixed;
+      inset-inline: 0;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      padding-inline: 16px;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .cf-bottom-nav {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 440px;
+      height: 60px;
+      border-radius: 999px;
+      background: rgba(16, 19, 34, 0.94);
+      backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
+      display: grid;
+      grid-template-columns: 1fr 1fr auto 1fr 1fr;
+      align-items: center;
+      padding-inline: 10px;
+    }
+
+    .nav-tab-btn {
+      height: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-secondary);
+      font-size: 0.68rem;
+      font-weight: 600;
+      position: relative;
+      transition: color 0.15s;
+    }
+
+    .nav-tab-btn.active { color: var(--accent-cyan); }
+
+    .nav-tab-btn.active::after {
+      content: "";
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+    }
+
+    .nav-fab-plus {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #818cf8);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      margin-top: -18px;
+      box-shadow: 0 10px 26px rgba(99, 102, 241, 0.55);
+      border: 3px solid var(--bg-canvas);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-fab-plus:active { transform: scale(0.92); }
+
+    /* ==========================================================================
+       6. FULLSCREEN MX CINEMA PLAYER STAGE (CONTROLS ALWAYS VISIBLE BY DEFAULT)
+       ========================================================================== */
+    .cinema-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .cinema-overlay.open { display: flex; }
+
+    /* Ambient Cinema Backlight Canvas */
+    .ambient-glow-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(55px) saturate(180%) brightness(0.55);
+      transform: scale(1.15);
+      opacity: 0.85;
+      pointer-events: none;
+      z-index: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .ambient-glow-canvas.disabled { opacity: 0; }
+
+    .video-transform-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      will-change: transform;
+      z-index: 1;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: transparent;
+    }
+
+    video::cue { opacity: 0; }
+
+    .brightness-dimmer {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .night-warm-tint {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 166, 43, 0.16);
+      mix-blend-mode: multiply;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 3;
+      transition: opacity 0.2s ease;
+    }
+
+    .night-warm-tint.active { opacity: 1; }
+
+    .oled-blackout-curtain {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      z-index: 27;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .oled-blackout-curtain.active { display: flex; }
+
+    .visualizer-canvas {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 84px;
+      width: 100%;
+      height: 76px;
+      pointer-events: none;
+      opacity: 0.45;
+      z-index: 4;
+    }
+
+    .gesture-surface {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      touch-action: none;
+    }
+
+    /* Interactive MX Subtitle Box */
+    .mx-subtitle-box {
+      position: absolute;
+      left: 50%;
+      bottom: var(--sub-bottom-pct);
+      transform: translateX(-50%);
+      max-width: min(88vw, 760px);
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: var(--sub-bg);
+      color: var(--sub-color);
+      font-size: var(--sub-size);
+      font-weight: 600;
+      line-height: 1.4;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+      z-index: 8;
+      cursor: grab;
+      touch-action: none;
+      border: 1px solid transparent;
+    }
+
+    .mx-subtitle-box:empty { display: none; }
+    .mx-subtitle-box.sub-active-gesture {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.3);
+    }
+
+    /* Left Brightness & Right Volume Vertical MX Meters */
+    .mx-vertical-hud {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%) scale(0.94);
+      width: 54px;
+      padding: 12px 8px;
+      border-radius: 999px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 18;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .mx-vertical-hud.visible {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .mx-vertical-hud--left { left: max(18px, env(safe-area-inset-left)); }
+    .mx-vertical-hud--right { right: max(18px, env(safe-area-inset-right)); }
+
+    .mx-meter-track {
+      width: 6px;
+      height: 112px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .mx-meter-fill {
+      position: absolute;
+      bottom: 0;
+      inset-inline: 0;
+      height: 50%;
+      border-radius: 999px;
+      background: var(--accent-cyan);
+    }
+
+    .mx-meter-fill.boosted { background: var(--warning); }
+    .mx-meter-fill.auto-b { background: var(--success); }
+
+    .mx-meter-val {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mx-center-hud {
+      position: absolute;
+      top: 24%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.94);
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 19;
+      white-space: nowrap;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    .mx-center-hud.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .mx-center-hud .delta { color: var(--accent-cyan); }
+
+    .tap-ripple {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%) scale(0.85);
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 16;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .tap-ripple.show {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .tap-ripple--left { left: 12%; }
+    .tap-ripple--right { right: 12%; }
+
+    /* Kids Lock Animated Particles & 4-Corner Clockwise Unlock */
+    .kids-fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 22;
+      overflow: hidden;
+    }
+
+    .kids-burst {
+      position: absolute;
+      font-size: 2.2rem;
+      transform: translate(-50%, -50%) scale(0.3);
+      animation: kidsPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+
+    @keyframes kidsPop {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
+      60% { opacity: 1; transform: translate(-50%, -95%) scale(1.25) rotate(25deg); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(0.9) rotate(45deg); }
+    }
+
+    .corner-dot {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px dashed rgba(251, 191, 36, 0.55);
+      background: rgba(10, 12, 22, 0.65);
+      color: var(--warning);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 800;
+      display: none;
+      place-items: center;
+      z-index: 26;
+      pointer-events: none;
+    }
+
+    .cinema-overlay.is-kids-locked .corner-dot { display: grid; }
+    .corner-dot.hit {
+      background: var(--success);
+      border-color: #ffffff;
+      color: #041019;
+    }
+    .corner-dot--1 { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
+    .corner-dot--2 { top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
+    .corner-dot--3 { bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); }
+    .corner-dot--4 { bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); }
+
+    .unlock-fab {
+      position: absolute;
+      top: max(16px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      height: 42px;
+      padding: 0 15px;
+      border-radius: 999px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border: 1.5px solid var(--warning);
+      color: var(--warning);
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      z-index: 26;
+    }
+
+    .cinema-overlay.is-locked .unlock-fab { display: inline-flex; }
+    .cinema-overlay.is-locked .hud-wrapper,
+    .cinema-overlay.is-locked .stage-top-bar,
+    .cinema-overlay.is-kids-locked .hud-wrapper,
+    .cinema-overlay.is-kids-locked .stage-top-bar {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* Top & Bottom Cinema HUD (Persistent Visible by Default!) */
+    .stage-top-bar {
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 28px max(14px, env(safe-area-inset-left));
+      background: linear-gradient(to bottom, rgba(3, 5, 10, 0.94) 0%, rgba(3, 5, 10, 0.56) 65%, transparent 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 12;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .stage-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .stage-video-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-top-chips {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .hud-chip {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: rgba(15, 20, 32, 0.84);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-primary);
+    }
+
+    .hud-chip.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .hud-chip.hd-4k {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(56, 189, 248, 0.28));
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+
+    .hud-wrapper {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      padding: 34px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background: linear-gradient(to top, rgba(3, 5, 10, 0.96) 0%, rgba(3, 5, 10, 0.78) 62%, transparent 100%);
+      z-index: 12;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .cinema-overlay.hud-hidden .hud-wrapper,
+    .cinema-overlay.hud-hidden .stage-top-bar {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .cinema-overlay.hud-hidden .hud-wrapper { transform: translateY(8px); }
+    .cinema-overlay.hud-hidden .stage-top-bar { transform: translateY(-8px); }
+
+    .timeline-box {
+      position: relative;
+      padding-block: 8px;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .timeline-track {
+      position: relative;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .timeline-buffer, .timeline-progress {
+      position: absolute;
+      inset-block: 0;
+      left: 0;
+      width: 0%;
+      border-radius: 999px;
+    }
+
+    .timeline-buffer { background: rgba(255, 255, 255, 0.26); }
+    .timeline-progress { background: linear-gradient(90deg, var(--accent-indigo), var(--accent-cyan)); }
+
+    .timeline-ab-range {
+      position: absolute;
+      inset-block: -2px;
+      background: rgba(251, 191, 36, 0.36);
+      border-inline: 2px solid var(--warning);
+      display: none;
+    }
+
+    .timeline-ab-range.active { display: block; }
+
+    .timeline-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px var(--accent-cyan);
+      transform: translate(-50%, -50%);
+    }
+
+    .bookmark-pin {
+      position: absolute;
+      top: -4px;
+      width: 4px;
+      height: 13px;
+      border-radius: 2px;
+      background: var(--success);
+      transform: translateX(-50%);
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+    }
+
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .icon-btn.is-active { color: var(--accent-cyan); background: rgba(56, 189, 248, 0.16); }
+
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      padding-inline: 5px;
+      white-space: nowrap;
+    }
+
+    .time-readout strong { color: var(--text-primary); }
+
+    /* ==========================================================================
+       7. GLOBAL SLIDE-OVER MX STUDIO DRAWER
+       ========================================================================== */
+    .global-sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 4, 9, 0.62);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 118;
+      transition: opacity 0.22s ease;
+    }
+
+    .global-sidebar-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .studio-sidebar {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(380px, 90vw);
+      background: var(--surface-drawer);
+      backdrop-filter: blur(24px) saturate(155%);
+      border-left: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      z-index: 120;
+      transform: translateX(104%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    .studio-sidebar.open { transform: translateX(0); }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .sidebar-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 8px 10px;
+      background: rgba(5, 7, 13, 0.65);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .stab-btn {
+      min-height: 34px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .stab-btn.active {
+      background: rgba(99, 102, 241, 0.26);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+    }
+
+    .sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-pane { display: none; flex-direction: column; gap: 11px; }
+    .tab-pane.active { display: flex; }
+
+    .sec-block {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .mini-btn {
+      min-height: 33px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-btn.selected {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .mini-btn.loop-set {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: var(--warning);
+    }
+
+    .drawer-input {
+      width: 100%;
+      height: 35px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-primary);
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--accent-cyan); }
+    .slider-row span:last-child { font-family: var(--font-mono); font-size: 0.72rem; text-align: right; color: var(--text-primary); }
+
+    .queue-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      text-align: left;
+    }
+
+    .queue-item.active {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .queue-thumb {
+      width: 58px;
+      height: 34px;
+      border-radius: 6px;
+      background: #080a12;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .cue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .cue-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      font-size: 0.75rem;
+      text-align: left;
+    }
+
+    .shots-strip { display: flex; gap: 8px; overflow-x: auto; }
+    .shot-item { width: 102px; flex-shrink: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-strong); background: #000; }
+    .shot-item img { width: 100%; height: 56px; object-fit: cover; display: block; }
+    .shot-meta { display: flex; justify-content: space-between; padding: 3px 6px; background: var(--surface-2); font-family: var(--font-mono); font-size: 0.66rem; }
+
+    /* Mini Floating Resume Bar above Bottom Nav */
+    .mini-player-bar {
+      position: fixed;
+      inset-inline: 16px;
+      bottom: calc(80px + env(safe-area-inset-bottom));
+      max-width: 440px;
+      margin-inline: auto;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--accent-indigo);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 38;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+    }
+
+    .mini-player-bar.visible { display: flex; }
+
+    /* Rich Settings & Guide Modals */
+    dialog {
+      margin: auto;
+      max-width: 520px;
+      width: calc(100% - 26px);
+      background: var(--surface-1);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+      z-index: 150;
+    }
+
+    dialog::backdrop { background: rgba(2, 4, 9, 0.84); backdrop-filter: blur(6px); }
+
+    .settings-scroll {
+      max-height: 70dvh;
+      overflow-y: auto;
+      display: grid;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .settings-group-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-cyan);
+      margin-top: 6px;
+    }
+
+    .settings-select {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+    }
+
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--accent-cyan);
+    }
+
+    .toast-stack {
+      position: fixed;
+      left: 50%;
+      top: max(18px, env(safe-area-inset-top));
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 160;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       SVG HARDWARE 4K ULTRA-HD SHARPENING FILTER & ICON SPRITE
+       ======================================================================== -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <!-- Real-time 4K Ultra-HD Unsharp Mask / Edge Clarity Convolution Matrix -->
+      <filter id="cineflow-4k-sharpen" x="0%" y="0%" width="100%" height="100%">
+        <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="
+           0   -0.25   0
+          -0.25  2.0  -0.25
+           0   -0.25   0" />
+      </filter>
+    </defs>
+
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 10a2.5 2.5 0 0 0-4 2 2.5 2.5 0 0 0 4 2"/><path d="M18 10a2.5 2.5 0 0 0-4 2 2.5 2.5 0 0 0 4 2"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></symbol>
+    <symbol id="i-back10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-fwd10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><rect x="12" y="10" width="8" height="6" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M16 3l3 3-3 3"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6l8.5 6L6 18V6zm10 0h2v12h-2V6z"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="currentColor"><path d="M18 18l-8.5-6L18 6v12zM8 18H6V6h2v12z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></symbol>
+  </svg>
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="mediaInput" accept="video/*,.mkv,.webm,.mp4,.mov,.avi,.srt,.vtt" multiple hidden />
+  <input type="file" id="subInput" accept=".srt,.vtt,text/vtt" hidden />
+
+  <!-- ========================================================================
+       TOP CINEFLOW HEADER BAR
+       ======================================================================== -->
+  <header class="cf-header">
+    <div class="cf-logo">
+      <div class="cf-logo-word">Cine<span>Flow</span></div>
+      <span style="font-size:0.62rem;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.38);color:#7dd3fc">4K MX ULTRA</span>
+    </div>
+    <div class="cf-top-actions">
+      <button type="button" class="circle-icon-btn" id="topSearchBtn" title="Search Library" aria-label="Search Library">
+        <svg width="16" height="16"><use href="#i-search"/></svg>
+      </button>
+      <button type="button" class="circle-icon-btn" id="topGesturesBtn" title="All Settings &amp; MX Gestures" aria-label="Settings">
+        <svg width="16" height="16"><use href="#i-sliders"/></svg>
+      </button>
+      <button type="button" class="circle-icon-btn circle-icon-btn--accent" id="topStudioDrawerBtn" title="Open MX Studio Drawer" aria-label="Open MX Studio Drawer">
+        <svg width="17" height="17"><use href="#i-sidebar"/></svg>
+      </button>
+      <button type="button" class="circle-icon-btn" id="topFolderBtn" title="Open Video Files" aria-label="Open Video Files">
+        <svg width="16" height="16"><use href="#i-folder"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN MULTI-VIEW APP CONTAINER + UNIVERSAL CINEFLOW FOOTER
+       ======================================================================== -->
+  <main class="app-container">
+
+    <!-- VIEW 1: HOME -->
+    <section class="app-view active" id="view-home">
+      <div class="cf-hero-card">
+        <span class="device-badge">
+          <svg width="14" height="14"><use href="#i-sparkle"/></svg>
+          Auto 4K HD Enhancer &bull; Runs on your device
+        </span>
+        <h1 class="cf-hero-title">Your Videos.<br/>Your Device.<br/>Your Control.</h1>
+        <p class="cf-hero-sub">
+          Private, cinema-grade offline playback with automatic 4K HD clarity enhancement, real movie poster previews, MX touch gestures, and 200% audio boost.
+        </p>
+        <div class="cf-hero-btns">
+          <button type="button" class="cf-cta-primary" id="btnHomeOpenSingle">
+            <svg width="17" height="17"><use href="#i-folder"/></svg>
+            <span>Open Video / Movie</span>
+          </button>
+          <button type="button" class="cf-cta-secondary" id="btnHomeOpenMulti">
+            <svg width="16" height="16"><use href="#i-plus"/></svg>
+            <span>Open Multiple Movies &amp; Videos</span>
+          </button>
+          <div class="cf-hero-split">
+            <button type="button" class="cf-cta-secondary" id="btnHomeTestClip">
+              <svg width="15" height="15"><use href="#i-play"/></svg>
+              <span>Test 4K Clip</span>
+            </button>
+            <button type="button" class="cf-cta-secondary" id="btnHomeOpenDrawer">
+              <svg width="15" height="15"><use href="#i-sidebar"/></svg>
+              <span>MX Studio Drawer</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Watch-Time & Telemetry Strip -->
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-val" id="statVideosCount">0</div>
+          <div class="stat-lbl">Movies / Videos</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statWatchTime">0m</div>
+          <div class="stat-lbl">Watch Time</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statShotsCount">0</div>
+          <div class="stat-lbl">4K PNG Snaps</div>
+        </div>
+      </div>
+
+      <!-- Real Movie & Video Posters Showcase on Home -->
+      <div id="homePostersSection" style="display:none;flex-direction:column;gap:10px">
+        <div class="cf-section-head">
+          <h2 class="cf-section-title"><svg width="17" height="17"><use href="#i-film"/></svg> Your Movies &amp; Videos</h2>
+          <button type="button" class="mini-btn" id="btnSeeAllLibrary" style="min-height:28px;font-size:0.72rem">Library &rarr;</button>
+        </div>
+        <div class="poster-grid" id="homePosterGrid"></div>
+      </div>
+
+      <div class="cf-card" id="homeDropCard" style="border-style:dashed;border-color:var(--border-strong);cursor:pointer">
+        <div class="cf-card-row">
+          <div class="cf-card-left">
+            <div class="cf-icon-tile"><svg width="20" height="20"><use href="#i-film"/></svg></div>
+            <div>
+              <div class="cf-card-title">Drop movies, videos &amp; .srt/.vtt here</div>
+              <div class="cf-card-desc">Auto-generates real poster thumbnails &amp; 4K HD clarity</div>
+            </div>
+          </div>
+          <button type="button" class="cf-pill-action" id="btnHomeBrowse">Browse</button>
+        </div>
+      </div>
+
+      <div class="cf-card">
+        <div class="cf-section-title" style="font-size:0.92rem">
+          <span style="color:var(--accent-cyan)">&#9654;</span> Continue Watching
+        </div>
+        <div id="continueSlot" class="cf-card-desc">Nothing in progress. Start a movie or video and its poster resumes here.</div>
+      </div>
+
+      <div class="cf-card">
+        <div class="cf-card-row">
+          <div class="cf-card-left">
+            <div class="cf-icon-tile"><svg width="19" height="19"><use href="#i-cc"/></svg></div>
+            <div>
+              <div class="cf-card-title">SRT &bull; VTT Studio</div>
+              <div class="cf-card-desc">Live sync offset, gesture resizing &amp; cue search</div>
+            </div>
+          </div>
+          <button type="button" class="cf-pill-action" id="btnHomeSubStudio">Studio</button>
+        </div>
+      </div>
+
+      <div class="cf-section-head">
+        <h2 class="cf-section-title"><svg width="17" height="17"><use href="#i-history"/></svg> Recent Playback History</h2>
+        <button type="button" class="mini-btn" id="btnClearHistory" style="min-height:28px;font-size:0.72rem">Clear</button>
+      </div>
+      <div id="homeHistoryList" class="cf-card">
+        <div class="cf-card-row">
+          <div class="cf-card-left">
+            <div class="cf-icon-tile"><svg width="19" height="19"><use href="#i-film"/></svg></div>
+            <div>
+              <div class="cf-card-title">No recent videos</div>
+              <div class="cf-card-desc">Open a video to start your local playback history.</div>
+            </div>
+          </div>
+          <button type="button" class="cf-pill-action" id="btnHistoryOpen">Open</button>
+        </div>
+      </div>
+
+      <div class="cf-section-head">
+        <h2 class="cf-section-title">Saved Playlists</h2>
+        <button type="button" class="mini-btn" id="btnSaveCurrentPlaylist" style="min-height:28px;font-size:0.72rem">+ Save Queue</button>
+      </div>
+      <div id="savedPlaylistsCard" class="cf-card">
+        <div class="cf-card-desc">Select multiple videos and tap "+ Save Queue" to store an offline playlist.</div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIBRARY (REAL MOVIE POSTERS & THUMBNAILS) -->
+    <section class="app-view" id="view-library">
+      <div class="cf-section-head">
+        <h1 style="font-size:1.55rem;font-weight:800;letter-spacing:-0.02em">Library</h1>
+        <button type="button" class="cf-pill-action" id="btnLibImport" style="background:rgba(99,102,241,0.2);border-color:var(--accent-indigo)">+ Import</button>
+      </div>
+
+      <div class="cf-search-box">
+        <svg width="17" height="17" style="color:var(--text-muted)"><use href="#i-search"/></svg>
+        <input type="search" id="libSearchInput" placeholder="Search your movies and videos..." />
+      </div>
+
+      <div class="cf-chip-bar" id="libFilterChips">
+        <button type="button" class="cf-filter-chip active" data-libfilter="all">All Posters</button>
+        <button type="button" class="cf-filter-chip" data-libfilter="fav">Favorites</button>
+        <button type="button" class="cf-filter-chip" data-libfilter="sort">Sort A-Z</button>
+      </div>
+
+      <div id="libraryContentList" class="poster-grid">
+        <div class="cf-card" style="grid-column:1/-1;align-items:center;text-align:center;padding:30px 20px">
+          <div class="cf-icon-tile" style="width:48px;height:48px"><svg width="22" height="22"><use href="#i-film"/></svg></div>
+          <div class="cf-card-title" style="margin-top:4px">Nothing selected yet</div>
+          <div class="cf-card-desc" style="max-width:36ch">Pick movies or videos here. CineFlow extracts real HD poster thumbnails, resolution badges, and duration automatically.</div>
+          <button type="button" class="cf-cta-primary" id="btnLibSelect" style="margin-top:8px">
+            <svg width="16" height="16"><use href="#i-folder"/></svg>
+            <span>Select videos</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="cf-card">
+        <div class="cf-card-row">
+          <div class="cf-card-title">Resume playback</div>
+          <label class="cf-switch">
+            <input type="checkbox" id="chkResumePlayback" checked />
+            <span class="cf-switch-slider"></span>
+          </label>
+        </div>
+        <div style="height:1px;background:var(--border-subtle)"></div>
+        <div class="cf-card-row">
+          <div>
+            <div class="cf-card-title">Private session</div>
+            <div class="cf-card-desc">Do not save playback history or timestamps</div>
+          </div>
+          <label class="cf-switch">
+            <input type="checkbox" id="chkPrivateSession" />
+            <span class="cf-switch-slider"></span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: SUBTITLES STUDIO -->
+    <section class="app-view" id="view-subtitles">
+      <div class="cf-section-head">
+        <h1 style="font-size:1.55rem;font-weight:800;letter-spacing:-0.02em">SRT &bull; VTT Studio</h1>
+        <button type="button" class="cf-pill-action" id="btnSubViewLoad" style="background:rgba(99,102,241,0.2);border-color:var(--accent-indigo)">+ Load .SRT/.VTT</button>
+      </div>
+
+      <div class="cf-card">
+        <div class="cf-card-row">
+          <div>
+            <div class="cf-card-title" id="subStudioFileTitle">No subtitle loaded</div>
+            <div class="cf-card-desc">Supports UTF-8 SRT-to-WebVTT conversion, gesture resizing &amp; synced .SRT export.</div>
+          </div>
+          <span class="cf-badge-green" id="subStudioCount">0 cues</span>
+        </div>
+        <div class="chip-group">
+          <button type="button" class="mini-btn" id="btnSubViewMinus">-0.5s Sync</button>
+          <button type="button" class="mini-btn" id="btnSubViewPlus">+0.5s Sync</button>
+          <button type="button" class="mini-btn" id="btnExportSyncedSrt">Export Synced .SRT</button>
+        </div>
+      </div>
+
+      <div class="cf-card">
+        <div class="cf-card-title">Interactive Dialogue Explorer</div>
+        <div class="cf-card-desc">Tap any line below to jump directly to that scene in the player.</div>
+        <div id="subViewCueList" class="cue-list" style="max-height:320px">
+          <div class="cf-card-desc">Load an .srt or .vtt file to inspect dialogue cues.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MORE & COMPREHENSIVE SETTINGS -->
+    <section class="app-view" id="view-more">
+      <div>
+        <h1 style="font-size:1.55rem;font-weight:800;letter-spacing:-0.02em">More &amp; Settings</h1>
+        <p class="cf-card-desc">4K enhancement engine, MX gesture customization, audio tools, and privacy vault.</p>
+      </div>
+
+      <div class="cf-group-label">Primary Configuration</div>
+      <div class="cf-card" id="btnMoreSettings" style="cursor:pointer;border-color:rgba(99,102,241,0.45);background:linear-gradient(145deg, rgba(21,24,43,0.95), rgba(14,16,29,0.95))">
+        <div class="cf-card-row">
+          <div class="cf-card-left">
+            <div class="cf-icon-tile" style="background:rgba(56,189,248,0.18);color:var(--accent-cyan)"><svg width="20" height="20"><use href="#i-sliders"/></svg></div>
+            <div>
+              <div class="cf-card-title">Settings (4K Enhancer, Controls, Gestures &amp; Audio)</div>
+              <div class="cf-card-desc">Configure Auto 4K HD mode, persistent controls, Ambient Glow, Kids Lock &amp; defaults</div>
+            </div>
+          </div>
+          <span class="cf-pill-action" style="background:var(--accent-indigo);border:none">Open</span>
+        </div>
+      </div>
+
+      <div class="cf-group-label">Studio Tools</div>
+      <div class="cf-card" id="btnExtractAudioTool" style="cursor:pointer">
+        <div class="cf-card-row">
+          <div class="cf-card-left">
+            <div class="cf-icon-tile"><svg width="20" height="20"><use href="#i-music"/></svg></div>
+            <div>
+              <div class="cf-card-title">Video to Audio Extractor</div>
+              <div class="cf-card-desc">Extract &amp; download lossless WAV audio from loaded video locally</div>
+            </div>
+          </div>
+          <span class="cf-pill-action">Extract</span>
+        </div>
+      </div>
+
+      <div class="cf-card" id="btnOpenMxGuide" style="cursor:pointer">
+        <div class="cf-card-row">
+          <div class="cf-card-left">
+            <div class="cf-icon-tile"><svg width="20" height="20"><use href="#i-cc"/></svg></div>
+            <div>
+              <div class="cf-card-title">MX Player A–Z Gestures Guide</div>
+              <div class="cf-card-desc">All 18 screen, subtitle, zoom, 2x hold &amp; Kids Lock gestures</div>
+            </div>
+          </div>
+          <span class="cf-pill-action">View</span>
+        </div>
+      </div>
+
+      <div class="cf-group-label">Hidden Videos Vault</div>
+      <div class="cf-card" id="hiddenVideosCard">
+        <div class="cf-card-desc">Nothing is hidden. Videos you hide from the Library can be restored here.</div>
+      </div>
+
+      <div class="cf-group-label">Diagnostics &amp; Reset</div>
+      <div class="cf-card" id="btnMoreDiagnostics" style="cursor:pointer">
+        <div class="cf-card-row">
+          <div class="cf-card-left">
+            <div class="cf-icon-tile"><svg width="19" height="19"><use href="#i-shield"/></svg></div>
+            <div>
+              <div class="cf-card-title">Hardware &amp; Codec Diagnostics</div>
+              <div class="cf-card-desc">Inspect browser WebAudio, 4K SVG Sharpening, PiP &amp; Fullscreen status</div>
+            </div>
+          </div>
+          <span class="cf-pill-action">Inspect</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         UNIVERSAL CINEFLOW FOOTER (SHOWN ACROSS ALL NAVIGATION TABS)
+         ====================================================================== -->
+    <footer class="cf-brand-footer" aria-label="CineFlow Footer">
+      <div class="cf-footer-logo">Cine<span>Flow</span></div>
+      <div class="cf-footer-tagline">PRIVATE &bull; CINEMA &bull; CONTROL</div>
+      <div class="cf-footer-credit">Crafted &amp; Developed by <strong>PKD</strong></div>
+      <div class="cf-footer-copy">&copy; 2026 CineFlow. All rights reserved.</div>
+    </footer>
+  </main>
+
+  <!-- Mini Floating Resume Bar above Bottom Nav -->
+  <div class="mini-player-bar" id="miniPlayerBar">
+    <img id="miniPlayerThumb" src="" alt="" style="width:48px;height:28px;border-radius:6px;object-fit:cover;background:#000;display:none" />
+    <div style="min-width:0;flex:1;cursor:pointer" id="miniPlayerOpenTrigger">
+      <div id="miniPlayerTitle" style="font-size:0.82rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Now Playing</div>
+      <div id="miniPlayerTime" style="font-family:var(--font-mono);font-size:0.7rem;color:var(--accent-cyan)">Tap to return to Cinema</div>
+    </div>
+    <button type="button" class="icon-btn" id="miniPlayBtn" aria-label="Play or Pause">
+      <svg width="19" height="19"><use id="miniPlayIcon" href="#i-play"/></svg>
+    </button>
+    <button type="button" class="cf-pill-action" id="miniExpandBtn" style="background:var(--accent-indigo);border:none">Cinema</button>
+  </div>
+
+  <!-- ========================================================================
+       FLOATING GLASS PILL BOTTOM NAVIGATION
+       ======================================================================== -->
+  <div class="cf-bottom-nav-wrap">
+    <nav class="cf-bottom-nav" aria-label="Primary Navigation">
+      <button type="button" class="nav-tab-btn active" data-nav="home">
+        <svg width="20" height="20"><use href="#i-home"/></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="nav-tab-btn" data-nav="library">
+        <svg width="20" height="20"><use href="#i-grid"/></svg>
+        <span>Library</span>
+      </button>
+      <button type="button" class="nav-fab-plus" id="navFabPlus" title="Quick Open Videos or Subtitles" aria-label="Add Media">
+        <svg width="24" height="24"><use href="#i-plus"/></svg>
+      </button>
+      <button type="button" class="nav-tab-btn" data-nav="subtitles">
+        <svg width="20" height="20"><use href="#i-cc"/></svg>
+        <span>Subtitles</span>
+      </button>
+      <button type="button" class="nav-tab-btn" data-nav="more">
+        <svg width="20" height="20"><use href="#i-dots"/></svg>
+        <span>More</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========================================================================
+       FULLSCREEN MX CINEMA PLAYER STAGE (CONTROLS ALWAYS VISIBLE BY DEFAULT)
+       ======================================================================== -->
+  <section class="cinema-overlay" id="cinemaOverlay" aria-label="MX Cinema Video Player">
+    <canvas class="ambient-glow-canvas" id="ambientCanvas" width="64" height="36" aria-hidden="true"></canvas>
+
+    <div class="video-transform-wrap" id="videoWrap">
+      <video id="videoEl" playsinline preload="metadata"></video>
+    </div>
+
+    <div class="brightness-dimmer" id="brightnessDimmer" aria-hidden="true"></div>
+    <div class="night-warm-tint" id="nightWarmTint" aria-hidden="true"></div>
+    <canvas class="visualizer-canvas" id="visualizerCanvas" aria-hidden="true"></canvas>
+
+    <!-- OLED Audio-Only Screen Off Curtain -->
+    <div class="oled-blackout-curtain" id="oledBlackout">
+      <svg width="36" height="36" style="color:var(--accent-cyan)"><use href="#i-music"/></svg>
+      <div style="font-weight:700;font-size:1rem">Audio-Only OLED Blackout Active</div>
+      <div style="font-size:0.8rem;color:var(--text-secondary)">Screen dimmed to save battery while audio continues playing.</div>
+      <button type="button" class="cf-pill-action" id="btnWakeFromBlackout" style="border-color:var(--accent-cyan);color:var(--accent-cyan)">Tap to Wake Screen</button>
+    </div>
+
+    <!-- Main Touch & Pointer Gesture Layer -->
+    <div class="gesture-surface" id="gestureSurface"></div>
+
+    <!-- Interactive MX Subtitle Box -->
+    <div class="mx-subtitle-box" id="mxSubtitleBox"></div>
+
+    <!-- Left Brightness Vertical HUD Meter -->
+    <div class="mx-vertical-hud mx-vertical-hud--left" id="brightnessHud" aria-hidden="true">
+      <svg width="17" height="17" style="color:var(--warning)"><use href="#i-sun"/></svg>
+      <div class="mx-meter-track">
+        <div class="mx-meter-fill" id="brightnessFill"></div>
+      </div>
+      <span class="mx-meter-val" id="brightnessVal">100%</span>
+    </div>
+
+    <!-- Right Volume & 200% Boost Vertical HUD Meter -->
+    <div class="mx-vertical-hud mx-vertical-hud--right" id="volumeHud" aria-hidden="true">
+      <svg width="17" height="17" style="color:var(--accent-cyan)"><use id="hudVolIcon" href="#i-vol"/></svg>
+      <div class="mx-meter-track">
+        <div class="mx-meter-fill" id="volumeFill"></div>
+      </div>
+      <span class="mx-meter-val" id="volumeVal">100%</span>
+    </div>
+
+    <!-- Center Gesture Pill -->
+    <div class="mx-center-hud" id="centerHud" aria-live="polite">
+      <span id="centerHudMain">00:00</span>
+      <span class="delta" id="centerHudSub"></span>
+    </div>
+
+    <!-- Double-Tap Left/Right Ripples -->
+    <div class="tap-ripple tap-ripple--left" id="rippleLeft" aria-hidden="true">
+      <svg width="20" height="20"><use href="#i-back10"/></svg>
+      <span id="rippleLeftText">-10s</span>
+    </div>
+    <div class="tap-ripple tap-ripple--right" id="rippleRight" aria-hidden="true">
+      <svg width="20" height="20"><use href="#i-fwd10"/></svg>
+      <span id="rippleRightText">+10s</span>
+    </div>
+
+    <!-- Kids Lock Animated Particles & 4-Corner Clockwise Unlock Indicators -->
+    <div class="kids-fx-layer" id="kidsFxLayer" aria-hidden="true"></div>
+    <div class="corner-dot corner-dot--1" id="cornerDot1">1</div>
+    <div class="corner-dot corner-dot--2" id="cornerDot2">2</div>
+    <div class="corner-dot corner-dot--3" id="cornerDot3">3</div>
+    <div class="corner-dot corner-dot--4" id="cornerDot4">4</div>
+
+    <!-- Standard Single-Tap Screen Lock Unlock Button -->
+    <button type="button" class="unlock-fab" id="btnUnlockScreen">
+      <svg width="16" height="16"><use href="#i-lock"/></svg>
+      <span>Tap to Unlock</span>
+    </button>
+
+    <!-- MX Top Cinema Overlay Bar -->
+    <div class="stage-top-bar" id="stageTopBar">
+      <div class="stage-title-wrap">
+        <button type="button" class="icon-btn" id="btnMinimizeCinema" title="Back to CineFlow Home" aria-label="Minimize Player">
+          <span style="font-size:1.1rem;font-weight:700">&larr;</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnLockScreen" title="Screen Lock / Kids Lock" aria-label="Lock Screen">
+          <svg width="17" height="17"><use href="#i-unlock"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btnNightModeTop" title="Night Mode / Blue Light Eye Care" aria-label="Night Mode">
+          <svg width="17" height="17"><use href="#i-moon"/></svg>
+        </button>
+        <span class="stage-video-title" id="stageTitle">CineFlow 4K MX Ultra</span>
+      </div>
+
+      <div class="stage-top-chips">
+        <button type="button" class="hud-chip hd-4k active" id="chip4kEnhancer" title="Toggle Auto 4K Ultra-HD Enhancer">4K HD</button>
+        <button type="button" class="hud-chip" id="chipZoomReset" style="display:none">100%</button>
+        <button type="button" class="hud-chip" id="chipAudioDecoder" title="Toggle HW vs HW+ 200% Boost">HW</button>
+        <button type="button" class="hud-chip" id="chipSpeedQuick">1.0x</button>
+        <button type="button" class="hud-chip active" id="chipOpenSidebar" title="Open MX Studio Drawer">
+          <svg width="14" height="14"><use href="#i-sidebar"/></svg>
+          <span>Studio</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MX Bottom Glass Controls HUD (VISIBLE BY DEFAULT DURING PLAYBACK) -->
+    <div class="hud-wrapper" id="hudWrapper">
+      <div class="timeline-box" id="timelineBox" role="slider" tabindex="0" aria-label="Seek timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="timeline-track" id="timelineTrack">
+          <div class="timeline-buffer" id="timelineBuffer"></div>
+          <div class="timeline-ab-range" id="timelineAbRange"></div>
+          <div class="timeline-progress" id="timelineProgress"></div>
+          <div class="timeline-thumb" id="timelineThumb"></div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="controls-group">
+          <button type="button" class="icon-btn" id="btnPrevTrack" title="Previous Video" aria-label="Previous Video">
+            <svg width="17" height="17"><use href="#i-prev"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnPlayPause" title="Play / Pause" aria-label="Play or Pause">
+            <svg width="20" height="20"><use id="playIconUse" href="#i-play"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnNextTrack" title="Next Video" aria-label="Next Video">
+            <svg width="17" height="17"><use href="#i-next"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnBack10" title="Rewind" aria-label="Rewind">
+            <svg width="17" height="17"><use href="#i-back10"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnFwd10" title="Forward" aria-label="Forward">
+            <svg width="17" height="17"><use href="#i-fwd10"/></svg>
+          </button>
+          <div class="time-readout">
+            <strong id="timeCurrent">00:00</strong> / <span id="timeDuration">00:00</span>
+          </div>
+        </div>
+
+        <div class="controls-group">
+          <button type="button" class="icon-btn" id="btnMute" title="Mute" aria-label="Mute">
+            <svg width="17" height="17"><use id="volIconUse" href="#i-vol"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnAddBookmark" title="Pin Timestamp" aria-label="Pin Timestamp">
+            <svg width="17" height="17"><use href="#i-pin"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnFitMode" title="Aspect Fit" aria-label="Aspect Fit">
+            <span style="font-family:var(--font-mono);font-size:0.7rem;font-weight:700" id="fitBadge">FIT</span>
+          </button>
+          <button type="button" class="icon-btn" id="btnToggleCC" title="Toggle Subtitles" aria-label="Subtitles">
+            <svg width="17" height="17"><use href="#i-cc"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnScreenshot" title="Capture Full-Res PNG" aria-label="Screenshot">
+            <svg width="17" height="17"><use href="#i-cam"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnPiP" title="Picture-in-Picture" aria-label="PiP">
+            <svg width="17" height="17"><use href="#i-pip"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnFullscreen" title="Fullscreen" aria-label="Fullscreen">
+            <svg width="17" height="17"><use href="#i-full"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       GLOBAL SLIDE-OVER MX STUDIO DRAWER
+       ======================================================================== -->
+  <div class="global-sidebar-backdrop" id="sidebarBackdrop"></div>
+  <aside class="studio-sidebar" id="studioSidebar" aria-label="MX Studio Drawer">
+    <div class="sidebar-header">
+      <div style="font-size:0.88rem;font-weight:700;display:flex;align-items:center;gap:7px">
+        <svg width="16" height="16" style="color:var(--accent-cyan)"><use href="#i-sidebar"/></svg>
+        <span>MX Studio Drawer</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px">
+        <button type="button" class="icon-btn" id="btnDrawerSettings" title="All Settings &amp; Gestures" aria-label="Settings">
+          <svg width="17" height="17"><use href="#i-sliders"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btnCloseSidebar" title="Close Drawer" aria-label="Close Sidebar">
+          <svg width="17" height="17"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="sidebar-tabs" role="tablist">
+      <button type="button" class="stab-btn active" data-tab="queue">Queue</button>
+      <button type="button" class="stab-btn" data-tab="audio">Audio/CC</button>
+      <button type="button" class="stab-btn" data-tab="loop">Loop/Pins</button>
+      <button type="button" class="stab-btn" data-tab="fx">4K/FX</button>
+    </nav>
+
+    <div class="sidebar-body">
+      <!-- TAB 1: PLAYLIST QUEUE WITH REAL THUMBNAILS -->
+      <div class="tab-pane active" id="pane-queue">
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>Playlist Queue</span>
+            <span id="queueBadge" style="color:var(--accent-cyan)">0 files</span>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn" id="btnAddMoreVideos">+ Add Videos</button>
+            <button type="button" class="mini-btn selected" id="btnAutoNext">Auto-Next: ON</button>
+            <button type="button" class="mini-btn" id="btnShuffleQueue">Shuffle: OFF</button>
+          </div>
+          <input type="search" class="drawer-input" id="queueSearchInput" placeholder="Filter videos in queue..." />
+          <div id="playlistBox" style="display:flex;flex-direction:column;gap:6px">
+            <div style="font-size:0.75rem;color:var(--text-muted)">Drop multiple videos to build a smart queue with real thumbnails.</div>
+          </div>
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>Smart Scene Chapters</span>
+            <span id="chapterCountBadge">Auto</span>
+          </div>
+          <div id="chaptersBox" class="chip-group">
+            <span style="font-size:0.75rem;color:var(--text-muted)">Load a video to generate instant scene jump chapters.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: HW/HW+ 200% AUDIO, LIP-SYNC & SUBTITLES -->
+      <div class="tab-pane" id="pane-audio">
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>Decoder &amp; 200% Volume Boost</span>
+            <span id="audioBoostBadge" style="color:var(--accent-cyan)">100%</span>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn selected" id="btnDecoderHW">HW (100%)</button>
+            <button type="button" class="mini-btn" id="btnDecoderSW">HW+ Boost (200%)</button>
+          </div>
+          <div class="slider-row">
+            <span>Volume</span>
+            <input type="range" id="boostSlider" min="0" max="200" step="5" value="100" />
+            <span id="boostSliderVal">100%</span>
+          </div>
+          <div class="slider-row">
+            <span>Audio Sync</span>
+            <input type="range" id="audioDelaySlider" min="-2" max="2" step="0.1" value="0" />
+            <span id="audioDelayVal">0.0s</span>
+          </div>
+          <div class="chip-group" id="eqPresets">
+            <button type="button" class="mini-btn selected" data-eq="flat">Flat</button>
+            <button type="button" class="mini-btn" data-eq="voice">Voice Clear</button>
+            <button type="button" class="mini-btn" data-eq="bass">Cinema Bass</button>
+            <button type="button" class="mini-btn" id="btnToggleVisualizer">Visualizer: OFF</button>
+          </div>
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>SRT / WebVTT Subtitles</span>
+            <span id="subBadge">None</span>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn" id="btnSubPickCard">+ Load .SRT/.VTT</button>
+            <button type="button" class="mini-btn" id="btnSubDelayMinus">-0.5s</button>
+            <button type="button" class="mini-btn" id="btnSubDelayPlus">+0.5s</button>
+            <button type="button" class="mini-btn" id="btnSubSize">Size: 18px</button>
+            <button type="button" class="mini-btn" id="btnSubColor">White</button>
+          </div>
+          <div class="cue-list" id="cueExplorerList"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: A-B LOOP & TIMESTAMP PINS -->
+      <div class="tab-pane" id="pane-loop">
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>A-B Segment Loop</span>
+            <span id="abBadge">OFF</span>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn" id="btnSetA">Set A</button>
+            <button type="button" class="mini-btn" id="btnSetB">Set B</button>
+            <button type="button" class="mini-btn" id="btnToggleLoop">Loop</button>
+            <button type="button" class="mini-btn" id="btnClearAB">Clear</button>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn" id="btnNudgeAMinus">A -0.1s</button>
+            <button type="button" class="mini-btn" id="btnNudgeAPlus">A +0.1s</button>
+            <button type="button" class="mini-btn" id="btnNudgeBMinus">B -0.1s</button>
+            <button type="button" class="mini-btn" id="btnNudgeBPlus">B +0.1s</button>
+          </div>
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>Timestamp Pins</span>
+            <button type="button" class="mini-btn" id="btnPinCard" style="min-height:25px;font-size:0.72rem">+ Pin Now</button>
+          </div>
+          <div id="bookmarksList" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: AUTO 4K HD ENHANCER, SPEED & PNG CAPTURE -->
+      <div class="tab-pane" id="pane-fx">
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>Auto 4K HD Quality Enhancer</span>
+            <span id="enhancerStatusBadge" style="color:var(--accent-cyan)">4K ACTIVE</span>
+          </div>
+          <div class="chip-group" id="enhancerModeChips">
+            <button type="button" class="mini-btn" data-hdmode="off">Off (Raw)</button>
+            <button type="button" class="mini-btn selected" data-hdmode="4k">Auto 4K HD</button>
+            <button type="button" class="mini-btn" data-hdmode="hdr">Ultra 4K HDR+</button>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn selected" id="btnAmbientGlowToggle">Ambient Cinema Glow: ON</button>
+            <button type="button" class="mini-btn" id="btnKeepControlsToggle">Keep Controls Visible: ON</button>
+          </div>
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>Playback Speed</span>
+            <span id="speedStatusText">1.00x</span>
+          </div>
+          <div class="chip-group" id="speedChips">
+            <button type="button" class="mini-btn" data-speed="0.5">0.5x</button>
+            <button type="button" class="mini-btn" data-speed="0.75">0.75x</button>
+            <button type="button" class="mini-btn selected" data-speed="1">1.0x</button>
+            <button type="button" class="mini-btn" data-speed="1.25">1.25x</button>
+            <button type="button" class="mini-btn" data-speed="1.5">1.5x</button>
+            <button type="button" class="mini-btn" data-speed="2">2.0x</button>
+            <button type="button" class="mini-btn" data-speed="3">3.0x</button>
+          </div>
+          <div class="slider-row">
+            <span>Fine Speed</span>
+            <input type="range" id="fineSpeedSlider" min="0.25" max="4" step="0.05" value="1" />
+            <span id="fineSpeedVal">1.00x</span>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn" id="btnFrameBack">-1 Frame</button>
+            <button type="button" class="mini-btn" id="btnFrameFwd">+1 Frame</button>
+            <button type="button" class="mini-btn" id="btnOledBlackout">Screen Off Audio</button>
+          </div>
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>Zoom, Brightness &amp; Filters</span>
+            <button type="button" class="mini-btn" id="btnResetFilters" style="min-height:25px;font-size:0.7rem">Reset</button>
+          </div>
+          <div class="chip-group" id="zoomPresetChips">
+            <button type="button" class="mini-btn selected" data-zoom="1">100%</button>
+            <button type="button" class="mini-btn" data-zoom="1.25">125%</button>
+            <button type="button" class="mini-btn" data-zoom="1.5">150%</button>
+            <button type="button" class="mini-btn" data-zoom="2">200%</button>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn" id="btnAutoBrightnessToggle">Auto Brightness: OFF</button>
+            <button type="button" class="mini-btn" id="btnMirrorVideo">Mirror Flip</button>
+          </div>
+          <div class="slider-row">
+            <span>Contrast</span>
+            <input type="range" id="filterContrast" min="60" max="160" value="110" />
+            <span id="valContrast">110%</span>
+          </div>
+          <div class="slider-row">
+            <span>Saturation</span>
+            <input type="range" id="filterSaturate" min="0" max="180" value="115" />
+            <span id="valSaturate">115%</span>
+          </div>
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-head">
+            <span>PNG Frame Captures</span>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;color:var(--text-secondary)">
+              <input type="checkbox" id="chkBurnSub" checked style="accent-color:var(--accent-cyan)" />
+              Burn CC
+            </label>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="mini-btn" id="btnCardCapture">Snap PNG</button>
+            <button type="button" class="mini-btn" id="btnBurstCapture">3-Frame Burst</button>
+            <button type="button" class="mini-btn" id="btnClearShots">Clear</button>
+          </div>
+          <div class="shots-strip" id="shotsStrip"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       COMPREHENSIVE SETTINGS & MX GESTURES MODAL (POINT #3)
+       ======================================================================== -->
+  <dialog id="settingsDialog">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="font-size:1.08rem">CineFlow Settings &amp; MX Gestures</h2>
+      <button type="button" class="mini-btn" id="btnCloseSettings">Done</button>
+    </div>
+
+    <div class="settings-scroll">
+      <div class="settings-group-title">4K Video Quality &amp; Display</div>
+      <div class="cf-card-row">
+        <span>Auto 4K HD Quality Enhancer</span>
+        <select id="optHdQualityMode" class="settings-select">
+          <option value="off">Off (Original Source)</option>
+          <option value="4k" selected>Auto 4K HD (Recommended)</option>
+          <option value="hdr">Ultra 4K HDR+ Vivid</option>
+        </select>
+      </div>
+      <label class="cf-card-row"><span>Keep Player Controls Always Visible</span><input type="checkbox" id="optKeepControlsVisible" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Ambient Cinema Backlight Glow</span><input type="checkbox" id="optAmbientGlow" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Auto-Enter Landscape Fullscreen on Play</span><input type="checkbox" id="optAutoFullscreen" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+
+      <div class="settings-group-title">Playback &amp; Audio Engine</div>
+      <div class="cf-card-row">
+        <span>Default Playback Speed</span>
+        <select id="optDefaultSpeed" class="settings-select">
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1.0x Normal</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+      <div class="cf-card-row">
+        <span>Double-Tap Skip Seconds</span>
+        <select id="optSkipSeconds" class="settings-select">
+          <option value="5">5 seconds</option>
+          <option value="10" selected>10 seconds</option>
+          <option value="15">15 seconds</option>
+          <option value="30">30 seconds</option>
+        </select>
+      </div>
+      <label class="cf-card-row"><span>Enable HW+ 200% Volume Boost by Default</span><input type="checkbox" id="optDefaultSwBoost" style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Auto-Play Next Video in Queue</span><input type="checkbox" id="optAutoNextSetting" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+
+      <div class="settings-group-title">MX Player Touch Gestures</div>
+      <label class="cf-card-row"><span>Left Vertical Swipe (Brightness + Auto)</span><input type="checkbox" id="optGestBrightness" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Right Vertical Swipe (Volume 0–200%)</span><input type="checkbox" id="optGestVolume" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Horizontal Swipe (Precision Seek)</span><input type="checkbox" id="optGestSeek" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Two-Finger Vertical Swipe (Speed 0.5x–4x)</span><input type="checkbox" id="optGestTwoFingerSpeed" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Two-Finger Pinch-to-Zoom &amp; Pan</span><input type="checkbox" id="optGestPinch" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Long-Press Hold for 2.0x Speed</span><input type="checkbox" id="optGestHold2x" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Subtitle Gestures (Swipe/Move/Resize)</span><input type="checkbox" id="optGestSubtitles" checked style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+      <label class="cf-card-row"><span>Kids Lock Mode (Touch FX + 4-Corner Unlock)</span><input type="checkbox" id="optKidsLock" style="width:18px;height:18px;accent-color:var(--accent-cyan)" /></label>
+
+      <div class="settings-group-title">Storage &amp; Shortcuts</div>
+      <div class="cf-card-row">
+        <span>Desktop Hotkeys</span>
+        <span style="display:flex;flex-wrap:wrap;gap:4px"><kbd>Space</kbd><kbd>J/L</kbd><kbd>A/B</kbd><kbd>S</kbd><kbd>F</kbd></span>
+      </div>
+      <button type="button" class="mini-btn" id="btnResetAllAppData" style="color:var(--danger);border-color:rgba(248,113,113,0.4);justify-content:center;margin-top:4px">Reset All Saved Settings &amp; History</button>
+    </div>
+  </dialog>
+
+  <dialog id="guideDialog" style="max-width:560px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="font-size:1.05rem">MX Player A to Z Gestures (1–18)</h2>
+      <button type="button" class="mini-btn" id="btnCloseGuide">Close</button>
+    </div>
+    <div style="max-height:65dvh;overflow-y:auto;display:grid;gap:8px;font-size:0.8rem;line-height:1.45;color:var(--text-secondary)">
+      <div class="cf-card"><strong style="color:var(--text-primary)">1–4. Screen Swipe Gestures</strong>
+        <span>• <b>Right Vertical Swipe:</b> Volume (0%–200% with HW+)<br/>• <b>Left Vertical Swipe:</b> Brightness (Swipe below 0% for Auto Brightness)<br/>• <b>Horizontal Swipe:</b> Seek Forward / Rewind<br/>• <b>Two-Finger Vertical Swipe:</b> Playback Speed (0.5x to 4.0x)</span>
+      </div>
+      <div class="cf-card"><strong style="color:var(--text-primary)">5–9. Tap &amp; Press Gestures</strong>
+        <span>• <b>Single Tap:</b> Toggle HUD Controls Visibility<br/>• <b>Double Tap Center:</b> Play / Pause<br/>• <b>Double Tap Right / Left:</b> Skip ±5s / 10s / 15s / 30s<br/>• <b>Long Press Hold:</b> Temporary 2.0x Speed while holding</span>
+      </div>
+      <div class="cf-card"><strong style="color:var(--text-primary)">10–12. Zoom &amp; Pan Gestures</strong>
+        <span>• <b>Pinch Out / Pinch In:</b> Zoom In / Out (100%–400%)<br/>• <b>Pan Drag:</b> Drag zoomed video smoothly</span>
+      </div>
+      <div class="cf-card"><strong style="color:var(--text-primary)">13–15. Subtitle Gestures</strong>
+        <span>• <b>Subtitle Horizontal Swipe:</b> Jump to Next / Previous subtitle line<br/>• <b>Subtitle Vertical Swipe:</b> Move subtitle up or down on screen<br/>• <b>Subtitle Pinch In/Out:</b> Resize subtitle text size</span>
+      </div>
+      <div class="cf-card"><strong style="color:var(--text-primary)">16–18. Lock &amp; Kids Lock</strong>
+        <span>• <b>Screen Lock:</b> Single tap lock icon<br/>• <b>Kids Lock + Touch FX:</b> Tap screen for colorful flowers/stars &amp; chimes<br/>• <b>4-Corner Clockwise Unlock:</b> Tap Top-Left &rarr; Top-Right &rarr; Bottom-Right &rarr; Bottom-Left</span>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- ========================================================================
+       COMPLETE CINEFLOW 4K + MX STUDIO ENGINE
+       ======================================================================== -->
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_RESUME = "cineflow_ultra_resume_";
+      const STORAGE_HISTORY = "cineflow_ultra_history_v1";
+      const STORAGE_PLAYLISTS = "cineflow_ultra_playlists_v1";
+      const STORAGE_PREFS = "cineflow_ultra_prefs_v2";
+
+      const state = {
+        library: [], // { id, file, url, name, size, thumb, resolution, durationSec, fav, hidden }
+        currentIndex: -1,
+        autoNext: true,
+        shuffle: false,
+        resumeEnabled: true,
+        privateSession: false,
+        videoKey: null,
+        videoBaseName: "frame",
+        subFileName: "",
+        subEnabled: true,
+        subOffsetSec: 0,
+        subFontPx: 18,
+        subBottomPct: 15,
+        subColorIdx: 0,
+        parsedCues: [],
+        loopA: null,
+        loopB: null,
+        loopActive: false,
+        bookmarks: [],
+        screenshots: [],
+        fitModes: ["contain", "cover", "fill", "none"],
+        fitIndex: 0,
+        mirrored: false,
+        nightMode: false,
+        autoBrightness: false,
+        brightness: 103,
+        contrast: 110,
+        saturate: 115,
+        hdMode: "4k", // 'off' | '4k' | 'hdr'
+        keepControlsVisible: true,
+        ambientGlow: true,
+        autoFullscreen: true,
+        volumePct: 100,
+        audioDelaySec: 0,
+        swAudioMode: false,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        locked: false,
+        kidsLocked: false,
+        cornerStep: 0,
+        visualizerOn: false,
+        watchSeconds: 0,
+        hudTimer: null,
+        prefs: {
+          hdMode: "4k",
+          keepControlsVisible: true,
+          ambientGlow: true,
+          autoFullscreen: true,
+          defaultSpeed: 1,
+          defaultSwBoost: false,
+          autoNext: true,
+          gestVolume: true,
+          gestBrightness: true,
+          gestSeek: true,
+          gestTwoFingerSpeed: true,
+          gestDoubleTap: true,
+          gestHold2x: true,
+          gestPinch: true,
+          gestSubtitles: true,
+          kidsLock: false,
+          skipSeconds: 10
+        }
+      };
+
+      const el = {
+        cinemaOverlay: document.getElementById("cinemaOverlay"),
+        studioSidebar: document.getElementById("studioSidebar"),
+        sidebarBackdrop: document.getElementById("sidebarBackdrop"),
+        ambientCanvas: document.getElementById("ambientCanvas"),
+        videoWrap: document.getElementById("videoWrap"),
+        video: document.getElementById("videoEl"),
+        dimmer: document.getElementById("brightnessDimmer"),
+        nightTint: document.getElementById("nightWarmTint"),
+        oledBlackout: document.getElementById("oledBlackout"),
+        visCanvas: document.getElementById("visualizerCanvas"),
+        gestureSurface: document.getElementById("gestureSurface"),
+        subBox: document.getElementById("mxSubtitleBox"),
+        brightnessHud: document.getElementById("brightnessHud"),
+        brightnessFill: document.getElementById("brightnessFill"),
+        brightnessVal: document.getElementById("brightnessVal"),
+        volumeHud: document.getElementById("volumeHud"),
+        volumeFill: document.getElementById("volumeFill"),
+        volumeVal: document.getElementById("volumeVal"),
+        hudVolIcon: document.getElementById("hudVolIcon"),
+        centerHud: document.getElementById("centerHud"),
+        centerHudMain: document.getElementById("centerHudMain"),
+        centerHudSub: document.getElementById("centerHudSub"),
+        rippleLeft: document.getElementById("rippleLeft"),
+        rippleRight: document.getElementById("rippleRight"),
+        rippleLeftText: document.getElementById("rippleLeftText"),
+        rippleRightText: document.getElementById("rippleRightText"),
+        kidsFxLayer: document.getElementById("kidsFxLayer"),
+        btnUnlockScreen: document.getElementById("btnUnlockScreen"),
+        stageTitle: document.getElementById("stageTitle"),
+        chip4kEnhancer: document.getElementById("chip4kEnhancer"),
+        chipZoomReset: document.getElementById("chipZoomReset"),
+        chipAudioDecoder: document.getElementById("chipAudioDecoder"),
+        chipSpeedQuick: document.getElementById("chipSpeedQuick"),
+        mediaInput: document.getElementById("mediaInput"),
+        subInput: document.getElementById("subInput"),
+        timelineBox: document.getElementById("timelineBox"),
+        timelineTrack: document.getElementById("timelineTrack"),
+        timelineBuffer: document.getElementById("timelineBuffer"),
+        timelineProgress: document.getElementById("timelineProgress"),
+        timelineThumb: document.getElementById("timelineThumb"),
+        timelineAbRange: document.getElementById("timelineAbRange"),
+        playIconUse: document.getElementById("playIconUse"),
+        volIconUse: document.getElementById("volIconUse"),
+        timeCurrent: document.getElementById("timeCurrent"),
+        timeDuration: document.getElementById("timeDuration"),
+        fitBadge: document.getElementById("fitBadge"),
+        btnToggleCC: document.getElementById("btnToggleCC"),
+        btnPiP: document.getElementById("btnPiP"),
+        miniPlayerBar: document.getElementById("miniPlayerBar"),
+        miniPlayerThumb: document.getElementById("miniPlayerThumb"),
+        miniPlayerTitle: document.getElementById("miniPlayerTitle"),
+        miniPlayerTime: document.getElementById("miniPlayerTime"),
+        miniPlayIcon: document.getElementById("miniPlayIcon"),
+        toastStack: document.getElementById("toastStack")
+      };
+
+      /* ----------------------------------------------------------------------
+         1. AUTO 4K ULTRA-HD QUALITY ENHANCER ENGINE (POINT #4)
+         ---------------------------------------------------------------------- */
+      function set4kEnhancerMode(mode, notify = false) {
+        state.hdMode = mode;
+        state.prefs.hdMode = mode;
+        savePrefs();
+
+        const badge = document.getElementById("enhancerStatusBadge");
+        const select = document.getElementById("optHdQualityMode");
+        if (select) select.value = mode;
+
+        document.querySelectorAll("#enhancerModeChips [data-hdmode]").forEach(b => {
+          b.classList.toggle("selected", b.dataset.hdmode === mode);
+        });
+
+        if (mode === "off") {
+          state.brightness = 100;
+          state.contrast = 100;
+          state.saturate = 100;
+          el.chip4kEnhancer.textContent = "4K OFF";
+          el.chip4kEnhancer.classList.remove("active");
+          badge.textContent = "RAW";
+        } else if (mode === "hdr") {
+          state.brightness = 105;
+          state.contrast = 118;
+          state.saturate = 124;
+          el.chip4kEnhancer.textContent = "4K HDR+";
+          el.chip4kEnhancer.classList.add("active");
+          badge.textContent = "4K HDR+";
+        } else {
+          // Balanced Auto 4K HD Clarity
+          state.brightness = 103;
+          state.contrast = 111;
+          state.saturate = 115;
+          el.chip4kEnhancer.textContent = "4K HD";
+          el.chip4kEnhancer.classList.add("active");
+          badge.textContent = "4K ACTIVE";
+        }
+
+        document.getElementById("filterContrast").value = String(state.contrast);
+        document.getElementById("filterSaturate").value = String(state.saturate);
+        document.getElementById("valContrast").textContent = `${state.contrast}%`;
+        document.getElementById("valSaturate").textContent = `${state.saturate}%`;
+        applyVideoVisualFilters();
+
+        if (notify) {
+          const names = { off: "4K Enhancer OFF", "4k": "Auto 4K HD Clarity ON", hdr: "Ultra 4K HDR+ Vivid ON" };
+          showToast(names[mode] || "4K HD Updated");
+        }
+      }
+
+      function applyVideoVisualFilters() {
+        const overBright = state.brightness > 100 ? state.brightness : 100;
+        const sharpFilter = state.hdMode !== "off" ? " url(#cineflow-4k-sharpen)" : "";
+        el.video.style.filter = `brightness(${overBright}%) contrast(${state.contrast}%) saturate(${state.saturate}%)${sharpFilter}`;
+      }
+
+      /* ----------------------------------------------------------------------
+         2. AMBIENT CINEMA BACKLIGHT GLOW LOOP
+         ---------------------------------------------------------------------- */
+      function startAmbientGlowLoop() {
+        const ctx = el.ambientCanvas.getContext("2d");
+        function tick() {
+          if (state.ambientGlow && el.cinemaOverlay.classList.contains("open") && !el.video.paused && el.video.videoWidth) {
+            try {
+              ctx.drawImage(el.video, 0, 0, 64, 36);
+            } catch (_) {}
+          }
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      /* ----------------------------------------------------------------------
+         3. GLOBAL MX STUDIO DRAWER & SETTINGS CONTROLLERS
+         ---------------------------------------------------------------------- */
+      function openStudioDrawer(tabName = null) {
+        el.studioSidebar.classList.add("open");
+        el.sidebarBackdrop.classList.add("open");
+        if (tabName) {
+          document.querySelectorAll(".stab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+          document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `pane-${tabName}`));
+        }
+      }
+
+      function closeStudioDrawer() {
+        el.studioSidebar.classList.remove("open");
+        el.sidebarBackdrop.classList.remove("open");
+      }
+
+      function openGesturesDialog() {
+        document.getElementById("settingsDialog").showModal();
+      }
+
+      /* ----------------------------------------------------------------------
+         4. UTILITIES & PREFERENCES
+         ---------------------------------------------------------------------- */
+      function formatTime(sec, includeMs = false) {
+        if (!Number.isFinite(sec) || sec < 0) return includeMs ? "00:00.0" : "00:00";
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = Math.floor(sec % 60);
+        const tenth = Math.floor((sec % 1) * 10);
+        const base = h > 0
+          ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+          : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        return includeMs ? `${base}.${tenth}` : base;
+      }
+
+      function showToast(msg) {
+        const div = document.createElement("div");
+        div.className = "toast";
+        div.textContent = msg;
+        el.toastStack.appendChild(div);
+        setTimeout(() => {
+          div.style.opacity = "0";
+          div.style.transition = "opacity 0.2s ease";
+          setTimeout(() => div.remove(), 220);
+        }, 2300);
+      }
+
+      function showCenterHud(mainText, subText = "", autoHideMs = 700) {
+        el.centerHudMain.textContent = mainText;
+        el.centerHudSub.textContent = subText;
+        el.centerHud.classList.add("visible");
+        clearTimeout(el.centerHud._t);
+        if (autoHideMs > 0) {
+          el.centerHud._t = setTimeout(() => el.centerHud.classList.remove("visible"), autoHideMs);
+        }
+      }
+
+      function hideCenterHud() {
+        clearTimeout(el.centerHud._t);
+        el.centerHud.classList.remove("visible");
+      }
+
+      function loadPrefs() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_PREFS));
+          if (saved && typeof saved === "object") Object.assign(state.prefs, saved);
+        } catch (_) {}
+
+        state.keepControlsVisible = state.prefs.keepControlsVisible !== false;
+        state.ambientGlow = state.prefs.ambientGlow !== false;
+        state.autoFullscreen = state.prefs.autoFullscreen !== false;
+        state.autoNext = state.prefs.autoNext !== false;
+
+        document.getElementById("optHdQualityMode").value = state.prefs.hdMode || "4k";
+        document.getElementById("optKeepControlsVisible").checked = state.keepControlsVisible;
+        document.getElementById("optAmbientGlow").checked = state.ambientGlow;
+        document.getElementById("optAutoFullscreen").checked = state.autoFullscreen;
+        document.getElementById("optDefaultSpeed").value = String(state.prefs.defaultSpeed || 1);
+        document.getElementById("optDefaultSwBoost").checked = !!state.prefs.defaultSwBoost;
+        document.getElementById("optAutoNextSetting").checked = state.autoNext;
+
+        document.getElementById("optGestVolume").checked = state.prefs.gestVolume;
+        document.getElementById("optGestBrightness").checked = state.prefs.gestBrightness;
+        document.getElementById("optGestSeek").checked = state.prefs.gestSeek;
+        document.getElementById("optGestTwoFingerSpeed").checked = state.prefs.gestTwoFingerSpeed;
+        document.getElementById("optGestHold2x").checked = state.prefs.gestHold2x;
+        document.getElementById("optGestPinch").checked = state.prefs.gestPinch;
+        document.getElementById("optGestSubtitles").checked = state.prefs.gestSubtitles;
+        document.getElementById("optKidsLock").checked = state.prefs.kidsLock;
+        document.getElementById("optSkipSeconds").value = String(state.prefs.skipSeconds);
+
+        el.rippleLeftText.textContent = `-${state.prefs.skipSeconds}s`;
+        el.rippleRightText.textContent = `+${state.prefs.skipSeconds}s`;
+        el.ambientCanvas.classList.toggle("disabled", !state.ambientGlow);
+        document.getElementById("btnAmbientGlowToggle").textContent = `Ambient Cinema Glow: ${state.ambientGlow ? "ON" : "OFF"}`;
+        document.getElementById("btnAmbientGlowToggle").classList.toggle("selected", state.ambientGlow);
+        document.getElementById("btnKeepControlsToggle").textContent = `Keep Controls Visible: ${state.keepControlsVisible ? "ON" : "OFF"}`;
+        document.getElementById("btnKeepControlsToggle").classList.toggle("selected", state.keepControlsVisible);
+
+        set4kEnhancerMode(state.prefs.hdMode || "4k", false);
+      }
+
+      function savePrefs() {
+        try { localStorage.setItem(STORAGE_PREFS, JSON.stringify(state.prefs)); } catch (_) {}
+      }
+
+      /* ----------------------------------------------------------------------
+         5. CINEFLOW NAVIGATION & INSTANT 4K TEST CLIP
+         ---------------------------------------------------------------------- */
+      function switchMainTab(tabName) {
+        document.querySelectorAll(".nav-tab-btn").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.nav === tabName);
+        });
+        document.querySelectorAll(".app-view").forEach(v => {
+          v.classList.toggle("active", v.id === `view-${tabName}`);
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      async function generateAndPlayTestClip() {
+        showToast("Generating 4K HD demo clip + SRT...");
+        const canvas = document.createElement("canvas");
+        canvas.width = 1280;
+        canvas.height = 720;
+        const ctx = canvas.getContext("2d");
+
+        const stream = canvas.captureStream(30);
+        const recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+        const chunks = [];
+        recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+
+        const vttDemo = [
+          "WEBVTT\n",
+          "00:00:00.200 --> 00:00:03.000\nAuto 4K HD Clarity Enhancer Active!",
+          "00:00:03.100 --> 00:00:06.000\nControls stay visible • Tap screen once to toggle HUD",
+          "00:00:06.100 --> 00:00:09.000\nSwipe Left: Brightness • Right: 200% Volume • Pinch: Zoom"
+        ].join("\n\n");
+
+        recorder.onstop = async () => {
+          const blob = new Blob(chunks, { type: "video/webm" });
+          const demoFile = new File([blob], "CineFlow_4K_HDR_Demo.webm", { type: "video/webm" });
+          const subFile = new File([vttDemo], "Demo_4K_Subtitles.vtt", { type: "text/vtt" });
+          addFilesToLibrary([demoFile], true);
+          await loadSubtitleFile(subFile);
+        };
+
+        recorder.start();
+        let frame = 0;
+        const totalFrames = 110;
+        const timer = setInterval(() => {
+          const t = frame / 30;
+          const grad = ctx.createLinearGradient(0, 0, 1280, 720);
+          grad.addColorStop(0, "#090d1f");
+          grad.addColorStop(0.5, "#1e1b4b");
+          grad.addColorStop(1, "#0c4a6e");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 1280, 720);
+
+          const cx = 640 + Math.cos(t * 2.5) * 320;
+          const cy = 360 + Math.sin(t * 3.2) * 140;
+          const orb = ctx.createRadialGradient(cx, cy, 12, cx, cy, 160);
+          orb.addColorStop(0, "rgba(56, 189, 248, 0.95)");
+          orb.addColorStop(1, "rgba(99, 102, 241, 0)");
+          ctx.fillStyle = orb;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 160, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 46px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("CineFlow 4K Ultra-HD Cinema", 640, 340);
+          ctx.font = "600 26px monospace";
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillText(`Frame ${frame + 1} • Auto 4K Sharpening + Persistent HUD`, 640, 398);
+
+          frame++;
+          if (frame >= totalFrames) {
+            clearInterval(timer);
+            recorder.stop();
+          }
+        }, 24);
+      }
+
+      /* ----------------------------------------------------------------------
+         6. HW / HW+ 200% VOLUME BOOSTER, LIP-SYNC & AUDIO EXTRACTOR
+         ---------------------------------------------------------------------- */
+      const audioEngine = { ctx: null, gainNode: null, delayNode: null, bass: null, mid: null, treble: null, analyser: null, connected: false };
+
+      function enableSwAudioEngine() {
+        state.swAudioMode = true;
+        document.getElementById("btnDecoderSW").classList.add("selected");
+        document.getElementById("btnDecoderHW").classList.remove("selected");
+        el.chipAudioDecoder.textContent = "HW+";
+        el.chipAudioDecoder.classList.add("active");
+
+        if (audioEngine.connected) {
+          if (audioEngine.ctx && audioEngine.ctx.state === "suspended") audioEngine.ctx.resume().catch(() => {});
+          return true;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaElementSource(el.video);
+          const delayNode = ctx.createDelay(3.0);
+          delayNode.delayTime.value = Math.max(0, state.audioDelaySec);
+
+          const bass = ctx.createBiquadFilter(); bass.type = "lowshelf"; bass.frequency.value = 180;
+          const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1600;
+          const treble = ctx.createBiquadFilter(); treble.type = "highshelf"; treble.frequency.value = 4500;
+          const gain = ctx.createGain(); gain.gain.value = state.volumePct / 100;
+          const analyser = ctx.createAnalyser(); analyser.fftSize = 128;
+
+          source.connect(delayNode);
+          delayNode.connect(bass);
+          bass.connect(mid);
+          mid.connect(treble);
+          treble.connect(gain);
+          gain.connect(analyser);
+          analyser.connect(ctx.destination);
+          Object.assign(audioEngine, { ctx, delayNode, gainNode: gain, bass, mid, treble, analyser, connected: true });
+          return true;
+        } catch (_) { return false; }
+      }
+
+      function enableHwDirectAudio() {
+        state.swAudioMode = false;
+        document.getElementById("btnDecoderHW").classList.add("selected");
+        document.getElementById("btnDecoderSW").classList.remove("selected");
+        el.chipAudioDecoder.textContent = "HW";
+        el.chipAudioDecoder.classList.remove("active");
+        if (audioEngine.connected && audioEngine.gainNode) {
+          audioEngine.gainNode.gain.setTargetAtTime(1.0, audioEngine.ctx.currentTime, 0.015);
+        }
+        setVolumePercent(Math.min(100, state.volumePct), false);
+        showToast("HW Decoder (100% Max)");
+      }
+
+      function setVolumePercent(pct, showHud = false) {
+        const clamped = Math.round(Math.min(200, Math.max(0, pct)));
+        if (clamped > 100 && !state.swAudioMode) enableSwAudioEngine();
+
+        state.volumePct = clamped;
+        if (audioEngine.connected && audioEngine.gainNode && state.swAudioMode) {
+          el.video.volume = 1;
+          el.video.muted = clamped === 0;
+          audioEngine.gainNode.gain.setTargetAtTime(clamped / 100, audioEngine.ctx.currentTime, 0.015);
+        } else {
+          el.video.volume = Math.min(1, clamped / 100);
+          el.video.muted = clamped === 0;
+        }
+
+        document.getElementById("boostSlider").value = String(clamped);
+        document.getElementById("boostSliderVal").textContent = `${clamped}%`;
+        document.getElementById("audioBoostBadge").textContent = `${clamped}%`;
+
+        const iconRef = clamped === 0 ? "#i-mute" : "#i-vol";
+        el.volIconUse.setAttribute("href", iconRef);
+        el.hudVolIcon.setAttribute("href", iconRef);
+
+        if (showHud) {
+          const step30 = Math.round((clamped / 200) * 30);
+          el.volumeVal.textContent = `${step30} (${clamped}%)`;
+          el.volumeFill.style.height = `${(clamped / 200) * 100}%`;
+          el.volumeFill.classList.toggle("boosted", clamped > 100);
+          el.volumeHud.classList.add("visible");
+          clearTimeout(el.volumeHud._t);
+          el.volumeHud._t = setTimeout(() => el.volumeHud.classList.remove("visible"), 820);
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         7. BRIGHTNESS, ZOOM/PAN, SPEED & SUBTITLE GESTURES
+         ---------------------------------------------------------------------- */
+      function setBrightnessPercent(pct, showHud = false) {
+        if (pct < 18) {
+          state.autoBrightness = true;
+          state.brightness = 103;
+          el.dimmer.style.opacity = "0";
+          applyVideoVisualFilters();
+          document.getElementById("btnAutoBrightnessToggle").textContent = "Auto Brightness: ON";
+          document.getElementById("btnAutoBrightnessToggle").classList.add("selected");
+          if (showHud) {
+            el.brightnessVal.textContent = "AUTO";
+            el.brightnessFill.style.height = "100%";
+            el.brightnessFill.classList.add("auto-b");
+            el.brightnessHud.classList.add("visible");
+            clearTimeout(el.brightnessHud._t);
+            el.brightnessHud._t = setTimeout(() => el.brightnessHud.classList.remove("visible"), 850);
+          }
+          return;
+        }
+
+        state.autoBrightness = false;
+        document.getElementById("btnAutoBrightnessToggle").textContent = "Auto Brightness: OFF";
+        document.getElementById("btnAutoBrightnessToggle").classList.remove("selected");
+
+        const clamped = Math.round(Math.min(150, Math.max(20, pct)));
+        state.brightness = clamped;
+        el.dimmer.style.opacity = clamped < 100 ? String(((100 - clamped) / 100) * 0.85) : "0";
+        applyVideoVisualFilters();
+
+        if (showHud) {
+          const lvl15 = Math.round(((clamped - 20) / 130) * 15);
+          el.brightnessVal.textContent = `${lvl15} (${clamped}%)`;
+          el.brightnessFill.style.height = `${((clamped - 20) / 130) * 100}%`;
+          el.brightnessFill.classList.remove("auto-b");
+          el.brightnessHud.classList.add("visible");
+          clearTimeout(el.brightnessHud._t);
+          el.brightnessHud._t = setTimeout(() => el.brightnessHud.classList.remove("visible"), 820);
+        }
+      }
+
+      function applyVideoTransform() {
+        const rect = el.cinemaOverlay.getBoundingClientRect();
+        const maxPanX = Math.max(0, ((state.zoom - 1) * rect.width) / 2);
+        const maxPanY = Math.max(0, ((state.zoom - 1) * rect.height) / 2);
+        state.panX = Math.min(maxPanX, Math.max(-maxPanX, state.panX));
+        state.panY = Math.min(maxPanY, Math.max(-maxPanY, state.panY));
+
+        const scaleX = state.mirrored ? -state.zoom : state.zoom;
+        el.videoWrap.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${scaleX}, ${state.zoom})`;
+
+        if (state.zoom > 1.02) {
+          el.chipZoomReset.style.display = "inline-flex";
+          el.chipZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+        } else {
+          el.chipZoomReset.style.display = "none";
+        }
+        document.querySelectorAll("#zoomPresetChips [data-zoom]").forEach(btn => {
+          btn.classList.toggle("selected", Math.abs(Number(btn.dataset.zoom) - state.zoom) < 0.05);
+        });
+      }
+
+      function setPlaybackSpeed(rate) {
+        const clamped = Number(Math.min(4.0, Math.max(0.25, rate)).toFixed(2));
+        el.video.playbackRate = clamped;
+        el.chipSpeedQuick.textContent = `${clamped}x`;
+        document.getElementById("speedStatusText").textContent = `${clamped.toFixed(2)}x`;
+        document.getElementById("fineSpeedSlider").value = String(clamped);
+        document.getElementById("fineSpeedVal").textContent = `${clamped.toFixed(2)}x`;
+        document.querySelectorAll("#speedChips [data-speed]").forEach(btn => {
+          btn.classList.toggle("selected", Number(btn.dataset.speed) === clamped);
+        });
+        showCenterHud(`Speed ${clamped}x`, "", 550);
+      }
+
+      function initSubtitleGestures() {
+        const sg = { mode: null, startX: 0, startY: 0, startBottom: 15, startDist: 0, startFont: 18 };
+        const pts = new Map();
+
+        el.subBox.addEventListener("pointerdown", e => {
+          if (!state.prefs.gestSubtitles || state.locked || state.kidsLocked) return;
+          e.stopPropagation();
+          pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          el.subBox.setPointerCapture(e.pointerId);
+          el.subBox.classList.add("sub-active-gesture");
+
+          if (pts.size === 2) {
+            sg.mode = "pinch";
+            const [a, b] = Array.from(pts.values());
+            sg.startDist = Math.max(10, Math.hypot(b.x - a.x, b.y - a.y));
+            sg.startFont = state.subFontPx;
+          } else {
+            sg.mode = null;
+            sg.startX = e.clientX;
+            sg.startY = e.clientY;
+            sg.startBottom = state.subBottomPct;
+          }
+        });
+
+        el.subBox.addEventListener("pointermove", e => {
+          if (!pts.has(e.pointerId)) return;
+          e.stopPropagation();
+          pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          if (sg.mode === "pinch" && pts.size === 2) {
+            const [a, b] = Array.from(pts.values());
+            const dist = Math.hypot(b.x - a.x, b.y - a.y);
+            state.subFontPx = Math.round(Math.min(38, Math.max(12, sg.startFont * (dist / sg.startDist))));
+            document.documentElement.style.setProperty("--sub-size", `${state.subFontPx}px`);
+            showCenterHud(`Subtitle Size ${state.subFontPx}px`, "Pinch Resize", 500);
+            return;
+          }
+
+          if (pts.size !== 1) return;
+          const dx = e.clientX - sg.startX;
+          const dy = e.clientY - sg.startY;
+          if (sg.mode === null && (Math.abs(dx) > 12 || Math.abs(dy) > 12)) {
+            sg.mode = Math.abs(dx) > Math.abs(dy) ? "sub-horiz" : "sub-vert";
+          }
+
+          if (sg.mode === "sub-vert") {
+            const stageH = el.cinemaOverlay.getBoundingClientRect().height || 400;
+            const deltaPct = (-dy / stageH) * 100;
+            state.subBottomPct = Math.round(Math.min(78, Math.max(8, sg.startBottom + deltaPct)));
+            document.documentElement.style.setProperty("--sub-bottom-pct", `${state.subBottomPct}%`);
+            showCenterHud(`Subtitle Position ${state.subBottomPct}%`, "Vertical Move", 500);
+          }
+        });
+
+        function endSubGesture(e) {
+          if (!pts.has(e.pointerId)) return;
+          e.stopPropagation();
+          const dx = e.clientX - sg.startX;
+          pts.delete(e.pointerId);
+          el.subBox.classList.remove("sub-active-gesture");
+
+          if (sg.mode === "sub-horiz" && state.parsedCues.length > 0) {
+            const cur = el.video.currentTime - state.subOffsetSec;
+            if (dx > 20) {
+              const nextCue = state.parsedCues.find(c => c.start > cur + 0.15);
+              if (nextCue) {
+                el.video.currentTime = Math.max(0, nextCue.start + state.subOffsetSec);
+                showCenterHud("Next Subtitle", formatTime(el.video.currentTime), 600);
+              }
+            } else if (dx < -20) {
+              const prevCues = state.parsedCues.filter(c => c.start < cur - 0.35);
+              const prevCue = prevCues[prevCues.length - 1];
+              if (prevCue) {
+                el.video.currentTime = Math.max(0, prevCue.start + state.subOffsetSec);
+                showCenterHud("Previous Subtitle", formatTime(el.video.currentTime), 600);
+              }
+            }
+          }
+          if (pts.size === 0) sg.mode = null;
+        }
+
+        el.subBox.addEventListener("pointerup", endSubGesture);
+        el.subBox.addEventListener("pointercancel", endSubGesture);
+      }
+
+      /* ----------------------------------------------------------------------
+         8. KIDS LOCK FX, 4-CORNER UNLOCK & SCREEN GESTURES (BUG #1 FIXED!)
+         ---------------------------------------------------------------------- */
+      const kidsEmojis = ["🌸", "⭐", "🦋", "🎈", "✨", "🌈", "🎵", "🦄", "🍀", "💫"];
+      const kidsNotes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+      function triggerKidsTouchFx(x, y) {
+        const span = document.createElement("span");
+        span.className = "kids-burst";
+        span.textContent = kidsEmojis[Math.floor(Math.random() * kidsEmojis.length)];
+        span.style.left = `${x}px`;
+        span.style.top = `${y}px`;
+        el.kidsFxLayer.appendChild(span);
+        setTimeout(() => span.remove(), 880);
+
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = audioEngine.ctx || new AudioCtx();
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = kidsNotes[Math.floor(Math.random() * kidsNotes.length)];
+          g.gain.setValueAtTime(0.08, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.26);
+        } catch (_) {}
+      }
+
+      function checkFourCornerClockwiseTap(x, y) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const marginX = Math.max(85, w * 0.22);
+        const marginY = Math.max(85, h * 0.22);
+
+        let corner = 0;
+        if (x < marginX && y < marginY) corner = 1;
+        else if (x > w - marginX && y < marginY) corner = 2;
+        else if (x > w - marginX && y > h - marginY) corner = 3;
+        else if (x < marginX && y > h - marginY) corner = 4;
+
+        if (corner === state.cornerStep + 1) {
+          state.cornerStep = corner;
+          document.getElementById(`cornerDot${corner}`).classList.add("hit");
+          if (state.cornerStep === 4) {
+            state.kidsLocked = false;
+            state.locked = false;
+            state.cornerStep = 0;
+            el.cinemaOverlay.classList.remove("is-kids-locked", "is-locked");
+            [1, 2, 3, 4].forEach(n => document.getElementById(`cornerDot${n}`).classList.remove("hit"));
+            wakeHud();
+            showToast("Kids Lock Unlocked!");
+          }
+        } else if (corner === 1) {
+          state.cornerStep = 1;
+          [1, 2, 3, 4].forEach(n => document.getElementById(`cornerDot${n}`).classList.toggle("hit", n === 1));
+        } else {
+          state.cornerStep = 0;
+          [1, 2, 3, 4].forEach(n => document.getElementById(`cornerDot${n}`).classList.remove("hit"));
+        }
+      }
+
+      function initMxScreenGestures() {
+        const g = {
+          mode: null, startX: 0, startY: 0, startVal: 0, seekTarget: 0, holdTimer: null, prevSpeed: 1,
+          tapTimer: null, lastTapTime: 0, lastTapX: 0, pinchDist: 0, pinchZoom: 1, pinchPanX: 0, pinchPanY: 0, twoFingerMidY: 0
+        };
+
+        const touches = new Map();
+        const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+        el.gestureSurface.addEventListener("pointerdown", e => {
+          if (state.kidsLocked) {
+            triggerKidsTouchFx(e.clientX, e.clientY);
+            checkFourCornerClockwiseTap(e.clientX, e.clientY);
+            return;
+          }
+          if (state.locked) {
+            el.btnUnlockScreen.style.transform = "scale(1.07)";
+            setTimeout(() => { el.btnUnlockScreen.style.transform = ""; }, 180);
+            return;
+          }
+
+          touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          el.gestureSurface.setPointerCapture(e.pointerId);
+
+          if (touches.size === 2) {
+            clearTimeout(g.holdTimer);
+            g.mode = "two-finger-pending";
+            const [p1, p2] = Array.from(touches.values());
+            g.pinchDist = Math.max(10, dist(p1, p2));
+            g.pinchZoom = state.zoom;
+            g.pinchPanX = state.panX;
+            g.pinchPanY = state.panY;
+            g.twoFingerMidY = (p1.y + p2.y) / 2;
+            g.startVal = el.video.playbackRate;
+            return;
+          }
+
+          if (touches.size > 1) return;
+          g.mode = null;
+          g.startX = e.clientX;
+          g.startY = e.clientY;
+
+          if (state.prefs.gestHold2x && el.video.src && !el.video.paused) {
+            clearTimeout(g.holdTimer);
+            g.holdTimer = setTimeout(() => {
+              if (g.mode === null && touches.size === 1) {
+                g.mode = "hold2x";
+                g.prevSpeed = el.video.playbackRate;
+                el.video.playbackRate = 2.0;
+                showCenterHud("2.0x Speed", "Hold active", 0);
+              }
+            }, 380);
+          }
+        });
+
+        el.gestureSurface.addEventListener("pointermove", e => {
+          if (state.locked || state.kidsLocked || !touches.has(e.pointerId)) return;
+          touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          if (touches.size === 2 && (g.mode === "two-finger-pending" || g.mode === "pinch" || g.mode === "two-finger-speed")) {
+            const [p1, p2] = Array.from(touches.values());
+            const curDist = dist(p1, p2);
+            const curMidY = (p1.y + p2.y) / 2;
+            const distDelta = Math.abs(curDist - g.pinchDist);
+            const yDelta = curMidY - g.twoFingerMidY;
+
+            if (g.mode === "two-finger-pending") {
+              if (distDelta > 18 && state.prefs.gestPinch) g.mode = "pinch";
+              else if (Math.abs(yDelta) > 18 && state.prefs.gestTwoFingerSpeed) g.mode = "two-finger-speed";
+            }
+
+            if (g.mode === "pinch") {
+              state.zoom = Math.min(4, Math.max(1, g.pinchZoom * (curDist / g.pinchDist)));
+              if (state.zoom <= 1.03) { state.zoom = 1; state.panX = 0; state.panY = 0; }
+              applyVideoTransform();
+              showCenterHud(`${Math.round(state.zoom * 100)}%`, "Pinch Zoom", 550);
+            } else if (g.mode === "two-finger-speed") {
+              const rectH = el.cinemaOverlay.getBoundingClientRect().height || 400;
+              const speedDelta = (-yDelta / (rectH * 0.45)) * 2.5;
+              const stepped = Math.round((g.startVal + speedDelta) * 4) / 4;
+              setPlaybackSpeed(stepped);
+            }
+            return;
+          }
+
+          if (touches.size !== 1 || g.mode === "hold2x") return;
+          const dx = e.clientX - g.startX;
+          const dy = e.clientY - g.startY;
+          const rect = el.cinemaOverlay.getBoundingClientRect();
+
+          if (g.mode === null && (Math.abs(dx) > 14 || Math.abs(dy) > 14)) {
+            clearTimeout(g.holdTimer);
+            if (state.zoom > 1.05) {
+              g.mode = "pan";
+              g.pinchPanX = state.panX;
+              g.pinchPanY = state.panY;
+            } else if (Math.abs(dx) > Math.abs(dy) && state.prefs.gestSeek && el.video.duration) {
+              g.mode = "seek";
+              g.startVal = el.video.currentTime;
+            } else if (Math.abs(dy) >= Math.abs(dx)) {
+              const isLeft = g.startX < rect.width * 0.5;
+              if (isLeft && state.prefs.gestBrightness) { g.mode = "brightness"; g.startVal = state.brightness; }
+              else if (!isLeft && state.prefs.gestVolume) { g.mode = "volume"; g.startVal = state.volumePct; }
+            }
+          }
+
+          if (g.mode === "pan") {
+            state.panX = g.pinchPanX + dx;
+            state.panY = g.pinchPanY + dy;
+            applyVideoTransform();
+          } else if (g.mode === "brightness") {
+            setBrightnessPercent(g.startVal + (-dy / (rect.height * 0.58)) * 140, true);
+          } else if (g.mode === "volume") {
+            setVolumePercent(g.startVal + (-dy / (rect.height * 0.58)) * 200, true);
+          } else if (g.mode === "seek") {
+            const span = Math.min(90, Math.max(15, el.video.duration * 0.45));
+            const deltaSec = (dx / rect.width) * span;
+            g.seekTarget = Math.min(el.video.duration, Math.max(0, g.startVal + deltaSec));
+            const sign = deltaSec >= 0 ? "+" : "-";
+            showCenterHud(formatTime(g.seekTarget), `[${sign}${formatTime(Math.abs(deltaSec))}]`, 0);
+          }
+        });
+
+        function onPointerEnd(e) {
+          touches.delete(e.pointerId);
+          clearTimeout(g.holdTimer);
+
+          if (g.mode === "hold2x") {
+            el.video.playbackRate = g.prevSpeed;
+            hideCenterHud();
+            g.mode = null;
+            return;
+          }
+          if (g.mode === "seek") {
+            el.video.currentTime = g.seekTarget;
+            hideCenterHud();
+            g.mode = null;
+            return;
+          }
+
+          if (g.mode === null && touches.size === 0 && !state.locked && !state.kidsLocked) {
+            const now = Date.now();
+            const relX = e.clientX / window.innerWidth;
+            const isDouble = state.prefs.gestDoubleTap && (now - g.lastTapTime < 265) && Math.abs(e.clientX - g.lastTapX) < 75;
+
+            if (isDouble) {
+              clearTimeout(g.tapTimer);
+              g.lastTapTime = 0;
+              const skip = Number(state.prefs.skipSeconds) || 10;
+
+              if (relX < 0.34) {
+                seekBy(-skip);
+                el.rippleLeftText.textContent = `-${skip}s`;
+                el.rippleLeft.classList.add("show");
+                clearTimeout(el.rippleLeft._t);
+                el.rippleLeft._t = setTimeout(() => el.rippleLeft.classList.remove("show"), 400);
+              } else if (relX > 0.66) {
+                seekBy(skip);
+                el.rippleRightText.textContent = `+${skip}s`;
+                el.rippleRight.classList.add("show");
+                clearTimeout(el.rippleRight._t);
+                el.rippleRight._t = setTimeout(() => el.rippleRight.classList.remove("show"), 400);
+              } else {
+                togglePlayPause();
+              }
+            } else {
+              g.lastTapTime = now;
+              g.lastTapX = e.clientX;
+              // Single tap manually toggles HUD visibility cleanly
+              g.tapTimer = setTimeout(() => {
+                if (el.cinemaOverlay.classList.contains("hud-hidden")) {
+                  el.cinemaOverlay.classList.remove("hud-hidden");
+                } else {
+                  el.cinemaOverlay.classList.add("hud-hidden");
+                }
+              }, 270);
+            }
+          }
+          if (touches.size === 0) g.mode = null;
+        }
+
+        el.gestureSurface.addEventListener("pointerup", onPointerEnd);
+        el.gestureSurface.addEventListener("pointercancel", onPointerEnd);
+      }
+
+      /* ----------------------------------------------------------------------
+         9. REAL MOVIE POSTER & THUMBNAIL EXTRACTION ENGINE (POINTS #5 & #6)
+         ---------------------------------------------------------------------- */
+      function formatResolutionTag(w, h) {
+        if (!w || !h) return "HD";
+        const maxSide = Math.max(w, h);
+        if (maxSide >= 3800) return "4K UHD";
+        if (maxSide >= 2500) return "2K QHD";
+        if (maxSide >= 1900) return "1080p FHD";
+        if (maxSide >= 1200) return "720p HD";
+        return `${h}p`;
+      }
+
+      function generateRealMoviePoster(item) {
+        const tempVid = document.createElement("video");
+        tempVid.preload = "auto";
+        tempVid.muted = true;
+        tempVid.playsInline = true;
+        tempVid.src = item.url;
+
+        let attempts = 0;
+        const seekFractions = [0.14, 0.28, 0.45, 0.05];
+
+        tempVid.addEventListener("loadedmetadata", () => {
+          item.durationSec = tempVid.duration || 0;
+          item.resolution = formatResolutionTag(tempVid.videoWidth, tempVid.videoHeight);
+          tempVid.currentTime = Math.max(0.5, (tempVid.duration || 1) * seekFractions[0]);
+        });
+
+        tempVid.addEventListener("seeked", () => {
+          try {
+            const w = 480;
+            const h = 270;
+            const c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(tempVid, 0, 0, w, h);
+
+            // Check average luminance so we skip pure black intro frames!
+            const pixels = ctx.getImageData(w * 0.25, h * 0.25, w * 0.5, h * 0.5).data;
+            let lumSum = 0;
+            for (let i = 0; i < pixels.length; i += 16) {
+              lumSum += pixels[i] + pixels[i + 1] + pixels[i + 2];
+            }
+            const avgLum = lumSum / (pixels.length / 16);
+
+            if (avgLum < 22 && attempts < seekFractions.length - 1) {
+              attempts++;
+              tempVid.currentTime = Math.max(0.5, (tempVid.duration || 1) * seekFractions[attempts]);
+              return;
+            }
+
+            item.thumb = c.toDataURL("image/jpeg", 0.85);
+            renderLibraryAndQueue();
+            updateContinueCard();
+            if (state.library[state.currentIndex] === item) {
+              el.miniPlayerThumb.src = item.thumb;
+              el.miniPlayerThumb.style.display = "block";
+            }
+          } catch (_) {}
+          tempVid.removeAttribute("src");
+          tempVid.load();
+        });
+      }
+
+      function addFilesToLibrary(files, autoPlay = true) {
+        const wasEmpty = state.library.length === 0;
+        for (const file of files) {
+          const item = {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            file,
+            url: URL.createObjectURL(file),
+            name: file.name,
+            size: file.size,
+            thumb: null,
+            resolution: "4K HD",
+            durationSec: 0,
+            fav: false,
+            hidden: false
+          };
+          state.library.push(item);
+          generateRealMoviePoster(item);
+        }
+        renderLibraryAndQueue();
+        if (autoPlay && (wasEmpty || state.currentIndex === -1)) {
+          playLibraryIndex(0);
+        } else {
+          showToast(`Added ${files.length} movie(s)/video(s)`);
+        }
+      }
+
+      async function playLibraryIndex(idx) {
+        if (idx < 0 || idx >= state.library.length) return;
+        saveResumePosition();
+        state.currentIndex = idx;
+        const item = state.library[idx];
+
+        state.videoKey = `${item.name}_${item.size}`;
+        state.videoBaseName = item.name.replace(/\.[^/.]+$/, "") || "frame";
+        state.bookmarks = [];
+        renderBookmarks();
+        clearABLoop(true);
+
+        // Engage Auto 4K HD Quality Enhancer on every video play!
+        set4kEnhancerMode(state.prefs.hdMode || "4k", false);
+
+        el.video.src = item.url;
+        el.video.playbackRate = Number(state.prefs.defaultSpeed) || 1;
+        el.stageTitle.textContent = item.name;
+        el.miniPlayerTitle.textContent = item.name;
+        if (item.thumb) {
+          el.miniPlayerThumb.src = item.thumb;
+          el.miniPlayerThumb.style.display = "block";
+        }
+        el.miniPlayerBar.classList.add("visible");
+
+        openCinemaOverlay();
+        el.video.play().catch(() => {});
+        recordPlaybackHistory(item);
+        renderLibraryAndQueue();
+      }
+
+      async function openCinemaOverlay() {
+        el.cinemaOverlay.classList.add("open");
+        // Keep controls visible immediately on open!
+        el.cinemaOverlay.classList.remove("hud-hidden");
+        if (state.autoFullscreen) {
+          try { await el.cinemaOverlay.requestFullscreen(); } catch (_) {}
+          if (screen.orientation && screen.orientation.lock) {
+            try { await screen.orientation.lock("landscape"); } catch (_) {}
+          }
+        }
+      }
+
+      async function minimizeCinemaOverlay() {
+        el.cinemaOverlay.classList.remove("open");
+        closeStudioDrawer();
+        if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+        if (screen.orientation && screen.orientation.unlock) {
+          try { screen.orientation.unlock(); } catch (_) {}
+        }
+        updateContinueCard();
+      }
+
+      function recordPlaybackHistory(item) {
+        if (state.privateSession) return;
+        try {
+          const hist = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || "[]");
+          const filtered = hist.filter(h => h.name !== item.name);
+          filtered.unshift({ name: item.name, size: item.size, at: Date.now() });
+          localStorage.setItem(STORAGE_HISTORY, JSON.stringify(filtered.slice(0, 12)));
+          renderHomeHistory();
+        } catch (_) {}
+      }
+
+      function renderHomeHistory() {
+        const container = document.getElementById("homeHistoryList");
+        let hist = [];
+        try { hist = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || "[]"); } catch (_) {}
+        if (!hist.length) return;
+
+        container.innerHTML = hist.map(h => {
+          const liveMatch = state.library.find(i => i.name === h.name);
+          const thumbHtml = liveMatch && liveMatch.thumb
+            ? `<img src="${liveMatch.thumb}" alt="" />`
+            : `<svg width="16" height="16"><use href="#i-film"/></svg>`;
+          return `
+            <div class="cf-card-row" style="padding-block:4px">
+              <div class="cf-card-left">
+                <div class="cf-icon-tile" style="width:54px;height:34px;border-radius:8px">${thumbHtml}</div>
+                <div style="min-width:0">
+                  <div class="cf-card-title" style="font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h.name}</div>
+                  <div class="cf-card-desc">${(h.size / (1024 * 1024)).toFixed(1)} MB</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderSavedPlaylists() {
+        const box = document.getElementById("savedPlaylistsCard");
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem(STORAGE_PLAYLISTS) || "[]"); } catch (_) {}
+        if (!list.length) {
+          box.innerHTML = `<div class="cf-card-desc">Select multiple videos and tap "+ Save Queue" to store an offline playlist.</div>`;
+          return;
+        }
+        box.innerHTML = list.map((pl, idx) => `
+          <div class="cf-card-row">
+            <div>
+              <div class="cf-card-title" style="font-size:0.86rem">${pl.name}</div>
+              <div class="cf-card-desc">${pl.items.length} videos saved</div>
+            </div>
+            <button type="button" class="mini-btn" data-del-pl="${idx}">Delete</button>
+          </div>
+        `).join("");
+        box.querySelectorAll("[data-del-pl]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            list.splice(Number(btn.dataset.delPl), 1);
+            localStorage.setItem(STORAGE_PLAYLISTS, JSON.stringify(list));
+            renderSavedPlaylists();
+          });
+        });
+      }
+
+      function updateContinueCard() {
+        const slot = document.getElementById("continueSlot");
+        const curItem = state.library[state.currentIndex];
+        if (!curItem) return;
+        const posterThumb = curItem.thumb
+          ? `<img src="${curItem.thumb}" alt="" style="width:78px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0" />`
+          : "";
+        slot.innerHTML = `
+          <div class="cf-card-row">
+            ${posterThumb}
+            <div style="min-width:0;flex:1">
+              <div class="cf-card-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${curItem.name}</div>
+              <div class="cf-card-desc">${formatTime(el.video.currentTime)} / ${formatTime(el.video.duration)} &bull; ${curItem.resolution}</div>
+            </div>
+            <button type="button" class="cf-pill-action" id="btnResumeContinue" style="background:var(--accent-indigo);border:none">Resume</button>
+          </div>
+        `;
+        document.getElementById("btnResumeContinue").addEventListener("click", openCinemaOverlay);
+      }
+
+      function createMoviePosterCard(item, realIdx) {
+        const card = document.createElement("article");
+        card.className = "movie-poster-card";
+        const imgTag = item.thumb
+          ? `<img src="${item.thumb}" alt="${item.name}" loading="lazy" />`
+          : `<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--accent-violet)"><svg width="32" height="32"><use href="#i-film"/></svg></div>`;
+
+        card.innerHTML = `
+          <div class="poster-media-box" data-play="${realIdx}">
+            ${imgTag}
+            <div class="poster-top-tags">
+              <span class="poster-res-tag">${item.resolution || "4K HD"}</span>
+              <span class="poster-dur-tag">${item.durationSec ? formatTime(item.durationSec) : "LOCAL"}</span>
+            </div>
+            <div class="poster-play-badge">
+              <div class="poster-play-circle"><svg width="18" height="18"><use href="#i-play"/></svg></div>
+            </div>
+          </div>
+          <div class="poster-info">
+            <div style="min-width:0;flex:1">
+              <div class="poster-title">${item.name}</div>
+              <div class="poster-meta">${(item.size / (1024 * 1024)).toFixed(1)} MB &bull; Auto 4K Ready</div>
+            </div>
+            <div style="display:flex;gap:4px">
+              <button type="button" class="mini-btn" style="min-height:28px;padding:0 8px" data-fav="${realIdx}" title="Favorite">${item.fav ? "★" : "☆"}</button>
+              <button type="button" class="mini-btn" style="min-height:28px;padding:0 8px" data-hide="${realIdx}" title="Hide">Hide</button>
+            </div>
+          </div>
+        `;
+        card.querySelector("[data-play]").addEventListener("click", () => playLibraryIndex(realIdx));
+        card.querySelector("[data-fav]").addEventListener("click", () => { item.fav = !item.fav; renderLibraryAndQueue(); });
+        card.querySelector("[data-hide]").addEventListener("click", () => { item.hidden = true; renderLibraryAndQueue(); showToast("Moved to Hidden Vault"); });
+        return card;
+      }
+
+      let currentLibFilter = "all";
+      function renderLibraryAndQueue() {
+        const visibleItems = state.library.filter(i => !i.hidden);
+        const hiddenItems = state.library.filter(i => i.hidden);
+        document.getElementById("queueBadge").textContent = `${visibleItems.length} files`;
+        document.getElementById("statVideosCount").textContent = String(visibleItems.length);
+
+        // Home Movie Posters Showcase
+        const homeSec = document.getElementById("homePostersSection");
+        const homeGrid = document.getElementById("homePosterGrid");
+        if (visibleItems.length > 0) {
+          homeSec.style.display = "flex";
+          homeGrid.innerHTML = "";
+          visibleItems.slice(0, 4).forEach(item => {
+            homeGrid.appendChild(createMoviePosterCard(item, state.library.indexOf(item)));
+          });
+        } else {
+          homeSec.style.display = "none";
+        }
+
+        // Studio Sidebar Queue with Real Thumbnails
+        const qBox = document.getElementById("playlistBox");
+        const qSearch = document.getElementById("queueSearchInput").value.trim().toLowerCase();
+        qBox.innerHTML = visibleItems.length ? "" : `<div style="font-size:0.75rem;color:var(--text-muted)">No videos in queue.</div>`;
+
+        state.library.forEach((item, idx) => {
+          if (item.hidden || (qSearch && !item.name.toLowerCase().includes(qSearch))) return;
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = `queue-item${idx === state.currentIndex ? " active" : ""}`;
+          const thumbEl = item.thumb
+            ? `<img src="${item.thumb}" class="queue-thumb" alt="" />`
+            : `<div class="queue-thumb" style="display:grid;place-items:center"><svg width="15" height="15"><use href="#i-play"/></svg></div>`;
+          row.innerHTML = `${thumbEl}<div style="min-width:0;flex:1"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${idx + 1}. ${item.name}</div><div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-secondary)">${item.resolution} &bull; ${(item.size / (1024 * 1024)).toFixed(1)} MB</div></div>`;
+          row.addEventListener("click", () => { closeStudioDrawer(); playLibraryIndex(idx); });
+          qBox.appendChild(row);
+        });
+
+        // Library Poster Grid
+        const libBox = document.getElementById("libraryContentList");
+        const query = document.getElementById("libSearchInput").value.trim().toLowerCase();
+        let filtered = visibleItems.filter(i => !query || i.name.toLowerCase().includes(query));
+        if (currentLibFilter === "fav") filtered = filtered.filter(i => i.fav);
+        if (currentLibFilter === "sort") filtered = [...filtered].sort((a, b) => a.name.localeCompare(b.name));
+
+        if (visibleItems.length > 0) {
+          libBox.innerHTML = filtered.length ? "" : `<div class="cf-card" style="grid-column:1/-1"><div class="cf-card-desc">No matching movies or videos found.</div></div>`;
+          filtered.forEach(item => {
+            libBox.appendChild(createMoviePosterCard(item, state.library.indexOf(item)));
+          });
+        }
+
+        // Hidden Videos Vault
+        const hidCard = document.getElementById("hiddenVideosCard");
+        if (!hiddenItems.length) {
+          hidCard.innerHTML = `<div class="cf-card-desc">Nothing is hidden. Videos you hide from the Library can be restored here.</div>`;
+        } else {
+          hidCard.innerHTML = hiddenItems.map(item => {
+            const idx = state.library.indexOf(item);
+            return `<div class="cf-card-row"><span style="font-size:0.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${item.name}</span><button type="button" class="mini-btn" data-unhide="${idx}">Restore</button></div>`;
+          }).join("");
+          hidCard.querySelectorAll("[data-unhide]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              state.library[Number(btn.dataset.unhide)].hidden = false;
+              renderLibraryAndQueue();
+              showToast("Movie restored to Library");
+            });
+          });
+        }
+        renderHomeHistory();
+      }
+
+      function buildAutoChapters() {
+        const dur = el.video.duration;
+        const box = document.getElementById("chaptersBox");
+        box.innerHTML = "";
+        if (!Number.isFinite(dur) || dur < 30) return;
+        const step = dur > 3600 ? 600 : dur > 900 ? 180 : 60;
+        const count = Math.floor(dur / step);
+        document.getElementById("chapterCountBadge").textContent = `${count + 1} parts`;
+        for (let i = 0; i <= count; i++) {
+          const t = i * step;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "mini-btn";
+          btn.textContent = `Part ${i + 1} (${formatTime(t)})`;
+          btn.addEventListener("click", () => { el.video.currentTime = t; closeStudioDrawer(); });
+          box.appendChild(btn);
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         10. SRT-TO-WEBVTT ENGINE, LIVE CUES & SYNCED SRT EXPORT
+         ---------------------------------------------------------------------- */
+      function parseTimeToSec(stamp) {
+        const parts = stamp.trim().replace(",", ".").split(":");
+        if (parts.length === 3) return Number(parts[0]) * 3600 + Number(parts[1]) * 60 + parseFloat(parts[2]);
+        if (parts.length === 2) return Number(parts[0]) * 60 + parseFloat(parts[1]);
+        return 0;
+      }
+
+      function formatSrtTimestamp(sec) {
+        const clamped = Math.max(0, sec);
+        const h = Math.floor(clamped / 3600);
+        const m = Math.floor((clamped % 3600) / 60);
+        const s = Math.floor(clamped % 60);
+        const ms = Math.floor((clamped % 1) * 1000);
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+      }
+
+      function convertSrtToWebVtt(rawText) {
+        const normalized = rawText.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+        const blocks = normalized.replace(/^WEBVTT[^\n]*\n+/, "").split(/\n{2,}/);
+        const out = ["WEBVTT\n"];
+        state.parsedCues = [];
+
+        for (const block of blocks) {
+          const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
+          if (lines.length < 2) continue;
+          const timeIdx = lines.findIndex(line => line.includes("-->"));
+          if (timeIdx === -1) continue;
+
+          const match = lines[timeIdx].match(/(\d{1,2}:)?(\d{2}:\d{2})[,.](\d{3})\s*-->\s*(\d{1,2}:)?(\d{2}:\d{2})[,.](\d{3})(.*)/);
+          if (!match) continue;
+
+          const startStr = `${match[1] ? match[1].padStart(3, "0") : "00:"}${match[2]}.${match[3]}`;
+          const endStr = `${match[4] ? match[4].padStart(3, "0") : "00:"}${match[5]}.${match[6]}`;
+          const text = lines.slice(timeIdx + 1).join("\n");
+          if (!text) continue;
+
+          out.push(`${startStr} --> ${endStr}${match[7] || ""}\n${text}`);
+          state.parsedCues.push({
+            start: parseTimeToSec(startStr),
+            end: parseTimeToSec(endStr),
+            text: text.replace(/<[^>]+>/g, "")
+          });
+        }
+        return out.join("\n\n");
+      }
+
+      async function loadSubtitleFile(file) {
+        try {
+          const text = await file.text();
+          convertSrtToWebVtt(text);
+          state.subFileName = file.name;
+          state.subEnabled = true;
+          state.subOffsetSec = 0;
+
+          el.btnToggleCC.classList.add("is-active");
+          document.getElementById("subBadge").textContent = `${state.parsedCues.length} cues`;
+          document.getElementById("subStudioFileTitle").textContent = file.name;
+          document.getElementById("subStudioCount").textContent = `${state.parsedCues.length} cues`;
+
+          renderCueLists();
+          updateActiveSubtitleOverlay();
+          showToast(`Subtitles loaded (${state.parsedCues.length} lines)`);
+        } catch (_) {
+          showToast("Failed to parse subtitle file");
+        }
+      }
+
+      function exportSyncedSrtFile() {
+        if (!state.parsedCues.length) return showToast("Load an .srt or .vtt file first");
+        const srtBody = state.parsedCues.map((c, idx) => {
+          const s = formatSrtTimestamp(c.start + state.subOffsetSec);
+          const e = formatSrtTimestamp(c.end + state.subOffsetSec);
+          return `${idx + 1}\n${s} --> ${e}\n${c.text}`;
+        }).join("\n\n");
+
+        const blob = new Blob([srtBody], { type: "application/x-subrip;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${state.videoBaseName}_synced.srt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+        showToast("Synced .SRT exported!");
+      }
+
+      function updateActiveSubtitleOverlay() {
+        if (!state.subEnabled || !state.parsedCues.length) {
+          el.subBox.textContent = "";
+          return;
+        }
+        const t = el.video.currentTime - state.subOffsetSec;
+        const active = state.parsedCues.find(c => t >= c.start && t <= c.end);
+        el.subBox.textContent = active ? active.text : "";
+      }
+
+      function renderCueLists() {
+        const targets = [document.getElementById("cueExplorerList"), document.getElementById("subViewCueList")];
+        targets.forEach(box => {
+          box.innerHTML = "";
+          state.parsedCues.slice(0, 150).forEach(cue => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "cue-row";
+            btn.innerHTML = `<span style="font-family:var(--font-mono);color:var(--accent-cyan);flex-shrink:0">${formatTime(cue.start)}</span><span>${cue.text}</span>`;
+            btn.addEventListener("click", () => {
+              if (!el.video.src) return showToast("Open a video first");
+              closeStudioDrawer();
+              openCinemaOverlay();
+              el.video.currentTime = Math.max(0, cue.start + state.subOffsetSec);
+              el.video.play().catch(() => {});
+            });
+            box.appendChild(btn);
+          });
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         11. A-B LOOP, BOOKMARKS, PNG BURST CAPTURE & AUDIO EXTRACTOR
+         ---------------------------------------------------------------------- */
+      function clearABLoop(silent = false) {
+        state.loopA = null;
+        state.loopB = null;
+        state.loopActive = false;
+        document.getElementById("abBadge").textContent = "OFF";
+        document.getElementById("btnSetA").textContent = "Set A";
+        document.getElementById("btnSetB").textContent = "Set B";
+        document.getElementById("btnSetA").classList.remove("loop-set");
+        document.getElementById("btnSetB").classList.remove("loop-set");
+        document.getElementById("btnToggleLoop").classList.remove("loop-set");
+        el.timelineAbRange.classList.remove("active");
+        if (!silent) showToast("A-B Loop cleared");
+      }
+
+      function updateAbUI() {
+        const hasA = state.loopA !== null;
+        const hasB = state.loopB !== null;
+        document.getElementById("abBadge").textContent = state.loopActive ? "ACTIVE" : "OFF";
+        document.getElementById("btnSetA").textContent = hasA ? `A: ${formatTime(state.loopA)}` : "Set A";
+        document.getElementById("btnSetB").textContent = hasB ? `B: ${formatTime(state.loopB)}` : "Set B";
+        document.getElementById("btnSetA").classList.toggle("loop-set", hasA);
+        document.getElementById("btnSetB").classList.toggle("loop-set", hasB);
+        document.getElementById("btnToggleLoop").classList.toggle("loop-set", state.loopActive);
+
+        const dur = el.video.duration;
+        if (hasA && hasB && Number.isFinite(dur) && dur > 0) {
+          el.timelineAbRange.style.left = `${(state.loopA / dur) * 100}%`;
+          el.timelineAbRange.style.width = `${Math.max(0.5, ((state.loopB - state.loopA) / dur) * 100)}%`;
+          el.timelineAbRange.classList.add("active");
+        }
+      }
+
+      function addTimestampBookmark() {
+        if (!el.video.src || !el.video.duration) return;
+        const time = el.video.currentTime;
+        if (state.bookmarks.some(b => Math.abs(b.time - time) < 0.5)) return showToast("Already pinned");
+        state.bookmarks.push({ id: Date.now(), time, label: `Pin #${state.bookmarks.length + 1}` });
+        state.bookmarks.sort((a, b) => a.time - b.time);
+        renderBookmarks();
+        showToast(`Pinned ${formatTime(time, true)}`);
+      }
+
+      function renderBookmarks() {
+        el.timelineTrack.querySelectorAll(".bookmark-pin").forEach(p => p.remove());
+        const list = document.getElementById("bookmarksList");
+        list.innerHTML = "";
+        const dur = el.video.duration || 1;
+        state.bookmarks.forEach(bm => {
+          const pin = document.createElement("div");
+          pin.className = "bookmark-pin";
+          pin.style.left = `${(bm.time / dur) * 100}%`;
+          el.timelineTrack.appendChild(pin);
+
+          const row = document.createElement("div");
+          row.className = "queue-item";
+          row.innerHTML = `<span style="cursor:pointer;flex:1">${bm.label} — <strong style="color:var(--success)">${formatTime(bm.time, true)}</strong></span><button type="button" class="mini-btn" style="min-height:24px;padding:0 6px">×</button>`;
+          row.querySelector("span").addEventListener("click", () => { el.video.currentTime = bm.time; closeStudioDrawer(); });
+          row.querySelector("button").addEventListener("click", () => {
+            state.bookmarks = state.bookmarks.filter(x => x.id !== bm.id);
+            renderBookmarks();
+          });
+          list.appendChild(row);
+        });
+      }
+
+      function captureFrameScreenshot(silent = false) {
+        if (!el.video.src || !el.video.videoWidth) {
+          if (!silent) showToast("Open a video first");
+          return;
+        }
+        const w = el.video.videoWidth;
+        const h = el.video.videoHeight;
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+
+        ctx.filter = `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturate}%)`;
+        if (state.mirrored) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(el.video, 0, 0, w, h);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.filter = "none";
+
+        if (document.getElementById("chkBurnSub").checked && el.subBox.textContent) {
+          const fontSize = Math.max(20, Math.round(h * 0.042));
+          ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(5, 7, 12, 0.8)";
+          const text = el.subBox.textContent;
+          const boxW = ctx.measureText(text).width + fontSize * 1.2;
+          ctx.fillRect(w / 2 - boxW / 2, h - fontSize * 2.2, boxW, fontSize * 1.4);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(text, w / 2, h - fontSize * 1.15);
+        }
+
+        const filename = `${state.videoBaseName}_${formatTime(el.video.currentTime, true).replace(/[:.]/g, "-")}.png`;
+        canvas.toBlob(blob => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          state.screenshots.unshift({ url, filename, stamp: formatTime(el.video.currentTime) });
+          document.getElementById("statShotsCount").textContent = String(state.screenshots.length);
+          const strip = document.getElementById("shotsStrip");
+          strip.innerHTML = state.screenshots.map(s => `<div class="shot-item"><img src="${s.url}" alt="${s.filename}"/><div class="shot-meta"><span>${s.stamp}</span><a href="${s.url}" download="${s.filename}" style="color:var(--accent-cyan);font-weight:700">PNG</a></div></div>`).join("");
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          if (!silent) showToast(`Captured ${w}×${h} 4K PNG`);
+        }, "image/png");
+      }
+
+      async function extractAudioToFile() {
+        const cur = state.library[state.currentIndex];
+        if (!cur) return showToast("Open a video first to extract audio");
+        showToast("Decoding audio track locally...");
+        try {
+          const buf = await cur.file.arrayBuffer();
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const audioBuf = await ctx.decodeAudioData(buf);
+          const wavBlob = audioBufferToWav(audioBuf);
+          const url = URL.createObjectURL(wavBlob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${state.videoBaseName}_audio.wav`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast("Audio extracted & downloaded!");
+        } catch (_) {
+          showToast("Browser could not decode this audio codec directly.");
+        }
+      }
+
+      function audioBufferToWav(buffer) {
+        const numCh = buffer.numberOfChannels;
+        const len = buffer.length * numCh * 2 + 44;
+        const out = new ArrayBuffer(len);
+        const view = new DataView(out);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, "RIFF"); view.setUint32(4, len - 8, true); writeStr(8, "WAVE"); writeStr(12, "fmt ");
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, numCh, true);
+        view.setUint32(24, buffer.sampleRate, true); view.setUint32(28, buffer.sampleRate * 2 * numCh, true);
+        view.setUint16(32, numCh * 2, true); view.setUint16(34, 16, true); writeStr(36, "data");
+        view.setUint32(40, len - 44, true);
+        let offset = 44;
+        for (let i = 0; i < buffer.length; i++) {
+          for (let ch = 0; ch < numCh; ch++) {
+            const s = Math.max(-1, Math.min(1, buffer.getChannelData(ch)[i]));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            offset += 2;
+          }
+        }
+        return new Blob([out], { type: "audio/wav" });
+      }
+
+      /* ----------------------------------------------------------------------
+         12. PLAYBACK HELPERS & ALL EVENT LISTENERS
+         ---------------------------------------------------------------------- */
+      function togglePlayPause() {
+        if (!el.video.src) return el.mediaInput.click();
+        if (el.video.paused) el.video.play();
+        else el.video.pause();
+      }
+
+      function seekBy(sec) {
+        if (!el.video.src) return;
+        el.video.currentTime = Math.min(el.video.duration || 0, Math.max(0, el.video.currentTime + sec));
+        showCenterHud(`${sec > 0 ? "+" : ""}${sec}s`, formatTime(el.video.currentTime), 550);
+      }
+
+      function wakeHud() {
+        el.cinemaOverlay.classList.remove("hud-hidden");
+        clearTimeout(state.hudTimer);
+        // Only auto-hide if user explicitly turned off "Keep Controls Visible" in Settings!
+        if (!state.keepControlsVisible && !el.video.paused && !el.studioSidebar.classList.contains("open")) {
+          state.hudTimer = setTimeout(() => el.cinemaOverlay.classList.add("hud-hidden"), 3000);
+        }
+      }
+
+      function saveResumePosition() {
+        if (!state.resumeEnabled || state.privateSession || !state.videoKey || !el.video.duration) return;
+        try {
+          const pos = el.video.currentTime;
+          if (pos > 3 && pos < el.video.duration - 5) localStorage.setItem(STORAGE_RESUME + state.videoKey, String(pos));
+        } catch (_) {}
+      }
+
+      function restoreResumePosition() {
+        if (!state.resumeEnabled || !state.videoKey) return;
+        try {
+          const saved = parseFloat(localStorage.getItem(STORAGE_RESUME + state.videoKey));
+          if (Number.isFinite(saved) && saved > 3 && saved < el.video.duration - 5) {
+            el.video.currentTime = saved;
+            showToast(`Resumed at ${formatTime(saved)}`);
+          }
+        } catch (_) {}
+      }
+
+      async function handleIncomingFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        const videos = files.filter(f => f.type.startsWith("video/") || /\.(mp4|webm|mkv|mov|avi|m4v|ogv)$/i.test(f.name));
+        const subs = files.filter(f => /\.(srt|vtt)$/i.test(f.name));
+        if (videos.length) addFilesToLibrary(videos, true);
+        if (subs.length) await loadSubtitleFile(subs[0]);
+      }
+
+      // Global MX Studio Drawer & Settings Modal Triggers
+      document.getElementById("topStudioDrawerBtn").addEventListener("click", () => openStudioDrawer());
+      document.getElementById("btnHomeOpenDrawer").addEventListener("click", () => openStudioDrawer());
+      document.getElementById("chipOpenSidebar").addEventListener("click", () => openStudioDrawer());
+      document.getElementById("btnCloseSidebar").addEventListener("click", closeStudioDrawer);
+      el.sidebarBackdrop.addEventListener("click", closeStudioDrawer);
+
+      document.getElementById("topGesturesBtn").addEventListener("click", openGesturesDialog);
+      document.getElementById("btnDrawerSettings").addEventListener("click", openGesturesDialog);
+      document.getElementById("btnMoreSettings").addEventListener("click", openGesturesDialog);
+      document.getElementById("btnCloseSettings").addEventListener("click", () => document.getElementById("settingsDialog").close());
+
+      document.querySelectorAll(".stab-btn").forEach(btn => {
+        btn.addEventListener("click", () => openStudioDrawer(btn.dataset.tab));
+      });
+
+      // Navigation & Home Triggers
+      document.querySelectorAll("[data-nav]").forEach(btn => btn.addEventListener("click", () => switchMainTab(btn.dataset.nav)));
+      document.getElementById("navFabPlus").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("topFolderBtn").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("topSearchBtn").addEventListener("click", () => { switchMainTab("library"); document.getElementById("libSearchInput").focus(); });
+      document.getElementById("btnSeeAllLibrary").addEventListener("click", () => switchMainTab("library"));
+
+      document.getElementById("btnHomeOpenSingle").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("btnHomeOpenMulti").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("btnHomeBrowse").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("homeDropCard").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("btnHistoryOpen").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("btnLibImport").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("btnLibSelect").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("btnAddMoreVideos").addEventListener("click", () => el.mediaInput.click());
+      document.getElementById("btnHomeTestClip").addEventListener("click", generateAndPlayTestClip);
+      document.getElementById("btnHomeSubStudio").addEventListener("click", () => switchMainTab("subtitles"));
+      document.getElementById("btnSubViewLoad").addEventListener("click", () => el.subInput.click());
+      document.getElementById("btnSubPickCard").addEventListener("click", () => el.subInput.click());
+
+      el.mediaInput.addEventListener("change", e => { handleIncomingFiles(e.target.files); e.target.value = ""; });
+      el.subInput.addEventListener("change", e => { if (e.target.files[0]) loadSubtitleFile(e.target.files[0]); e.target.value = ""; });
+
+      // Global Drag-and-Drop
+      ["dragenter", "dragover", "dragleave", "drop"].forEach(ev => window.addEventListener(ev, e => e.preventDefault()));
+      window.addEventListener("drop", e => {
+        if (e.dataTransfer && e.dataTransfer.files.length) handleIncomingFiles(e.dataTransfer.files);
+      });
+
+      // Library Search, Queue Search & Playlists
+      document.getElementById("libSearchInput").addEventListener("input", renderLibraryAndQueue);
+      document.getElementById("queueSearchInput").addEventListener("input", renderLibraryAndQueue);
+      document.getElementById("libFilterChips").addEventListener("click", e => {
+        const chip = e.target.closest("[data-libfilter]");
+        if (!chip) return;
+        document.querySelectorAll("[data-libfilter]").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        currentLibFilter = chip.dataset.libfilter;
+        renderLibraryAndQueue();
+      });
+
+      document.getElementById("btnSaveCurrentPlaylist").addEventListener("click", () => {
+        if (!state.library.length) return showToast("Add videos first to save a playlist");
+        const list = JSON.parse(localStorage.getItem(STORAGE_PLAYLISTS) || "[]");
+        list.unshift({
+          name: `Playlist #${list.length + 1} (${new Date().toLocaleDateString()})`,
+          items: state.library.map(i => i.name)
+        });
+        localStorage.setItem(STORAGE_PLAYLISTS, JSON.stringify(list.slice(0, 10)));
+        renderSavedPlaylists();
+        showToast("Playlist saved offline!");
+      });
+
+      document.getElementById("chkResumePlayback").addEventListener("change", e => { state.resumeEnabled = e.target.checked; });
+      document.getElementById("chkPrivateSession").addEventListener("change", e => {
+        state.privateSession = e.target.checked;
+        showToast(state.privateSession ? "Private Session ON" : "Private Session OFF");
+      });
+
+      document.getElementById("btnClearHistory").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_HISTORY);
+        document.getElementById("homeHistoryList").innerHTML = `<div class="cf-card-desc">Playback history cleared.</div>`;
+      });
+
+      // Mini Player Bar
+      document.getElementById("miniPlayerOpenTrigger").addEventListener("click", openCinemaOverlay);
+      document.getElementById("miniExpandBtn").addEventListener("click", openCinemaOverlay);
+      document.getElementById("miniPlayBtn").addEventListener("click", togglePlayPause);
+
+      // Video Lifecycle — Controls Remain Visible!
+      el.video.addEventListener("loadedmetadata", () => {
+        el.timeDuration.textContent = formatTime(el.video.duration);
+        restoreResumePosition();
+        updateAbUI();
+        buildAutoChapters();
+      });
+
+      el.video.addEventListener("play", () => {
+        el.playIconUse.setAttribute("href", "#i-pause");
+        el.miniPlayIcon.setAttribute("href", "#i-pause");
+        if (state.keepControlsVisible) {
+          el.cinemaOverlay.classList.remove("hud-hidden");
+        } else {
+          wakeHud();
+        }
+      });
+
+      el.video.addEventListener("pause", () => {
+        el.playIconUse.setAttribute("href", "#i-play");
+        el.miniPlayIcon.setAttribute("href", "#i-play");
+        el.cinemaOverlay.classList.remove("hud-hidden");
+        saveResumePosition();
+      });
+
+      el.video.addEventListener("ended", () => {
+        if (state.autoNext && state.currentIndex + 1 < state.library.length) {
+          playLibraryIndex(state.currentIndex + 1);
+        }
+      });
+
+      let lastTick = 0;
+      el.video.addEventListener("timeupdate", () => {
+        const cur = el.video.currentTime;
+        const dur = el.video.duration || 1;
+        if (Math.abs(cur - lastTick) >= 1) {
+          lastTick = cur;
+          state.watchSeconds++;
+          document.getElementById("statWatchTime").textContent = `${Math.floor(state.watchSeconds / 60)}m`;
+        }
+        if (state.loopActive && state.loopA !== null && state.loopB !== null) {
+          if (cur >= state.loopB || cur < state.loopA - 0.25) el.video.currentTime = state.loopA;
+        }
+        const pct = (cur / dur) * 100;
+        el.timelineProgress.style.width = `${pct}%`;
+        el.timelineThumb.style.left = `${pct}%`;
+        el.timeCurrent.textContent = formatTime(cur);
+        el.miniPlayerTime.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+        updateActiveSubtitleOverlay();
+        if (Math.floor(cur) % 5 === 0) saveResumePosition();
+      });
+
+      // Timeline Scrub
+      let scrubbing = false;
+      function scrubTo(x) {
+        if (!el.video.duration) return;
+        const rect = el.timelineBox.getBoundingClientRect();
+        el.video.currentTime = Math.min(1, Math.max(0, (x - rect.left) / rect.width)) * el.video.duration;
+      }
+      el.timelineBox.addEventListener("pointerdown", e => { scrubbing = true; el.timelineBox.setPointerCapture(e.pointerId); scrubTo(e.clientX); });
+      el.timelineBox.addEventListener("pointermove", e => { if (scrubbing) scrubTo(e.clientX); });
+      el.timelineBox.addEventListener("pointerup", e => { if (scrubbing) { scrubbing = false; el.timelineBox.releasePointerCapture(e.pointerId); } });
+
+      // Cinema HUD Controls
+      document.getElementById("btnMinimizeCinema").addEventListener("click", minimizeCinemaOverlay);
+      document.getElementById("btnPlayPause").addEventListener("click", togglePlayPause);
+      document.getElementById("btnPrevTrack").addEventListener("click", () => playLibraryIndex(state.currentIndex - 1));
+      document.getElementById("btnNextTrack").addEventListener("click", () => playLibraryIndex(state.currentIndex + 1));
+      document.getElementById("btnBack10").addEventListener("click", () => seekBy(-Number(state.prefs.skipSeconds)));
+      document.getElementById("btnFwd10").addEventListener("click", () => seekBy(Number(state.prefs.skipSeconds)));
+      document.getElementById("btnMute").addEventListener("click", () => setVolumePercent(state.volumePct > 0 ? 0 : 100, true));
+      document.getElementById("btnAddBookmark").addEventListener("click", addTimestampBookmark);
+      document.getElementById("btnPinCard").addEventListener("click", addTimestampBookmark);
+      document.getElementById("btnScreenshot").addEventListener("click", () => captureFrameScreenshot(false));
+      document.getElementById("btnCardCapture").addEventListener("click", () => captureFrameScreenshot(false));
+
+      // 4K HD Enhancer Top Chip & Drawer Chips
+      el.chip4kEnhancer.addEventListener("click", () => {
+        const order = ["4k", "hdr", "off"];
+        const next = order[(order.indexOf(state.hdMode) + 1) % order.length];
+        set4kEnhancerMode(next, true);
+      });
+
+      document.getElementById("enhancerModeChips").addEventListener("click", e => {
+        const btn = e.target.closest("[data-hdmode]");
+        if (btn) set4kEnhancerMode(btn.dataset.hdmode, true);
+      });
+
+      document.getElementById("btnAmbientGlowToggle").addEventListener("click", e => {
+        state.ambientGlow = !state.ambientGlow;
+        state.prefs.ambientGlow = state.ambientGlow;
+        savePrefs();
+        el.ambientCanvas.classList.toggle("disabled", !state.ambientGlow);
+        e.currentTarget.textContent = `Ambient Cinema Glow: ${state.ambientGlow ? "ON" : "OFF"}`;
+        e.currentTarget.classList.toggle("selected", state.ambientGlow);
+      });
+
+      document.getElementById("btnKeepControlsToggle").addEventListener("click", e => {
+        state.keepControlsVisible = !state.keepControlsVisible;
+        state.prefs.keepControlsVisible = state.keepControlsVisible;
+        savePrefs();
+        e.currentTarget.textContent = `Keep Controls Visible: ${state.keepControlsVisible ? "ON" : "OFF"}`;
+        e.currentTarget.classList.toggle("selected", state.keepControlsVisible);
+        if (state.keepControlsVisible) el.cinemaOverlay.classList.remove("hud-hidden");
+      });
+
+      document.getElementById("btnBurstCapture").addEventListener("click", async () => {
+        if (!el.video.src || !el.video.videoWidth) return showToast("Open a video first");
+        showToast("Capturing 3-frame 4K action burst...");
+        captureFrameScreenshot(true);
+        await new Promise(r => setTimeout(r, 180));
+        captureFrameScreenshot(true);
+        await new Promise(r => setTimeout(r, 180));
+        captureFrameScreenshot(false);
+      });
+
+      document.getElementById("btnFitMode").addEventListener("click", () => {
+        state.fitIndex = (state.fitIndex + 1) % state.fitModes.length;
+        const mode = state.fitModes[state.fitIndex];
+        el.video.style.objectFit = mode;
+        const labels = { contain: "FIT", cover: "FILL", fill: "STRETCH", none: "100%" };
+        el.fitBadge.textContent = labels[mode];
+        showToast(`Aspect: ${labels[mode]}`);
+      });
+
+      el.btnToggleCC.addEventListener("click", () => {
+        state.subEnabled = !state.subEnabled;
+        el.btnToggleCC.classList.toggle("is-active", state.subEnabled);
+        updateActiveSubtitleOverlay();
+        showToast(state.subEnabled ? "Subtitles ON" : "Subtitles OFF");
+      });
+
+      el.btnPiP.addEventListener("click", async () => {
+        if (!document.pictureInPictureEnabled || !el.video.src) return;
+        try {
+          if (document.pictureInPictureElement) await document.exitPictureInPicture();
+          else await el.video.requestPictureInPicture();
+        } catch (_) {}
+      });
+
+      document.getElementById("btnFullscreen").addEventListener("click", openCinemaOverlay);
+
+      document.getElementById("btnNightModeTop").addEventListener("click", e => {
+        state.nightMode = !state.nightMode;
+        el.nightTint.classList.toggle("active", state.nightMode);
+        e.currentTarget.classList.toggle("is-active", state.nightMode);
+        showToast(state.nightMode ? "Night Eye-Care Mode ON" : "Night Mode OFF");
+      });
+
+      // Screen Lock & Kids Lock
+      document.getElementById("btnLockScreen").addEventListener("click", () => {
+        closeStudioDrawer();
+        if (state.prefs.kidsLock) {
+          state.kidsLocked = true;
+          state.cornerStep = 0;
+          el.cinemaOverlay.classList.add("is-kids-locked");
+          showToast("Kids Lock ON — Tap 4 corners clockwise to unlock");
+        } else {
+          state.locked = true;
+          el.cinemaOverlay.classList.add("is-locked");
+          showToast("Screen Locked");
+        }
+      });
+
+      el.btnUnlockScreen.addEventListener("click", () => {
+        state.locked = false;
+        el.cinemaOverlay.classList.remove("is-locked");
+        wakeHud();
+        showToast("Screen Unlocked");
+      });
+
+      // OLED Screen Blackout Mode
+      document.getElementById("btnOledBlackout").addEventListener("click", () => {
+        if (!el.video.src) return showToast("Open a video first");
+        closeStudioDrawer();
+        openCinemaOverlay();
+        el.oledBlackout.classList.add("active");
+      });
+      document.getElementById("btnWakeFromBlackout").addEventListener("click", () => {
+        el.oledBlackout.classList.remove("active");
+      });
+
+      // HW vs HW+ Audio, Lip-Sync Delay & Speed Sliders
+      document.getElementById("btnDecoderHW").addEventListener("click", enableHwDirectAudio);
+      document.getElementById("btnDecoderSW").addEventListener("click", () => { enableSwAudioEngine(); showToast("HW+ 200% Boost Active"); });
+      el.chipAudioDecoder.addEventListener("click", () => state.swAudioMode ? enableHwDirectAudio() : enableSwAudioEngine());
+      document.getElementById("boostSlider").addEventListener("input", e => setVolumePercent(Number(e.target.value), false));
+
+      document.getElementById("audioDelaySlider").addEventListener("input", e => {
+        enableSwAudioEngine();
+        const val = Number(e.target.value);
+        state.audioDelaySec = val;
+        document.getElementById("audioDelayVal").textContent = `${val >= 0 ? "+" : ""}${val.toFixed(1)}s`;
+        if (audioEngine.delayNode && val >= 0) {
+          audioEngine.delayNode.delayTime.setTargetAtTime(val, audioEngine.ctx.currentTime, 0.02);
+        }
+      });
+
+      document.getElementById("fineSpeedSlider").addEventListener("input", e => setPlaybackSpeed(Number(e.target.value)));
+      document.getElementById("speedChips").addEventListener("click", e => {
+        const btn = e.target.closest("[data-speed]");
+        if (btn) setPlaybackSpeed(btn.dataset.speed);
+      });
+      el.chipSpeedQuick.addEventListener("click", () => {
+        const list = [1, 1.25, 1.5, 2, 0.75];
+        setPlaybackSpeed(list[(list.indexOf(el.video.playbackRate) + 1) % list.length]);
+      });
+
+      document.getElementById("zoomPresetChips").addEventListener("click", e => {
+        const btn = e.target.closest("[data-zoom]");
+        if (!btn) return;
+        state.zoom = Number(btn.dataset.zoom);
+        if (state.zoom === 1) { state.panX = 0; state.panY = 0; }
+        applyVideoTransform();
+      });
+      el.chipZoomReset.addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyVideoTransform(); });
+
+      // Subtitles Controls & Synced SRT Export
+      function shiftSubSync(d) {
+        state.subOffsetSec = Number((state.subOffsetSec + d).toFixed(2));
+        document.getElementById("subBadge").textContent = `Sync ${state.subOffsetSec >= 0 ? "+" : ""}${state.subOffsetSec}s`;
+        updateActiveSubtitleOverlay();
+        showToast(`Subtitle sync: ${state.subOffsetSec >= 0 ? "+" : ""}${state.subOffsetSec}s`);
+      }
+      document.getElementById("btnSubDelayMinus").addEventListener("click", () => shiftSubSync(-0.5));
+      document.getElementById("btnSubDelayPlus").addEventListener("click", () => shiftSubSync(0.5));
+      document.getElementById("btnSubViewMinus").addEventListener("click", () => shiftSubSync(-0.5));
+      document.getElementById("btnSubViewPlus").addEventListener("click", () => shiftSubSync(0.5));
+      document.getElementById("btnExportSyncedSrt").addEventListener("click", exportSyncedSrtFile);
+
+      // A-B Loop
+      document.getElementById("btnSetA").addEventListener("click", () => {
+        if (!el.video.src) return;
+        state.loopA = el.video.currentTime;
+        updateAbUI();
+        showToast(`Point A: ${formatTime(state.loopA)}`);
+      });
+      document.getElementById("btnSetB").addEventListener("click", () => {
+        if (!el.video.src) return;
+        if (state.loopA === null) state.loopA = 0;
+        if (el.video.currentTime <= state.loopA + 0.15) return showToast("Point B must be after A");
+        state.loopB = el.video.currentTime;
+        state.loopActive = true;
+        el.video.currentTime = state.loopA;
+        updateAbUI();
+      });
+      document.getElementById("btnToggleLoop").addEventListener("click", () => {
+        if (state.loopA !== null && state.loopB !== null) { state.loopActive = !state.loopActive; updateAbUI(); }
+      });
+      document.getElementById("btnClearAB").addEventListener("click", () => clearABLoop(false));
+
+      document.getElementById("btnAutoBrightnessToggle").addEventListener("click", () => {
+        setBrightnessPercent(state.autoBrightness ? 100 : 10, true);
+      });
+      document.getElementById("filterContrast").addEventListener("input", e => {
+        state.contrast = Number(e.target.value);
+        document.getElementById("valContrast").textContent = `${state.contrast}%`;
+        applyVideoVisualFilters();
+      });
+      document.getElementById("filterSaturate").addEventListener("input", e => {
+        state.saturate = Number(e.target.value);
+        document.getElementById("valSaturate").textContent = `${state.saturate}%`;
+        applyVideoVisualFilters();
+      });
+      document.getElementById("btnMirrorVideo").addEventListener("click", e => {
+        state.mirrored = !state.mirrored;
+        e.currentTarget.classList.toggle("selected", state.mirrored);
+        applyVideoTransform();
+      });
+      document.getElementById("btnResetFilters").addEventListener("click", () => {
+        state.mirrored = false; state.zoom = 1; state.panX = 0; state.panY = 0;
+        set4kEnhancerMode("4k", false);
+        applyVideoTransform();
+      });
+
+      // More Tools & Guide Dialog
+      document.getElementById("btnExtractAudioTool").addEventListener("click", extractAudioToFile);
+      document.getElementById("btnOpenMxGuide").addEventListener("click", () => document.getElementById("guideDialog").showModal());
+      document.getElementById("btnCloseGuide").addEventListener("click", () => document.getElementById("guideDialog").close());
+      document.getElementById("btnMoreDiagnostics").addEventListener("click", () => {
+        showToast(`4K Filter: Active • PiP: ${!!document.pictureInPictureEnabled} • WebAudio: OK`);
+      });
+
+      // Comprehensive Settings Modal Listeners
+      document.getElementById("optHdQualityMode").addEventListener("change", e => set4kEnhancerMode(e.target.value, true));
+      document.getElementById("optKeepControlsVisible").addEventListener("change", e => {
+        state.keepControlsVisible = e.target.checked;
+        state.prefs.keepControlsVisible = e.target.checked;
+        savePrefs();
+        if (state.keepControlsVisible) el.cinemaOverlay.classList.remove("hud-hidden");
+      });
+      document.getElementById("optAmbientGlow").addEventListener("change", e => {
+        state.ambientGlow = e.target.checked;
+        state.prefs.ambientGlow = e.target.checked;
+        el.ambientCanvas.classList.toggle("disabled", !state.ambientGlow);
+        savePrefs();
+      });
+      document.getElementById("optAutoFullscreen").addEventListener("change", e => {
+        state.autoFullscreen = e.target.checked;
+        state.prefs.autoFullscreen = e.target.checked;
+        savePrefs();
+      });
+      document.getElementById("optDefaultSpeed").addEventListener("change", e => {
+        state.prefs.defaultSpeed = Number(e.target.value);
+        setPlaybackSpeed(state.prefs.defaultSpeed);
+        savePrefs();
+      });
+      document.getElementById("optDefaultSwBoost").addEventListener("change", e => {
+        state.prefs.defaultSwBoost = e.target.checked;
+        if (e.target.checked) enableSwAudioEngine();
+        savePrefs();
+      });
+      document.getElementById("optAutoNextSetting").addEventListener("change", e => {
+        state.autoNext = e.target.checked;
+        state.prefs.autoNext = e.target.checked;
+        savePrefs();
+      });
+
+      [
+        ["optGestVolume", "gestVolume"],
+        ["optGestBrightness", "gestBrightness"],
+        ["optGestSeek", "gestSeek"],
+        ["optGestTwoFingerSpeed", "gestTwoFingerSpeed"],
+        ["optGestHold2x", "gestHold2x"],
+        ["optGestPinch", "gestPinch"],
+        ["optGestSubtitles", "gestSubtitles"],
+        ["optKidsLock", "kidsLock"]
+      ].forEach(([id, key]) => {
+        document.getElementById(id).addEventListener("change", e => { state.prefs[key] = e.target.checked; savePrefs(); });
+      });
+      document.getElementById("optSkipSeconds").addEventListener("change", e => {
+        state.prefs.skipSeconds = Number(e.target.value);
+        savePrefs();
+      });
+      document.getElementById("btnResetAllAppData").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_PREFS);
+        localStorage.removeItem(STORAGE_HISTORY);
+        localStorage.removeItem(STORAGE_PLAYLISTS);
+        showToast("Settings & history reset");
+        document.getElementById("settingsDialog").close();
+      });
+
+      // Keyboard Shortcuts
+      document.addEventListener("keydown", e => {
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+        const k = e.key.toLowerCase();
+        if (k === " " || k === "k") { e.preventDefault(); togglePlayPause(); }
+        else if (k === "j") seekBy(-Number(state.prefs.skipSeconds));
+        else if (k === "l") seekBy(Number(state.prefs.skipSeconds));
+        else if (k === "a") document.getElementById("btnSetA").click();
+        else if (k === "b") document.getElementById("btnSetB").click();
+        else if (k === "s") captureFrameScreenshot(false);
+        else if (k === "f") openCinemaOverlay();
+        else if (e.key === "Escape") closeStudioDrawer();
+      });
+
+      // Boot
+      loadPrefs();
+      renderHomeHistory();
+      renderSavedPlaylists();
+      initMxScreenGestures();
+      initSubtitleGestures();
+      startAmbientGlowLoop();
+    })();
+  </script>
+</body>
+</html>
