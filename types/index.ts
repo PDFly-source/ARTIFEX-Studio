@@ -56,6 +56,8 @@ export interface Artifact {
   source: string;
   /** Per-artifact app launch branding; optional for backward compatibility. */
   splashScreen?: ArtifactSplashConfig | null;
+  /** Optional per-artifact native and PWA launcher icon. */
+  appIconDataUrl?: string | null;
   thumbnail: string | null;
   collectionId: string | null;
   tags: string[];
