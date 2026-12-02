@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - name: Checkout CineFlow source
         uses: actions/checkout@v4
@@ -27,38 +27,40 @@ jobs:
         with:
           node-version: "20"
       - name: Install Android SDK packages
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          fi
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
       - name: Install image tooling
-        run: |
-          python3 -m pip install --user --break-system-packages Pillow
+        run: python3 -m pip install --user --break-system-packages Pillow
       - name: Prepare branded Android project
         run: |
           set -euo pipefail
           mkdir -p app/www assets
+          test -s cineflow-apk/source/splash.html
+          test -s cineflow-apk/source/app.html
+          test -s cineflow-apk/assets/logo-image.b64
           cp cineflow-apk/source/splash.html app/www/index.html
           cp cineflow-apk/source/app.html app/www/app.html
           base64 -d cineflow-apk/assets/logo-image.b64 > assets/logo.jpg
           python3 - <<'PY'
           from PIL import Image
-          logo = Image.open("assets/logo.jpg").convert("RGBA")
-          logo = logo.resize((1024,1024), Image.Resampling.LANCZOS)
-          logo.save("assets/icon-only.png", "PNG", optimize=True)
-          canvas = Image.new("RGB", (2732,2732), "white")
-          mark = Image.open("assets/logo.jpg").convert("RGB")
-          mark.thumbnail((2050,2050), Image.Resampling.LANCZOS)
-          canvas.paste(mark, ((2732-mark.width)//2,(2732-mark.height)//2))
-          canvas.save("assets/splash.png", "PNG", optimize=True)
+          from pathlib import Path
+          logo_path = Path("assets/logo.jpg")
+          with Image.open(logo_path) as src:
+              src.verify()
+          with Image.open(logo_path) as src:
+              logo = src.convert("RGBA")
+              logo = logo.resize((1024,1024), Image.Resampling.LANCZOS)
+              logo.save("assets/icon-only.png", "PNG", optimize=True)
+              canvas = Image.new("RGB", (2732,2732), "#f0eeff")
+              mark = src.convert("RGB")
+              mark.thumbnail((2050,2050), Image.Resampling.LANCZOS)
+              canvas.paste(mark, ((2732-mark.width)//2,(2732-mark.height)//2))
+              canvas.save("assets/splash.png", "PNG", optimize=True)
+          for name in ("assets/icon-only.png","assets/splash.png"):
+              with Image.open(name) as im: im.verify()
+          print("CineFlow logo and splash image validation passed")
           PY
           cat > package.json <<'JSON'
           {
@@ -87,7 +89,7 @@ jobs:
               "SplashScreen": {
                 "launchShowDuration": 650,
                 "launchAutoHide": true,
-                "backgroundColor": "#FFFFFF",
+                "backgroundColor": "#f0eeff",
                 "showSpinner": false,
                 "androidScaleType": "CENTER_INSIDE"
               }
@@ -98,18 +100,52 @@ jobs:
           npx cap add android
           npx cap sync android
           npx capacitor-assets generate --android
-      - name: Build debug APK
+      - name: Configure resilient Maven Central mirror
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/00-cineflow-maven-mirror.gradle" <<'GRADLE'
+          allprojects {
+            buildscript {
+              repositories {
+                maven {
+                  name = "GoogleHostedMavenCentral"
+                  url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                }
+              }
+            }
+            repositories {
+              maven {
+                name = "GoogleHostedMavenCentral"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+            }
+          }
+          GRADLE
+      - name: Build and verify Android APK
         run: |
           set -euo pipefail
           cd android
-          ./gradlew --no-daemon assembleDebug
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace assembleDebug; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Gradle failed after 3 attempts"
+              exit 1
+            fi
+            echo "Gradle attempt $attempt failed; retrying after dependency mirror refresh."
+            sleep $((attempt * 15))
+          done
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
           mkdir -p ../dist
           cp "$APK" ../dist/CineFlow-Private-Cinema.apk
           sha256sum ../dist/CineFlow-Private-Cinema.apk > ../dist/SHA256SUMS.txt
+          file ../dist/CineFlow-Private-Cinema.apk
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
