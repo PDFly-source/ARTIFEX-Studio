@@ -48,7 +48,7 @@ export default {
     return new Response(result,{headers:{...cors,"Content-Type":"application/vnd.android.package-archive","Content-Disposition":'attachment; filename="artifex-app.apk"',"Cache-Control":"no-store"}});
    }
    if(p[0]==="runner" && p[1]==="input" && validId(u.searchParams.get("job"))) {
-    if(req.headers.get("Authorization")!=="Bearer "+env.WORKER_SHARED_SECRET)return json({error:"Unauthorized"},401);
+    if(!env.WORKER_SHARED_SECRET)return json({error:"Worker shared secret is not configured"},503);if(req.headers.get("Authorization")!=="Bearer "+env.WORKER_SHARED_SECRET)return json({error:"Unauthorized"},401);
     const id=u.searchParams.get("job"), input=await env.APK_TEMP.get("job:"+id+":input");
     if(!input)return json({error:"Input expired"},404);
     return new Response(input,{headers:{"Content-Type":"application/zip","Cache-Control":"no-store"}});
