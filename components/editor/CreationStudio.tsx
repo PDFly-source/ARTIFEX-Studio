@@ -1014,13 +1014,13 @@ export function CreationStudio({
               <p className="text-xs text-[var(--text-secondary)]">Set a launcher icon and an optional launch splash for this artifact&apos;s APK.</p>
             </div>
             <div>
-              <label className="block text-xs text-[var(--text-secondary)] mb-1">App icon (square PNG/JPG/WebP, max 2 MB)</label>
+              <label className="block text-xs text-[var(--text-secondary)] mb-1">App icon (PNG, max 2 MB)</label>
               <input type="file" accept="image/png" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.type!=="image/png" || file.size>2*1024*1024){toast.error('App icon must be a PNG under 2 MB.');return;} const reader=new FileReader(); reader.onload=()=>{if(typeof reader.result==='string')setFormAppIcon(reader.result);}; reader.readAsDataURL(file); }} className="block w-full text-xs text-[var(--text-secondary)]" />
               {formAppIcon && <img src={formAppIcon} alt="App icon preview" className="h-14 w-14 rounded-xl object-cover border border-[var(--border-subtle)]" />}
             </div>
             <div>
-              <label className="block text-xs text-[var(--text-secondary)] mb-1">Splash screen image (PNG/JPG/WebP, max 4 MB)</label>
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.size>4*1024*1024){toast.error('Splash image must be under 4 MB.');return;} const reader=new FileReader(); reader.onload=()=>{if(typeof reader.result==='string'){setFormSplashImage(reader.result);setFormSplashEnabled(true);}}; reader.readAsDataURL(file); }} className="block w-full text-xs text-[var(--text-secondary)]" />
+              <label className="block text-xs text-[var(--text-secondary)] mb-1">Splash screen image (PNG, max 4 MB)</label>
+              <input type="file" accept="image/png" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; if(!file)return; if(file.type!=="image/png" || file.size>4*1024*1024){toast.error('Splash image must be a PNG under 4 MB.');return;} const reader=new FileReader(); reader.onload=()=>{if(typeof reader.result==='string'){setFormSplashImage(reader.result);setFormSplashEnabled(true);}}; reader.readAsDataURL(file); }} className="block w-full text-xs text-[var(--text-secondary)]" />
               {formSplashImage && <img src={formSplashImage} alt="Splash preview" className="h-20 w-full rounded-lg object-contain border border-[var(--border-subtle)]" />}
               <div className="flex flex-wrap items-center gap-3 mt-2">
                 <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]"><input type="checkbox" checked={formSplashEnabled} onChange={(e)=>setFormSplashEnabled(e.target.checked)} /> Enable splash</label>
