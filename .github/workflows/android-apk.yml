@@ -58,13 +58,14 @@ jobs:
           test -s package.json && test -s capacitor.config.ts
           npm install --no-audit --no-fund
           npx cap add android
+          npx cap sync android
           if [ -f assets/icon.png ] || [ -f assets/splash.png ]; then
             mkdir -p assets
             if [ ! -f assets/icon.png ]; then cp assets/splash.png assets/icon.png; fi
             if [ ! -f assets/splash.png ]; then cp assets/icon.png assets/splash.png; fi
             npx capacitor-assets generate --android
+            node scripts/copy-android-splash.mjs
           fi
-          npx cap sync android
       - name: Build and verify APK
         working-directory: input
         run: |
