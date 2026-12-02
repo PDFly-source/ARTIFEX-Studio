@@ -154,7 +154,7 @@ dist/
 .env.*
 !.env.example
 `);
-  zip.file('package.json', JSON.stringify({ name: 'artifex-' + slug, version: '1.0.0', private: true, description: artifact.description || artifact.title + ' Android and installable web app', scripts: { android: 'npx cap sync android', 'android:open': 'npx cap open android', 'android:prepare': 'npx cap add android && npx capacitor-assets generate --android && node scripts/copy-android-splash.mjs && npx cap sync android', 'android:sync': 'node scripts/copy-android-splash.mjs && npx cap sync android', 'android:build': 'node scripts/copy-android-splash.mjs && cd android && ./gradlew assembleDebug', 'android:release': 'node scripts/build-release.mjs' }, dependencies: { '@capacitor/android': '^7.4.3', '@capacitor/core': '^7.4.3', '@capacitor/splash-screen': '^7.0.0' }, devDependencies: { '@capacitor/cli': '^7.4.3', '@capacitor/assets': '^3.0.5', typescript: '^5.9.3' } }, null, 2));
+  zip.file('package.json', JSON.stringify({ name: 'artifex-' + slug, version: '1.0.0', private: true, description: artifact.description || artifact.title + ' Android and installable web app', scripts: { android: 'npx cap sync android', 'android:open': 'npx cap open android', 'android:prepare': 'npx cap add android && npx cap sync android && npx capacitor-assets generate --android && node scripts/copy-android-splash.mjs', 'android:sync': 'npx cap sync android && npx capacitor-assets generate --android && node scripts/copy-android-splash.mjs', 'android:build': 'node scripts/copy-android-splash.mjs && cd android && ./gradlew assembleDebug', 'android:release': 'node scripts/build-release.mjs' }, dependencies: { '@capacitor/android': '^7.4.3', '@capacitor/core': '^7.4.3', '@capacitor/splash-screen': '^7.0.0' }, devDependencies: { '@capacitor/cli': '^7.4.3', '@capacitor/assets': '^3.0.5', typescript: '^5.9.3' } }, null, 2));
   zip.file('scripts/build-release.mjs', String.raw`import { existsSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -240,8 +240,7 @@ const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 let apksigner;
 if (process.env.TERMUX_VERSION) {
   const lookup = spawnSync('which', ['apksigner'], { encoding: 'utf8' });
-  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?
-/)[0];
+  if (lookup.status === 0 && lookup.stdout.trim()) apksigner = lookup.stdout.trim().split(/\r?\n/)[0];
 }
 if (!apksigner && sdk) {
   const buildTools = resolve(sdk, 'build-tools');
