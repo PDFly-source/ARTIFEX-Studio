@@ -98,7 +98,7 @@ jobs:
           if bt<0 or rel<0: raise SystemExit("buildTypes.release block missing")
           brace=s.find("{",rel)
           if "signingConfig signingConfigs.release" not in s[rel:]:
-            s=s[:brace+1]+"\\n            signingConfig signingConfigs.release"+s[brace+1:]
+            s=s[:brace+1]+"\n            signingConfig signingConfigs.release"+s[brace+1:]
           gradle.write_text(s)
           manifest=pathlib.Path("android/app/src/main/AndroidManifest.xml")
           m=manifest.read_text()
@@ -106,9 +106,9 @@ jobs:
           names={"camera":"android.permission.CAMERA","microphone":"android.permission.RECORD_AUDIO","location":"android.permission.ACCESS_FINE_LOCATION","notifications":"android.permission.POST_NOTIFICATIONS"}
           for key,permission in names.items():
             if perms.get(key) and permission not in m:
-              m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\\n    <application',1)
+              m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\n    <application',1)
           if not c.get("offlineMode",True) and "android.permission.INTERNET" not in m:
-            m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\\n    <application',1)
+            m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
           if c.get("orientation") in ("portrait","landscape"):
             orientation="portrait" if c["orientation"]=="portrait" else "landscape"
             m=re.sub(r'(<activity[^>]*android:name="[^"]*MainActivity"[^>]*)(>)',lambda x:x.group(1)+f' android:screenOrientation="{orientation}"'+x.group(2),m,count=1)
