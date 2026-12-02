@@ -29,7 +29,7 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  const brand=o.customSplash?await imagePng(o.customSplash,8*1024*1024):await png(lockup,1600,500);
  const zip=new JSZip(),web=zip.folder('www');if(!web)throw new Error('Cannot create web app folder.');
  web.file('index.html',source);
- for(const f of o.supportFiles){const path=safePath(f.webkitRelativePath||f.name);if(path.toLowerCase()!==o.htmlFile.name.toLowerCase()&&path.toLowerCase()!=='index.html')web.file(path,f);}
+ for(const f of o.supportFiles){const raw=f.webkitRelativePath||f.name;const relative=f.webkitRelativePath?raw.split('/').slice(1).join('/'):raw;const path=safePath(relative);if(path.toLowerCase()!==o.htmlFile.name.toLowerCase()&&path.toLowerCase()!=='index.html')web.file(path,f);}
  zip.file('assets/icon-only.png',new Uint8Array(await icon.arrayBuffer()));
  zip.file('assets/icon.png',new Uint8Array(await icon.arrayBuffer()));
  zip.file('assets/splash.png',new Uint8Array(await brand.arrayBuffer()));
