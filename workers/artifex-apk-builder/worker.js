@@ -87,7 +87,10 @@ export default {
    if(p[0]==="runner" && p[1]==="failure" && validId(u.searchParams.get("job")) && req.method==="POST") {
     if(req.headers.get("Authorization")!=="Bearer "+env.WORKER_SHARED_SECRET)return json({error:"Unauthorized"},401);
     const id=u.searchParams.get("job"), old=await env.APK_TEMP.get("job:"+id+":meta","json");
-    if(old) await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({...old,status:"failed",error:"Android build failed. Open the build log for details."}),{expirationTtl:TTL});
+    const body=await req.text().catch(()=>"");
+    const params=new URLSearchParams(body);
+    const detail=(params.get("detail")||"Android build failed. Open the GitHub Actions run log for details.").slice(0,1200);
+    if(old) await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({...old,status:"failed",error:detail}),{expirationTtl:TTL});
     return json({ok:true,jobId:id});
    }
    if(p[0]==="runner" && p[1]==="result" && validId(u.searchParams.get("job")) && req.method==="POST") {
