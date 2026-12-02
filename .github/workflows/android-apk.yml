@@ -115,10 +115,6 @@ jobs:
           GRADLE
       - name: Build installable debug APK
         working-directory: input/android
-        env:
-          STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
@@ -132,19 +128,17 @@ jobs:
             echo "Gradle build attempt $attempt failed; retrying after dependency mirror/cache refresh."
             sleep $((attempt * 15))
           done
-          APK="app/build/outputs/apk/release/app-release.apk"
-          AAB="app/build/outputs/bundle/release/app-release.aab"
-          test -s "$APK" && test -s "$AAB"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose "$APK"
           mkdir -p ../out
-          cp "$APK" ../out/artifex-release.apk
-          cp "$AAB" ../out/artifex-release.aab
-          sha256sum ../out/artifex-release.apk ../out/artifex-release.aab > ../out/SHA256SUMS.txt
+          cp "$APK" ../out/artifex-debug.apk
+          sha256sum ../out/artifex-debug.apk > ../out/SHA256SUMS.txt
       - name: Upload release outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: artifex-android-release-${{ inputs.job_id }}
+          name: artifex-android-debug-${{ inputs.job_id }}
           path: input/out/
           retention-days: 7
       - name: Return APK to temporary download service
@@ -161,5 +155,6 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
           WORKER_URL: ${{ vars.ARTIFEX_WORKER_URL }}
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          curl --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" "$WORKER_URL/runner/failure?job=$JOB_ID" || true
+          curl --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" --data-urlencode "detail=Android build failed. Open run log: $RUN_URL" "$WORKER_URL/runner/failure?job=$JOB_ID" || true
