@@ -43,6 +43,8 @@ export function ApkBuilderView() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
+  const [diagnostics, setDiagnostics] = useState<{level:'error'|'warning'|'info';message:string}[]>([]);
+  const [diagnosticsRun, setDiagnosticsRun] = useState(false);
   const refreshBuildHistory = async () => {
     try { setBuildHistory(await listApkBuilds()); }
     catch { setBuildHistory([]); }
@@ -152,6 +154,53 @@ export function ApkBuilderView() {
     finally { setAnalysingBrand(false); }
   };
 
+  const runPreflight = async () => {
+    if (!html) { toast.error('Select your main HTML5 file first.'); return; }
+    const source = await html.text();
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    const results: {level:'error'|'warning'|'info';message:string}[] = [];
+    if (!doc.querySelector('meta[name="viewport"]')) results.push({level:'warning',message:'Missing viewport meta tag. The app may not scale correctly on Android phones.'});
+    if (!doc.querySelector('title')?.textContent?.trim()) results.push({level:'warning',message:'Missing document title.'});
+    if (!doc.documentElement.lang) results.push({level:'warning',message:'Missing HTML lang attribute. Set a language such as en or as.'});
+    if (!doc.querySelector('meta[charset]')) results.push({level:'warning',message:'Missing character encoding declaration. Add UTF-8.'});
+    const refs = [...doc.querySelectorAll('script[src],link[href],img[src],source[src],video[poster],audio[src]')].map(el => el.getAttribute('src') || el.getAttribute('href') || el.getAttribute('poster') || '').filter(Boolean);
+    const remote = refs.filter(ref => /^https?:\\/\\//i.test(ref));
+    if (remote.length) results.push({level:offlineMode?'warning':'info',message:remote.length+' external asset URL(s) detected. '+(offlineMode?'Offline mode may not load these assets without network access.':'These assets require an internet connection.')});
+    const localRefs = refs.filter(ref => !/^(https?:|data:|blob:|\\/\\/|#)/i.test(ref));
+    const supportPaths = new Set(support.map(file => (file.webkitRelativePath || file.name).replace(/\\\\/g,'/').split('/').slice(1).join('/').toLowerCase()));
+    const missing = [...new Set(localRefs)].filter(ref => { const clean = decodeURIComponent(ref.split(/[?#]/)[0]).replace(/^\\.\\//,'').toLowerCase(); return clean && !supportPaths.has(clean) && !supportPaths.has(clean.split('/').pop() || clean) && clean !== 'favicon.ico'; });
+    if (missing.length) results.push({level:'warning',message:'Potentially missing local assets: '+missing.slice(0,5).join(', ')+(missing.length>5?' and '+(missing.length-5)+' more.':'.')});
+    if (/\\b(eval|new Function)\\s*\\(/.test(source)) results.push({level:'warning',message:'Dynamic code execution patterns detected. Review embedded scripts before distributing the APK.'});
+    if (permissions.camera && !/getUserMedia|ArtifexNative\\.capturePhoto/.test(source)) results.push({level:'info',message:'Camera permission is enabled, but no camera API usage was detected in the entry HTML.'});
+    if (permissions.location && !/geolocation|ArtifexNative\\.currentPosition/.test(source)) results.push({level:'info',message:'Location permission is enabled, but no location API usage was detected in the entry HTML.'});
+    if (!results.length) results.push({level:'info',message:'No common packaging issues detected. Test the installed APK on a real Android device before release.'});
+    setDiagnostics(results); setDiagnosticsRun(true); toast.success('Pre-build diagnostics complete.');
+  };
+
+  const exportBuildProfile = () => {
+    const config = {schemaVersion:1,appName:name,packageId,versionName,versionCode,description,tagline,themeColor,accentColor,themeMode,onboardingEnabled,onboardingTitle,onboardingSubtitle,orientation,offlineMode,buildProfile,releaseNotes,permissions};
+    const blob = new Blob([JSON.stringify(config,null,2)+'\\n'],{type:'application/json'});
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=(name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'artifex')+'-android-profile.json';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); toast.success('Build profile exported.');
+  };
+
+  const importBuildProfile = async (file: File) => {
+    try {
+      if(file.size>128*1024) throw new Error('Profile file exceeds 128 KiB.');
+      const data=JSON.parse(await file.text());
+      if(data.schemaVersion!==1 || typeof data.appName!=='string' || typeof data.packageId!=='string' || typeof data.versionName!=='string' || !['testing','offline','release-prep'].includes(data.buildProfile)) throw new Error('Unsupported or invalid ARTIFEX build profile.');
+      if(data.permissions && Object.keys(data.permissions).some(k=>!['camera','microphone','location','notifications','files'].includes(k))) throw new Error('Profile contains unknown permission fields.');
+      setName(data.appName.slice(0,80)); setPackageId(data.packageId); setVersionName(data.versionName.slice(0,32)); setVersionCode(String(Math.max(1,Math.floor(Number(data.versionCode)||1))));
+      setDescription(String(data.description||'').slice(0,500)); setTagline(String(data.tagline||'').slice(0,80));
+      if(/^#[0-9a-f]{6}$/i.test(data.themeColor)) setThemeColor(data.themeColor); if(/^#[0-9a-f]{6}$/i.test(data.accentColor)) setAccentColor(data.accentColor);
+      if(['system','light','dark'].includes(data.themeMode)) setThemeMode(data.themeMode); setOnboardingEnabled(Boolean(data.onboardingEnabled));
+      setOnboardingTitle(String(data.onboardingTitle||'Welcome to your app').slice(0,64)); setOnboardingSubtitle(String(data.onboardingSubtitle||'A better experience starts here.').slice(0,140));
+      if(['portrait','landscape','unspecified'].includes(data.orientation)) setOrientation(data.orientation); setOfflineMode(Boolean(data.offlineMode)); setBuildProfile(data.buildProfile);
+      setReleaseNotes(String(data.releaseNotes||'').slice(0,4000));
+      if(data.permissions) setPermissions({camera:Boolean(data.permissions.camera),microphone:Boolean(data.permissions.microphone),location:Boolean(data.permissions.location),notifications:Boolean(data.permissions.notifications),files:Boolean(data.permissions.files)});
+      setDiagnostics([]); setDiagnosticsRun(false); toast.success('Build profile imported. Re-select your HTML, icon and splash files.');
+    } catch(e) { toast.error(e instanceof Error?e.message:'Could not import build profile.'); }
+  };
   const onBuild = async () => {
     if(!html) { toast.error('Upload the main HTML5 file.'); return; }
     setBuildComplete(false); setBusy(true); setStatus('Analysing HTML5 source…');
@@ -198,7 +247,11 @@ export function ApkBuilderView() {
       </div>
       <p className="text-center text-[11px] text-[var(--text-secondary)]">Preview is isolated from ARTIFEX Studio. It does not execute in the final APK build environment.</p>
     </section>}
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+        {html && <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Pre-build diagnostics</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">Scan HTML metadata, linked assets, offline dependencies and selected permissions before compiling.</p></div><Button type="button" variant="secondary" onClick={()=>void runPreflight()}>Run diagnostics</Button></div>
+      {diagnosticsRun && <div className="space-y-2" aria-live="polite">{diagnostics.map((item,i)=><div key={i} className="flex gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-xs"><span className={item.level==='error'?'text-red-500':item.level==='warning'?'text-amber-500':'text-[var(--status-success)]'}>{item.level.toUpperCase()}</span><p className="flex-1 leading-5">{item.message}</p></div>)}</div>}
+    </section>}
+<section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
       <div className="flex items-center gap-2"><Package className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">2. App identity and version</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>App name *<input className={inputClass} value={name} onChange={e=>setName(e.target.value)} placeholder="My Premium App"/></label>
@@ -250,7 +303,11 @@ export function ApkBuilderView() {
       </div>
       <p className="text-xs text-[var(--text-secondary)]">Sensitive permissions are off by default. Android may still require runtime permission prompts inside the app.</p>
     </section>
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <div><h2 className="font-semibold">Build profile backup</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">Export or restore app identity, theme, onboarding, permissions and build settings. HTML, icon and splash files are not embedded in the profile.</p></div>
+      <div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" onClick={exportBuildProfile}>Export profile JSON</Button><label className="inline-flex cursor-pointer items-center rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium"><Upload className="mr-2 h-4 w-4"/>Import profile JSON<input className="sr-only" type="file" accept="application/json,.json" onChange={e=>{const file=e.target.files?.[0];if(file)void importBuildProfile(file);e.currentTarget.value='';}}/></label></div>
+    </section>
+<section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">6. Build and release</h2></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>Build profile<select className={inputClass} value={buildProfile} onChange={e=>{const value=e.target.value as typeof buildProfile;setBuildProfile(value);if(value==='offline')setOfflineMode(true);}}><option value="testing">Testing · debug APK</option><option value="offline">Offline · debug APK</option><option value="release-prep">Release preparation · debug APK</option></select><span className="mt-1 block text-[11px]">Profiles change the packaged build configuration. Every current cloud build is debug-signed; release preparation does not create a production-signed APK.</span></label>
