@@ -31,7 +31,7 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  if(splashIsHtml){
    if(o.customSplash!.size>4*1024*1024)throw new Error('HTML splash file exceeds 4 MiB.');
    const splashSource=await o.customSplash!.text();
-   if(!/<html[\\s>]/i.test(splashSource)&&!/<body[\\s>]/i.test(splashSource))throw new Error('The selected HTML splash must contain a valid HTML or body element.');
+   if(!/<html[\s>]/i.test(splashSource)&&!/<body[\s>]/i.test(splashSource))throw new Error('The selected HTML splash must contain a valid HTML or body element.');
    splashHtmlName=safePath(o.customSplash!.name).split('/').pop()||'ARTIFEX_Splash.html';
  }
  const brand=splashIsHtml?await png(lockup,1600,500):o.customSplash?await imagePng(o.customSplash,8*1024*1024):await png(lockup,1600,500);
