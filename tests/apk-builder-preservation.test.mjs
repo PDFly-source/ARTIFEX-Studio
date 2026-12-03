@@ -4,7 +4,7 @@ const workflow=readFileSync(new URL('../.github/workflows/android-apk.yml',impor
 const checks=[
  ['main HTML5 file is copied directly without rewriting',builder.includes("web.file('index.html',o.htmlFile)")],
  ['HTML splash is not injected into the main document',!builder.includes('appSource=') && !builder.includes('artifex-html-splash')],
- ['HTML splash remains a separate packaged asset',builder.includes("web.file(splashHtmlName,splashSource)") && builder.includes("web.file('index.html',redirected)") && builder.includes("window.SPLASH_NEXT='./artifex-original-index.html';")],
+ ['HTML splash remains a separate packaged asset',builder.includes("web.file(splashHtmlName,splashSource)") && builder.includes("web.file('index.html',launchSplashHtml)") && builder.includes("window.SPLASH_NEXT='./artifex-original-index.html';")],
  ['custom HTML splash without handoff hook gets an automatic redirect',builder.includes('if(launchSplashHtml===splashSource') && builder.includes('window.location.replace(target)')],
  ['custom HTML splash preserves an existing SPLASH_NEXT hook',builder.includes('launchSplashHtml=splashSource.replace(redirect') && builder.includes("window.SPLASH_NEXT='./artifex-original-index.html';")],
  ['Auto rotate maps to full sensor orientation',workflow.includes('"unspecified":"fullSensor"')],
