@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
-import { AlertCircle, CheckCircle2, FileCode2, ImagePlus, Package, ShieldCheck, Smartphone, Upload, Loader2, Sparkles, Clock3, Zap, Info } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, FileCode2, ImagePlus, Package, ShieldCheck, Smartphone, Upload, Loader2, Sparkles, Clock3, Zap, Info, History, Download, Trash2, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
 import { buildApkBuilderPackage, type ApkBuilderOptions } from '@/lib/apk-builder/packageBuilder';
-import { buildAndDownloadApkPackage } from '@/lib/artifacts/apkBuildService';
+import { buildAndDownloadApkPackage, type ApkBuildResult } from '@/lib/artifacts/apkBuildService';
+import { deleteApkBuild, downloadStoredApk, listApkBuilds, type ApkBuildSummary } from '@/lib/apk-builder/buildHistory';
 
 const inputClass = 'mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]';
 const labelClass = 'block text-xs font-medium text-[var(--text-secondary)]';
@@ -35,8 +36,17 @@ export function ApkBuilderView() {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [buildComplete, setBuildComplete] = useState(false);
+  const [lastBuild, setLastBuild] = useState<ApkBuildResult | null>(null);
+  const [buildHistory, setBuildHistory] = useState<ApkBuildSummary[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
+  const refreshBuildHistory = async () => {
+    try { setBuildHistory(await listApkBuilds()); }
+    catch { setBuildHistory([]); }
+    finally { setHistoryLoading(false); }
+  };
+  useEffect(() => { void refreshBuildHistory(); }, []);
   const [analysingBrand, setAnalysingBrand] = useState(false);
   const packageIdValid = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId);
   const versionCodeValid = /^\d+$/.test(versionCode) && Number(versionCode)>0 && Number.isSafeInteger(Number(versionCode));
@@ -141,8 +151,10 @@ export function ApkBuilderView() {
       const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,accentColor,themeMode,onboardingEnabled,onboardingTitle,onboardingSubtitle,customIcon:icon,customSplash:splash,orientation,offlineMode,permissions};
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
-      await buildAndDownloadApkPackage(zip,name,setStatus);
-      setBuildComplete(true); setStatus('APK downloaded and verified.');
+      const result = await buildAndDownloadApkPackage(zip,name,setStatus,{packageId,versionName,versionCode:Number(versionCode)});
+      setLastBuild(result);
+      await refreshBuildHistory();
+      setBuildComplete(true); setStatus(result.historySaved ? 'APK downloaded, checksum calculated and saved to local history.' : 'APK downloaded and checksum calculated. Local history is unavailable.');
       toast.success('Your Android APK is ready!');
     } catch(e) { toast.error(e instanceof Error ? e.message : 'APK build failed.'); }
     finally { setBusy(false); }
@@ -241,6 +253,11 @@ export function ApkBuilderView() {
           <p className="mt-4 text-xs font-bold uppercase tracking-[.2em] text-[var(--status-success)]">Build completed</p>
           <h3 className="mt-1 text-xl font-bold">Your APK is ready!</h3>
           <p className="mt-2 max-w-md text-sm leading-6 text-[var(--text-secondary)]">The APK was downloaded and passed the builder&apos;s file verification. Install it on your Android device to test your app.</p>
+          {lastBuild && <div className="mt-4 w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-left">
+            <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-semibold text-[var(--text-secondary)]">APK SHA-256</p><button type="button" onClick={()=>{void navigator.clipboard?.writeText(lastBuild.sha256);toast.success('SHA-256 copied.');}} className="inline-flex items-center gap-1 text-xs text-[var(--accent-primary)]"><Copy className="h-3 w-3"/>Copy</button></div>
+            <p className="mt-1 break-all font-mono text-[11px]">{lastBuild.sha256}</p>
+            <p className="mt-2 text-[11px] text-[var(--text-secondary)]">{(lastBuild.size/1024/1024).toFixed(2)} MiB · {lastBuild.historySaved?'Saved on this device':'Local history unavailable'}</p>
+          </div>}
           <div className="mt-4 grid w-full max-w-md grid-cols-2 gap-2 text-left">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">APP NAME</p><p className="mt-1 truncate text-sm font-semibold">{name}</p></div>
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">VERSION</p><p className="mt-1 text-sm font-semibold">{versionName} ({versionCode})</p></div>
@@ -256,6 +273,16 @@ export function ApkBuilderView() {
       </div>}
       <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">Before building</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Check your main HTML file, linked assets and package ID.</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">During build</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Keep this page open while the cloud runner works.</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-xs font-semibold">After download</p><p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">Install and test on a device before sharing the APK.</p></div></div>
       <p className="text-[11px] text-[var(--text-secondary)]">Build runs in a temporary isolated workspace. Your source project is not added to Artifact Library.</p>
+    </section>
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><History className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">7. Local APK build history</h2></div><button type="button" onClick={()=>void refreshBuildHistory()} className="text-xs font-medium text-[var(--accent-primary)]">Refresh</button></div>
+      <p className="text-xs text-[var(--text-secondary)]">Build records and APK files are stored only in this browser on this device. Clearing site data or browser storage removes them.</p>
+      {historyLoading ? <p className="text-xs text-[var(--text-secondary)]">Loading local history…</p> : buildHistory.length===0 ? <p className="rounded-xl bg-[var(--bg-main)] p-4 text-xs text-[var(--text-secondary)]">No saved builds yet. Your successful APK builds will appear here.</p> : <div className="space-y-2">
+        {buildHistory.map(item=><div key={item.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{item.appName}</p><p className="mt-1 text-[11px] text-[var(--text-secondary)]">{item.versionName} ({item.versionCode}) · {(item.size/1024/1024).toFixed(2)} MiB</p><p className="mt-1 text-[10px] text-[var(--text-secondary)]">{new Date(item.builtAt).toLocaleString()}</p></div><div className="flex shrink-0 gap-2"><button type="button" onClick={()=>downloadStoredApk(item.id).then(ok=>ok?toast.success('APK download started.'):toast.error('Saved APK file is unavailable.')).catch(()=>toast.error('Could not read saved APK.'))} className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2.5 py-2 text-xs"><Download className="h-3.5 w-3.5"/>Download</button><button type="button" aria-label="Delete saved APK" onClick={()=>deleteApkBuild(item.id).then(refreshBuildHistory).then(()=>toast.success('Build removed from local history.')).catch(()=>toast.error('Could not delete build.'))} className="rounded-lg border border-[var(--border-subtle)] p-2 text-[var(--status-danger)]"><Trash2 className="h-3.5 w-3.5"/></button></div></div>
+          <p className="mt-2 break-all font-mono text-[10px] text-[var(--text-secondary)]">SHA-256: {item.sha256}</p>
+        </div>)}
+      </div>}
     </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
       <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">Included in your APK</h2></div>
