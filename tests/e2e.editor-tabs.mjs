@@ -88,7 +88,7 @@ try {
     console.error('Initial page diagnostic:', JSON.stringify({
       url: page.url(),
       title: await page.title(),
-      body: (await page.$eval('body', (node) => node.innerText)).slice(0, 2000),
+      body: (await page.$$eval('body', (node) => node.innerText)).slice(0, 2000),
       navs: await page.$$eval('nav', (nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
       errors,
       failedRequests,
@@ -115,7 +115,7 @@ try {
     'tabs: ' + await tabCount() + ', close controls: ' + await closeCount());
 
   // Switch to the middle tab, then close the first (inactive) tab.
-  await page.$eval('.artifex-editor-tabs > .group', (items) => {
+  await page.$$eval('.artifex-editor-tabs > .group', (items) => {
     const middleTabButton = items[1]?.querySelector('button');
     if (!middleTabButton) throw new Error(`Expected middle editor tab button; found ${items.length} tab containers`);
     middleTabButton.click();
@@ -130,7 +130,7 @@ try {
   // Switch to the active last tab and close it; the previous tab must become active.
   await clickButton(page, 'New blank artifact tab');
   await sleep(300);
-  await page.$eval('.artifex-editor-tabs > .group', (items) => {
+  await page.$$eval('.artifex-editor-tabs > .group', (items) => {
     const lastTabButton = items[items.length - 1]?.querySelector('button');
     if (!lastTabButton) throw new Error(`Expected last editor tab button; found ${items.length} tab containers`);
     lastTabButton.click();
