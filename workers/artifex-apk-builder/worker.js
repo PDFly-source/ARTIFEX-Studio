@@ -56,7 +56,10 @@ export default {
     const expires=Date.now()+TTL*1000;
     await env.APK_TEMP.put("job:"+id+":input",bytes,{expirationTtl:TTL});
     await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({id,status:"queued",buildType,createdAt:Date.now(),expires,tokenHash:await sign(token,env.WORKER_SHARED_SECRET)}),{expirationTtl:TTL});
-    const dispatch=await fetch("https://api.github.com/repos/"+REPO+"/actions/workflows/android-apk.yml/dispatches",{method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"ARTIFEX-APK-Builder"},body:JSON.stringify({ref:"main",inputs:{job_id:id,build_type:buildType,key_alias:u.searchParams.get("alias")||""}})});
+    const keyAlias=u.searchParams.get("alias")||"";
+    const ownerTimestamp=String(Date.now());
+    const ownerProof=buildType==="release"?await sign(id+"|release|"+keyAlias+"|"+ownerTimestamp,env.WORKER_SHARED_SECRET):"";
+    const dispatch=await fetch("https://api.github.com/repos/"+REPO+"/actions/workflows/android-apk.yml/dispatches",{method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"ARTIFEX-APK-Builder"},body:JSON.stringify({ref:"main",inputs:{job_id:id,build_type:buildType,key_alias:keyAlias,owner_timestamp:ownerTimestamp,owner_proof:ownerProof}})});
     if(!dispatch.ok){
       const githubDetail=(await dispatch.text()).slice(0,700);
       await env.APK_TEMP.delete("job:"+id+":input");
