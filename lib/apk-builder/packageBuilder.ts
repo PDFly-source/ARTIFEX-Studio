@@ -43,9 +43,9 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  if(splashIsHtml&&o.customSplash){
    web.file('artifex-original-index.html',o.htmlFile);
    const splashSource=await o.customSplash.text();
-   const redirect=/window\\.SPLASH_NEXT\\s*=\\s*(['"]).*?\\1\\s*;/;
+   const redirect=/window\.SPLASH_NEXT\s*=\s*(['"]).*?\1\s*;/;
    const redirected=splashSource.replace(redirect,"window.SPLASH_NEXT='./artifex-original-index.html';");
-   if(redirected===splashSource&&!/window\\.SPLASH_NEXT\\s*=/.test(splashSource)) throw new Error('HTML splash is missing the SPLASH_NEXT launch handoff.');
+   if(redirected===splashSource&&!/window\.SPLASH_NEXT\s*=/.test(splashSource)) throw new Error('HTML splash is missing the SPLASH_NEXT launch handoff.');
    web.file('index.html',redirected);
    web.file(splashHtmlName,splashSource);
  }else{
