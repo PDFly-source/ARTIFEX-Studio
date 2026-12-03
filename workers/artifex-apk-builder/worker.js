@@ -19,7 +19,7 @@ function corsFor(origin) {
     "Access-Control-Allow-Origin": allowedOrigin(origin) ? origin : "https://pdfly-source.github.io",
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Job-Token",
+    "Access-Control-Allow-Headers": "Content-Type, X-Job-Token, X-Owner-Build-Token",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -41,6 +41,11 @@ export default {
    if(p[0]==="jobs" && p.length===1 && req.method==="POST") {
     if(!allowedOrigin(origin)) return json({error:"Origin not allowed",receivedOrigin:origin||"(missing)"},403,origin);
     if(!env.WORKER_SHARED_SECRET || !env.GITHUB_TOKEN) return json({error:"APK builder secrets are not configured"},503,origin);
+    const buildType=u.searchParams.get("type")==="release"?"release":"debug";
+    if(buildType==="release") {
+      const supplied=req.headers.get("X-Owner-Build-Token")||"";
+      if(!env.ARTIFEX_OWNER_BUILD_TOKEN || !constantTimeEqual(supplied,env.ARTIFEX_OWNER_BUILD_TOKEN)) return json({error:"Owner authorization required for signed release builds."},403,origin);
+    }
     const len=Number(req.headers.get("content-length")||0);
     if(len>MAX) return json({error:"Selected artifact package exceeds 20 MiB upload limit."},413,origin);
     const bytes=await req.arrayBuffer();
@@ -50,8 +55,11 @@ export default {
     const id=crypto.randomUUID(), token=crypto.randomUUID()+crypto.randomUUID();
     const expires=Date.now()+TTL*1000;
     await env.APK_TEMP.put("job:"+id+":input",bytes,{expirationTtl:TTL});
-    await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({id,status:"queued",createdAt:Date.now(),expires,tokenHash:await sign(token,env.WORKER_SHARED_SECRET)}),{expirationTtl:TTL});
-    const dispatch=await fetch("https://api.github.com/repos/"+REPO+"/actions/workflows/android-apk.yml/dispatches",{method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"ARTIFEX-APK-Builder"},body:JSON.stringify({ref:"main",inputs:{job_id:id}})});
+    await env.APK_TEMP.put("job:"+id+":meta",JSON.stringify({id,status:"queued",buildType,createdAt:Date.now(),expires,tokenHash:await sign(token,env.WORKER_SHARED_SECRET)}),{expirationTtl:TTL});
+    const keyAlias=u.searchParams.get("alias")||"";
+    const ownerTimestamp=String(Date.now());
+    const ownerProof=buildType==="release"?await sign(id+"|release|"+keyAlias+"|"+ownerTimestamp,env.WORKER_SHARED_SECRET):"";
+    const dispatch=await fetch("https://api.github.com/repos/"+REPO+"/actions/workflows/android-apk.yml/dispatches",{method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"ARTIFEX-APK-Builder"},body:JSON.stringify({ref:"main",inputs:{job_id:id,build_type:buildType,key_alias:keyAlias,owner_timestamp:ownerTimestamp,owner_proof:ownerProof}})});
     if(!dispatch.ok){
       const githubDetail=(await dispatch.text()).slice(0,700);
       await env.APK_TEMP.delete("job:"+id+":input");

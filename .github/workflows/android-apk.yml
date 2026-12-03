@@ -1,10 +1,29 @@
-name: Build standalone ARTIFEX Android release
+name: Build standalone ARTIFEX Android APK
 on:
   workflow_dispatch:
     inputs:
       job_id:
         description: Temporary APK Builder job ID
         required: true
+        type: string
+      build_type:
+        description: APK signing mode
+        required: true
+        type: choice
+        options:
+          - debug
+          - release
+      key_alias:
+        description: Owner release key alias (required for release)
+        required: false
+        type: string
+      owner_timestamp:
+        description: Signed owner authorization timestamp (Worker generated)
+        required: false
+        type: string
+      owner_proof:
+        description: Signed owner authorization proof (Worker generated)
+        required: false
         type: string
 permissions:
   contents: read
@@ -13,15 +32,18 @@ concurrency:
   group: artifex-apk-${{ inputs.job_id }}
   cancel-in-progress: false
 jobs:
-  build-release:
+  build-apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - name: Validate job ID
+      - name: Validate build request
         env:
           JOB_ID: ${{ inputs.job_id }}
+          BUILD_TYPE: ${{ inputs.build_type }}
         run: |
+          set -euo pipefail
           [[ "$JOB_ID" =~ ^[0-9a-f-]{36}$ ]] || exit 1
+          [[ "$BUILD_TYPE" == "debug" || "$BUILD_TYPE" == "release" ]] || exit 1
       - name: Download isolated build package
         env:
           JOB_ID: ${{ inputs.job_id }}
@@ -36,7 +58,7 @@ jobs:
           import zipfile
           z=zipfile.ZipFile("input.zip")
           for n in z.namelist():
-              p=n.replace("\\","/")
+              p=n.replace("\\\\","/")
               if p.startswith("/") or ".." in p.split("/"):
                   raise SystemExit("Unsafe ZIP path: "+n)
           z.extractall("input")
@@ -113,7 +135,31 @@ jobs:
             }
           }
           GRADLE
+      - name: Validate signed owner authorization and key alias
+        if: inputs.build_type == 'release'
+        env:
+          REQUESTED_ALIAS: ${{ inputs.key_alias }}
+          CONFIGURED_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          OWNER_TIMESTAMP: ${{ inputs.owner_timestamp }}
+          OWNER_PROOF: ${{ inputs.owner_proof }}
+          SHARED_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          test -n "$REQUESTED_ALIAS" && test -n "$CONFIGURED_ALIAS" || { echo "::error::Release key alias is missing."; exit 1; }
+          test "$REQUESTED_ALIAS" = "$CONFIGURED_ALIAS" || { echo "::error::The supplied key alias does not match the configured owner signing key."; exit 1; }
+          python3 - <<'PY'
+          import hashlib,hmac,os,re,time
+          job=os.environ["JOB_ID"]; alias=os.environ["REQUESTED_ALIAS"]; ts=os.environ["OWNER_TIMESTAMP"]; proof=os.environ["OWNER_PROOF"]; secret=os.environ["SHARED_SECRET"]
+          if not re.fullmatch(r"[0-9a-f-]{36}",job) or not ts.isdigit() or not re.fullmatch(r"[0-9a-f]{64}",proof) or not secret: raise SystemExit("Missing or malformed owner authorization proof.")
+          if abs(int(time.time()*1000)-int(ts))>300000: raise SystemExit("Owner authorization proof expired; start a new build.")
+          message=f"{job}|release|{alias}|{ts}".encode()
+          expected=hmac.new(secret.encode(),message,hashlib.sha256).hexdigest()
+          if not hmac.compare_digest(expected,proof): raise SystemExit("Invalid owner authorization proof.")
+          print("Signed owner authorization verified.")
+          PY
       - name: Configure permanent release signing
+        if: inputs.build_type == 'release'
         env:
           ARTIFEX_RELEASE_KEYSTORE_BASE64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
           ARTIFEX_RELEASE_STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
@@ -147,6 +193,7 @@ jobs:
           PY
           echo "ARTIFEX_RELEASE_KEYSTORE_PATH=$ARTIFEX_RELEASE_KEYSTORE_PATH" >> "$GITHUB_ENV"
       - name: Build signed production release APK
+        if: inputs.build_type == 'release'
         working-directory: input/android
         env:
           ARTIFEX_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/artifex-release.jks
@@ -168,20 +215,34 @@ jobs:
           mkdir -p ../out
           cp "$APK" ../out/artifex-release.apk
           sha256sum ../out/artifex-release.apk > ../out/SHA256SUMS.txt
-      - name: Upload release outputs to workflow artifacts
+      - name: Build installable debug APK
+        if: inputs.build_type == 'debug'
+        working-directory: input/android
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace clean assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          mkdir -p ../out
+          cp "$APK" ../out/artifex-debug.apk
+          sha256sum ../out/artifex-debug.apk > ../out/SHA256SUMS.txt
+      - name: Upload APK outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: artifex-android-release-${{ inputs.job_id }}
+          name: artifex-android-${{ inputs.build_type }}-${{ inputs.job_id }}
           path: input/out/
           retention-days: 7
       - name: Return APK to temporary download service
         env:
           JOB_ID: ${{ inputs.job_id }}
+          BUILD_TYPE: ${{ inputs.build_type }}
           WORKER_URL: ${{ vars.ARTIFEX_WORKER_URL }}
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-release.apk "$WORKER_URL/runner/result?job=$JOB_ID"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-$BUILD_TYPE.apk "$WORKER_URL/runner/result?job=$JOB_ID"
       - name: Report failed build to temporary job status
         if: failure()
         env:
