@@ -42,6 +42,24 @@ jobs:
           z.extractall("input")
           PY
           test -s input/www/index.html
+          if [ ! -s input/android-build-config.json ]; then
+            echo "Legacy saved-artifact package detected; deriving Android settings from its Capacitor config."
+            python3 - <<'PY'
+          import json, pathlib, re
+          config=pathlib.Path("input/capacitor.config.ts")
+          if not config.is_file(): raise SystemExit("Android settings are missing and capacitor.config.ts was not found.")
+          source=config.read_text()
+          def required(pattern,label):
+            match=re.search(pattern,source)
+            if not match: raise SystemExit("Could not read "+label+" from capacitor.config.ts.")
+            return match.group(1)
+          package_id=required(r"appId\\s*:\\s*['\\"]([^'\\"]+)['\\"]","package ID")
+          app_name=required(r"appName\\s*:\\s*['\\"]([^'\\"]+)['\\"]","app name")
+          color_match=re.search(r"backgroundColor\\s*:\\s*['\\"](#[0-9a-fA-F]{6})['\\"]",source)
+          data={"schemaVersion":1,"appName":app_name,"packageId":package_id,"versionName":"1.0.0","versionCode":1,"targetSdk":36,"minSdk":24,"orientation":"unspecified","offlineMode":True,"themeColor":color_match.group(1) if color_match else "#080B18","permissions":{"camera":False,"microphone":False,"location":False,"notifications":False,"files":True}}
+          pathlib.Path("input/android-build-config.json").write_text(json.dumps(data,indent=2)+"\\n")
+          PY
+          fi
           test -s input/android-build-config.json
       - uses: actions/setup-java@v4
         with:
@@ -59,11 +77,23 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund
-          npx esbuild scripts/native-bridge.ts --bundle --platform=browser --format=iife --target=es2020 --outfile=www/artifex-native.js
+          if [ -f scripts/native-bridge.ts ]; then
+            npx esbuild scripts/native-bridge.ts --bundle --platform=browser --format=iife --target=es2020 --outfile=www/artifex-native.js
+          else
+            echo "No optional native bridge in this saved-artifact package; keeping the artifact's own HTML5 runtime."
+          fi
           npx cap add android
           npx cap sync android
-          npx capacitor-assets generate --android
-          ARTIFEX_SPLASH_BG=$(python3 -c 'import json;print(json.load(open("android-build-config.json"))["themeColor"])') node scripts/apply-native-branding.mjs
+          if [ -f assets/icon-only.png ] || [ -f assets/icon.png ]; then
+            npx capacitor-assets generate --android
+          else
+            echo "No custom app icon supplied; using the generated Android launcher icon."
+          fi
+          if [ -f scripts/apply-native-branding.mjs ]; then
+            ARTIFEX_SPLASH_BG=$(python3 -c 'import json;print(json.load(open("android-build-config.json"))["themeColor"])') node scripts/apply-native-branding.mjs
+          elif [ -f scripts/copy-android-splash.mjs ]; then
+            node scripts/copy-android-splash.mjs
+          fi
       - name: Configure Android app metadata and permissions
         working-directory: input
         run: |
