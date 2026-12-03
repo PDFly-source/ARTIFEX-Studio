@@ -77,7 +77,10 @@ export default {
     if(!meta)return json({error:"Job expired or not found"},404,origin);
     if(!meta.tokenHash || !constantTimeEqual(meta.tokenHash, await sign(req.headers.get("X-Job-Token")||"", env.WORKER_SHARED_SECRET))) return json({error:"Invalid job token"},403,origin);
     const has=!!await env.APK_TEMP.get("job:"+p[1]+":result","arrayBuffer");
-    return json({jobId:p[1],status:has?"complete":meta.status,error:meta.error||undefined,expiresAt:meta.expires,resultReady:has});
+    // The metadata and result are separate KV keys and may be briefly inconsistent.
+    // Never advertise completion until this request can actually read the APK bytes.
+    const visibleStatus = has ? "complete" : (meta.status === "complete" ? "running" : meta.status);
+    return json({jobId:p[1],status:visibleStatus,error:meta.error||undefined,expiresAt:meta.expires,resultReady:has});
    }
    if(p[0]==="jobs" && validId(p[1]) && p[2]==="download" && req.method==="GET") {
     const result=await env.APK_TEMP.get("job:"+p[1]+":result","arrayBuffer");
