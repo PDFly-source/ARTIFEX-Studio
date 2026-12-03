@@ -164,6 +164,7 @@ jobs:
           ARTIFEX_RELEASE_KEYSTORE_BASE64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
           ARTIFEX_RELEASE_STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
           ARTIFEX_RELEASE_KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          ARTIFEX_RELEASE_KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
         working-directory: input
         run: |
           set -euo pipefail
