@@ -183,21 +183,18 @@ jobs:
           # Java's KeyStore API can read that alias even though keytool CLI cannot address it.
           cat > "$RUNNER_TEMP/NormalizeArtifexKeystore.java" <<'JAVA'
           import java.io.*;
-          import java.nio.file.*;
           import java.security.*;
           import java.security.cert.Certificate;
           import java.util.*;
           public class NormalizeArtifexKeystore {
             public static void main(String[] args) throws Exception {
-              String sourcePath=args[0], targetAlias=args[1], storePass=args[2], keyPass=args[3], outputPath=args[4];
+              String sourcePath=args[0], targetAlias=args[1], storePass=args[2], configuredKeyPass=args[3], outputPath=args[4], modePath=args[5];
               KeyStore source=null;
               Exception last=null;
               for (String type : new String[]{"PKCS12","JKS"}) {
                 try {
                   KeyStore candidate=KeyStore.getInstance(type);
-                  try (InputStream in=new FileInputStream(sourcePath)) {
-                    candidate.load(in, storePass.toCharArray());
-                  }
+                  try (InputStream in=new FileInputStream(sourcePath)) { candidate.load(in, storePass.toCharArray()); }
                   source=candidate;
                   break;
                 } catch (Exception e) { last=e; }
@@ -211,28 +208,43 @@ jobs:
                 if (candidate.equals(targetAlias + String.valueOf((char)0))) found=candidate;
               }
               if (found==null) throw new Exception("Configured alias and its NUL-terminated variant were not found.");
-              if (found.equals(targetAlias)) {
-                System.out.println("Release keystore alias is already normalized.");
-                return;
+              String effectiveKeyPass=configuredKeyPass;
+              Key key=null;
+              try { key=source.getKey(found, configuredKeyPass.toCharArray()); }
+              catch (UnrecoverableKeyException | GeneralSecurityException first) {
+                if (!configuredKeyPass.equals(storePass)) {
+                  try {
+                    key=source.getKey(found, storePass.toCharArray());
+                    effectiveKeyPass=storePass;
+                  } catch (Exception second) {
+                    second.addSuppressed(first);
+                    throw new Exception("Private key could not be unlocked with the configured key password or the keystore password.", second);
+                  }
+                } else { throw first; }
               }
-              Key key=source.getKey(found, keyPass.toCharArray());
               if (!(key instanceof PrivateKey)) throw new Exception("The selected keystore entry is not a private key.");
               Certificate[] chain=source.getCertificateChain(found);
               if (chain==null || chain.length==0) throw new Exception("The private key has no certificate chain.");
               KeyStore normalized=KeyStore.getInstance("JKS");
               normalized.load(null, storePass.toCharArray());
-              normalized.setKeyEntry(targetAlias, key, keyPass.toCharArray(), chain);
-              try (OutputStream out=new FileOutputStream(outputPath)) {
-                normalized.store(out, storePass.toCharArray());
-              }
-              System.out.println("Normalized trailing-NUL release alias into a standard JKS entry.");
+              normalized.setKeyEntry(targetAlias, key, effectiveKeyPass.toCharArray(), chain);
+              try (OutputStream out=new FileOutputStream(outputPath)) { normalized.store(out, storePass.toCharArray()); }
+              try (Writer out=new FileWriter(modePath)) { out.write(effectiveKeyPass.equals(storePass) ? "store" : "configured"); }
+              System.out.println("Normalized release alias; private key unlock method validated.");
             }
           }
           JAVA
           javac -d "$RUNNER_TEMP" "$RUNNER_TEMP/NormalizeArtifexKeystore.java"
           NORMALIZED_KEYSTORE="$RUNNER_TEMP/artifex-release-normalized.jks"
-          java -cp "$RUNNER_TEMP" NormalizeArtifexKeystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" "$ARTIFEX_RELEASE_KEY_ALIAS" "$ARTIFEX_RELEASE_STORE_PASSWORD" "$ARTIFEX_RELEASE_KEY_PASSWORD" "$NORMALIZED_KEYSTORE"
+          KEY_PASSWORD_MODE="$RUNNER_TEMP/artifex-key-password-mode.txt"
+          java -cp "$RUNNER_TEMP" NormalizeArtifexKeystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" "$ARTIFEX_RELEASE_KEY_ALIAS" "$ARTIFEX_RELEASE_STORE_PASSWORD" "$ARTIFEX_RELEASE_KEY_PASSWORD" "$NORMALIZED_KEYSTORE" "$KEY_PASSWORD_MODE"
           export ARTIFEX_RELEASE_KEYSTORE_PATH="$NORMALIZED_KEYSTORE"
+          if [ "$(cat "$KEY_PASSWORD_MODE")" = "store" ]; then
+            export ARTIFEX_RELEASE_KEY_PASSWORD="$ARTIFEX_RELEASE_STORE_PASSWORD"
+            echo "Using the verified keystore password for the normalized private-key entry."
+          else
+            echo "Using the verified configured private-key password."
+          fi
           if ! keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -alias "$ARTIFEX_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
             echo "::error::The normalized release keystore does not contain the configured alias."
             exit 1
