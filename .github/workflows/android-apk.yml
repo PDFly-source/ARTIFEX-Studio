@@ -113,7 +113,73 @@ jobs:
             }
           }
           GRADLE
-      - name: Build installable debug APK
+      - name: Configure permanent release signing
+        env:
+          ARTIFEX_RELEASE_KEYSTORE_BASE64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
+          ARTIFEX_RELEASE_STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
+          ARTIFEX_RELEASE_KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          ARTIFEX_RELEASE_KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
+        working-directory: input
+        run: |
+          set -euo pipefail
+          for key in ARTIFEX_RELEASE_KEYSTORE_BASE64 ARTIFEX_RELEASE_STORE_PASSWORD ARTIFEX_RELEASE_KEY_ALIAS ARTIFEX_RELEASE_KEY_PASSWORD; do
+            if [ -z "${!key:-}" ]; then echo "::error::Required GitHub Secret $key is missing."; exit 1; fi
+          done
+          export ARTIFEX_RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/artifex-release.jks"
+          printf '%s' "$ARTIFEX_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$ARTIFEX_RELEASE_KEYSTORE_PATH"
+          test -s "$ARTIFEX_RELEASE_KEYSTORE_PATH"
+          keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -alias "$ARTIFEX_RELEASE_KEY_ALIAS" >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("android/app/build.gradle")
+          s=p.read_text()
+          if "signingConfigs" in s and "signingConfigs.release" in s:
+              raise SystemExit("Unexpected pre-existing release signing config; refusing ambiguous signing setup.")
+          build_match=re.search(r'(?m)^([ \\t]*)buildTypes\\s*\\{',s)
+          if not build_match: raise SystemExit("Could not locate Android buildTypes block.")
+          indent=build_match.group(1)
+          signing=(indent+"signingConfigs {\\n"+indent+"    release {\\n"+indent+"        storeFile file(System.getenv('ARTIFEX_RELEASE_KEYSTORE_PATH'))\\n"+indent+"        storePassword System.getenv('ARTIFEX_RELEASE_STORE_PASSWORD')\\n"+indent+"        keyAlias System.getenv('ARTIFEX_RELEASE_KEY_ALIAS')\\n"+indent+"        keyPassword System.getenv('ARTIFEX_RELEASE_KEY_PASSWORD')\\n"+indent+"    }\\n"+indent+"}\\n")
+          s=s[:build_match.start()]+signing+s[build_match.start():]
+          start=re.search(r'(?m)^\\s*release\\s*\\{',s[build_match.end():])
+          if not start: raise SystemExit("Could not locate release build type.")
+          start=build_match.end()+start.start()
+          opening=s.find('{',start)
+          depth=0; closing=None
+          for i in range(opening,len(s)):
+              if s[i]=='{': depth+=1
+              elif s[i]=='}':
+                  depth-=1
+                  if depth==0: closing=i; break
+          if closing is None: raise SystemExit("Malformed release build type.")
+          body=s[opening+1:closing]
+          if "signingConfig" in body: raise SystemExit("Release build already has a signingConfig; refusing overwrite.")
+          s=s[:opening+1]+"\\n            signingConfig signingConfigs.release"+s[opening+1:]
+          p.write_text(s)
+          PY
+          echo "ARTIFEX_RELEASE_KEYSTORE_PATH=$ARTIFEX_RELEASE_KEYSTORE_PATH" >> "$GITHUB_ENV"
+      - name: Build signed production release APK
+        working-directory: input/android
+        env:
+          ARTIFEX_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/artifex-release.jks
+          ARTIFEX_RELEASE_STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
+          ARTIFEX_RELEASE_KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          ARTIFEX_RELEASE_KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace clean assembleRelease; then break; fi
+            if [ "$attempt" -eq 3 ]; then echo "::error::Android release build failed after 3 attempts."; exit 1; fi
+            echo "Release build attempt $attempt failed; retrying."
+            sleep $((attempt * 15))
+          done
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          mkdir -p ../out
+          cp "$APK" ../out/artifex-release.apk
+          sha256sum ../out/artifex-release.apk > ../out/SHA256SUMS.txt
         working-directory: input/android
         run: |
           set -euo pipefail
@@ -138,7 +204,7 @@ jobs:
       - name: Upload release outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: artifex-android-debug-${{ inputs.job_id }}
+          name: artifex-android-release-${{ inputs.job_id }}
           path: input/out/
           retention-days: 7
       - name: Return APK to temporary download service
@@ -148,7 +214,7 @@ jobs:
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-debug.apk "$WORKER_URL/runner/result?job=$JOB_ID"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-release.apk "$WORKER_URL/runner/result?job=$JOB_ID"
       - name: Report failed build to temporary job status
         if: failure()
         env:
