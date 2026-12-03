@@ -40,7 +40,12 @@ export default {
    if(p[0]==="health" && req.method==="GET") return json({ok:true,service:"ARTIFEX APK Builder",storage:"Workers KV temporary",r2:false});
    if(p[0]==="jobs" && p.length===1 && req.method==="POST") {
     if(!allowedOrigin(origin)) return json({error:"Origin not allowed",receivedOrigin:origin||"(missing)"},403,origin);
-    if(!env.WORKER_SHARED_SECRET || !env.GITHUB_TOKEN) return json({error:"APK builder secrets are not configured"},503,origin);\n    const buildType=u.searchParams.get("type")==="release"?"release":"debug";\n    if(buildType==="release") {\n      const supplied=req.headers.get("X-Owner-Build-Token")||"";\n      if(!env.ARTIFEX_OWNER_BUILD_TOKEN || !constantTimeEqual(supplied,env.ARTIFEX_OWNER_BUILD_TOKEN)) return json({error:"Owner authorization required for signed release builds."},403,origin);\n    }
+    if(!env.WORKER_SHARED_SECRET || !env.GITHUB_TOKEN) return json({error:"APK builder secrets are not configured"},503,origin);
+    const buildType=u.searchParams.get("type")==="release"?"release":"debug";
+    if(buildType==="release") {
+      const supplied=req.headers.get("X-Owner-Build-Token")||"";
+      if(!env.ARTIFEX_OWNER_BUILD_TOKEN || !constantTimeEqual(supplied,env.ARTIFEX_OWNER_BUILD_TOKEN)) return json({error:"Owner authorization required for signed release builds."},403,origin);
+    }
     const len=Number(req.headers.get("content-length")||0);
     if(len>MAX) return json({error:"Selected artifact package exceeds 20 MiB upload limit."},413,origin);
     const bytes=await req.arrayBuffer();
