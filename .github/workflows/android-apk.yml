@@ -211,7 +211,7 @@ jobs:
               String effectiveKeyPass=configuredKeyPass;
               Key key=null;
               try { key=source.getKey(found, configuredKeyPass.toCharArray()); }
-              catch (UnrecoverableKeyException | GeneralSecurityException first) {
+              catch (GeneralSecurityException first) {
                 if (!configuredKeyPass.equals(storePass)) {
                   try {
                     key=source.getKey(found, storePass.toCharArray());
