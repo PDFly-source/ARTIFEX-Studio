@@ -84,7 +84,7 @@ export async function buildAndDownloadApkPackage(
         throw new Error('The downloaded APK ZIP archive is corrupt or incomplete.');
       }
       const apkEntries = Object.keys(apkArchive.files);
-      if (!apkArchive.file('AndroidManifest.xml') || !apkEntries.some(path => /^classes(?:\\d+)?\\.dex$/.test(path))) {
+      if (!apkArchive.file('AndroidManifest.xml') || !apkEntries.some(path => /^classes(?:\d+)?\.dex$/.test(path))) {
         throw new Error('The downloaded file is a ZIP, but it is missing required Android APK manifest or DEX files.');
       }
       onStatus?.('APK structure verified. Calculating SHA-256 checksum…');
