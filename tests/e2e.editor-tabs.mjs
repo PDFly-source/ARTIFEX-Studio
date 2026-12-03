@@ -115,7 +115,11 @@ try {
     'tabs: ' + await tabCount() + ', close controls: ' + await closeCount());
 
   // Switch to the middle tab, then close the first (inactive) tab.
-  await page.$$eval('.artifex-editor-tabs > .group > button:first-child', (items) => items[1].click());
+  await page.$$eval('.artifex-editor-tabs > .group', (items) => {
+    const middleTabButton = items[1]?.querySelector('button');
+    if (!middleTabButton) throw new Error(`Expected middle editor tab button; found ${items.length} tab containers`);
+    middleTabButton.click();
+  });
   await sleep(250);
   await page.$$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[0].click());
   await sleep(500);
@@ -126,7 +130,11 @@ try {
   // Switch to the active last tab and close it; the previous tab must become active.
   await clickButton(page, 'New blank artifact tab');
   await sleep(300);
-  await page.$$eval('.artifex-editor-tabs > .group > button:first-child', (items) => items[items.length - 1].click());
+  await page.$$eval('.artifex-editor-tabs > .group', (items) => {
+    const lastTabButton = items[items.length - 1]?.querySelector('button');
+    if (!lastTabButton) throw new Error(`Expected last editor tab button; found ${items.length} tab containers`);
+    lastTabButton.click();
+  });
   await sleep(200);
   await page.$$eval('.artifex-editor-tabs button[aria-label^="Close "]', (items) => items[items.length - 1].click());
   await sleep(600);
