@@ -136,25 +136,13 @@ jobs:
           s=p.read_text()
           if "signingConfigs" in s and "signingConfigs.release" in s:
               raise SystemExit("Unexpected pre-existing release signing config; refusing ambiguous signing setup.")
-          build_match=re.search(r'(?m)^([ \\t]*)buildTypes\\s*\\{',s)
+          build_match=re.search(r'(?m)^([ \t]*)buildTypes\s*\{',s)
           if not build_match: raise SystemExit("Could not locate Android buildTypes block.")
           indent=build_match.group(1)
-          signing=(indent+"signingConfigs {\\n"+indent+"    release {\\n"+indent+"        storeFile file(System.getenv('ARTIFEX_RELEASE_KEYSTORE_PATH'))\\n"+indent+"        storePassword System.getenv('ARTIFEX_RELEASE_STORE_PASSWORD')\\n"+indent+"        keyAlias System.getenv('ARTIFEX_RELEASE_KEY_ALIAS')\\n"+indent+"        keyPassword System.getenv('ARTIFEX_RELEASE_KEY_PASSWORD')\\n"+indent+"    }\\n"+indent+"}\\n")
+          signing=(indent+"signingConfigs {\n"+indent+"    release {\n"+indent+"        storeFile file(System.getenv('ARTIFEX_RELEASE_KEYSTORE_PATH'))\n"+indent+"        storePassword System.getenv('ARTIFEX_RELEASE_STORE_PASSWORD')\n"+indent+"        keyAlias System.getenv('ARTIFEX_RELEASE_KEY_ALIAS')\n"+indent+"        keyPassword System.getenv('ARTIFEX_RELEASE_KEY_PASSWORD')\n"+indent+"    }\n"+indent+"}\n")
           s=s[:build_match.start()]+signing+s[build_match.start():]
-          start=re.search(r'(?m)^\\s*release\\s*\\{',s[build_match.end():])
-          if not start: raise SystemExit("Could not locate release build type.")
-          start=build_match.end()+start.start()
-          opening=s.find('{',start)
-          depth=0; closing=None
-          for i in range(opening,len(s)):
-              if s[i]=='{': depth+=1
-              elif s[i]=='}':
-                  depth-=1
-                  if depth==0: closing=i; break
-          if closing is None: raise SystemExit("Malformed release build type.")
-          body=s[opening+1:closing]
-          if "signingConfig" in body: raise SystemExit("Release build already has a signingConfig; refusing overwrite.")
-          s=s[:opening+1]+"\\n            signingConfig signingConfigs.release"+s[opening+1:]
+          s,n=re.subn(r'(buildTypes\s*\{\s*release\s*\{)',r'\1\n            signingConfig signingConfigs.release',s,count=1)
+          if n != 1: raise SystemExit("Could not safely attach the release signing config.")
           p.write_text(s)
           PY
           echo "ARTIFEX_RELEASE_KEYSTORE_PATH=$ARTIFEX_RELEASE_KEYSTORE_PATH" >> "$GITHUB_ENV"
@@ -180,27 +168,6 @@ jobs:
           mkdir -p ../out
           cp "$APK" ../out/artifex-release.apk
           sha256sum ../out/artifex-release.apk > ../out/SHA256SUMS.txt
-        working-directory: input/android
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --stacktrace clean assembleDebug; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::Android Gradle build failed after 3 attempts. See Gradle stacktrace above."
-              exit 1
-            fi
-            echo "Gradle build attempt $attempt failed; retrying after dependency mirror/cache refresh."
-            sleep $((attempt * 15))
-          done
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --verbose "$APK"
-          mkdir -p ../out
-          cp "$APK" ../out/artifex-debug.apk
-          sha256sum ../out/artifex-debug.apk > ../out/SHA256SUMS.txt
       - name: Upload release outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
