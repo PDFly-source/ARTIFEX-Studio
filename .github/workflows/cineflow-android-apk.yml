@@ -87,7 +87,7 @@ jobs:
             "webDir": "app/www",
             "plugins": {
               "SplashScreen": {
-                "launchShowDuration": 650,
+                "launchShowDuration": 450,
                 "launchAutoHide": true,
                 "backgroundColor": "#f0eeff",
                 "showSpinner": false,
@@ -100,6 +100,36 @@ jobs:
           npx cap add android
           npx cap sync android
           npx capacitor-assets generate --android
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          splash=Path("app/www/index.html").read_text()
+          player=Path("app/www/app.html").read_text()
+          if "PRIVATE • CINEMA • CONTROL" not in splash:
+              raise SystemExit("CineFlow splash brand tagline missing")
+          if "window.SPLASH_MS=3400" not in splash:
+              raise SystemExit("CineFlow 3.4-second splash duration missing")
+          if "window.SPLASH_NEXT='./app.html'" not in splash:
+              raise SystemExit("CineFlow splash-to-player handoff missing")
+          if 'screen.orientation.lock("landscape")' in player:
+              raise SystemExit("Player still forces landscape orientation")
+          manifest=Path("android/app/src/main/AndroidManifest.xml")
+          text=manifest.read_text()
+          match=re.search(r'<activity\\b[^>]*>', text)
+          if not match:
+              raise SystemExit("Android launcher activity missing")
+          tag=match.group(0)
+          if 'android:screenOrientation=' in tag:
+              tag=re.sub(r'android:screenOrientation="[^"]+"','android:screenOrientation="fullSensor"',tag)
+          else:
+              tag=tag[:-1]+' android:screenOrientation="fullSensor">'
+          if 'android:hardwareAccelerated=' not in tag:
+              tag=tag[:-1]+' android:hardwareAccelerated="true">'
+          manifest.write_text(text[:match.start()]+tag+text[match.end():])
+          if 'android:screenOrientation="fullSensor"' not in manifest.read_text():
+              raise SystemExit("Full-sensor orientation configuration failed")
+          print("CineFlow splash branding, 3.4s duration, handoff and fullSensor orientation verified")
+          PY
       - name: Configure resilient Maven Central mirror
         run: |
           set -euo pipefail
