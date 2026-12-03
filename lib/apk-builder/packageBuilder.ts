@@ -154,6 +154,6 @@ window.dispatchEvent(new CustomEvent('artifex:ready',{detail:{version:1}}));
     'File picking uses the Android WebView document picker. File sharing and microphone access depend on Android WebView support.',
     'Native launch branding may be followed by a full-screen HTML splash that closes after 2.8 seconds.',
     'Remote push requires a separate provider. This bridge supports local scheduled notifications only.'
-  ].join('\\n'));
+  ].join('\n'));
  const output=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});if(output.size>20*1024*1024)throw new Error('Compressed Android build package exceeds the 20 MiB cloud limit. Remove or optimize large media assets.');return output;
 }
