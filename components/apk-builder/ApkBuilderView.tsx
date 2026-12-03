@@ -26,7 +26,8 @@ export function ApkBuilderView() {
   const [offlineMode, setOfflineMode] = useState(true);
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);\n  const [buildComplete, setBuildComplete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [buildComplete, setBuildComplete] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
   const [analysingBrand, setAnalysingBrand] = useState(false);
