@@ -53,11 +53,11 @@ jobs:
             match=re.search(pattern,source)
             if not match: raise SystemExit("Could not read "+label+" from capacitor.config.ts.")
             return match.group(1)
-          package_id=required(r"appId\\s*:\\s*['\\"]([^'\\"]+)['\\"]","package ID")
-          app_name=required(r"appName\\s*:\\s*['\\"]([^'\\"]+)['\\"]","app name")
-          color_match=re.search(r"backgroundColor\\s*:\\s*['\\"](#[0-9a-fA-F]{6})['\\"]",source)
+          package_id=required(r"""appId\s*:\s*['"]([^'"]+)['"]""","package ID")
+          app_name=required(r"""appName\s*:\s*['"]([^'"]+)['"]""","app name")
+          color_match=re.search(r"""backgroundColor\s*:\s*['"](#[0-9a-fA-F]{6})['"]""",source)
           data={"schemaVersion":1,"appName":app_name,"packageId":package_id,"versionName":"1.0.0","versionCode":1,"targetSdk":36,"minSdk":24,"orientation":"unspecified","offlineMode":True,"themeColor":color_match.group(1) if color_match else "#080B18","permissions":{"camera":False,"microphone":False,"location":False,"notifications":False,"files":True}}
-          pathlib.Path("input/android-build-config.json").write_text(json.dumps(data,indent=2)+"\\n")
+          pathlib.Path("input/android-build-config.json").write_text(json.dumps(data,indent=2)+"\n")
           PY
           fi
           test -s input/android-build-config.json
