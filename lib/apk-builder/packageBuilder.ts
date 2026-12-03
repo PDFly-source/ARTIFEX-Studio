@@ -46,7 +46,7 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  zip.file('assets/splash.png',new Uint8Array(await brand.arrayBuffer()));
  zip.file('assets/branding.png',new Uint8Array(await brand.arrayBuffer()));
  web.file('manifest.webmanifest',JSON.stringify({name:o.appName,short_name:o.appName.slice(0,24),description:o.description,start_url:'./',scope:'./',display:'standalone',background_color:o.themeColor,theme_color:o.themeColor,icons:[{src:'./icons/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]},null,2));
- zip.file('app-meta.json',JSON.stringify({appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,description:o.description,tagline:o.tagline,targetSdk:36,minSdk:24,buildType:'release',htmlAnalysis:meta,splashMode:'native-system-splash-source-html-preserved',htmlSplashFile:splashHtmlName||null,supportFileCount:o.supportFiles.length},null,2));
+ zip.file('app-meta.json',JSON.stringify({appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,description:o.description,tagline:o.tagline,targetSdk:36,minSdk:24,buildType:'release',htmlAnalysis:meta,splashMode:splashIsHtml?'native-then-html-in-app-splash':(o.customSplash?'native-custom-image':'native-default-branding'),htmlSplashFile:splashHtmlName||null,supportFileCount:o.supportFiles.length},null,2));
  zip.file('android-build-config.json',JSON.stringify({schemaVersion:1,appName:o.appName,packageId:o.packageId,versionName:o.versionName,versionCode:o.versionCode,targetSdk:36,minSdk:24,orientation:o.orientation||'unspecified',offlineMode:o.offlineMode??true,themeColor:o.themeColor,permissions:o.permissions||{camera:false,microphone:false,location:false,notifications:true,files:true}},null,2));
  zip.file('capacitor.config.ts',"import type { CapacitorConfig } from '@capacitor/cli';\nconst config: CapacitorConfig = { appId: "+JSON.stringify(o.packageId)+", appName: "+JSON.stringify(o.appName)+", webDir: 'www', plugins: { SplashScreen: { launchShowDuration: 2800, launchAutoHide: true, backgroundColor: "+JSON.stringify(o.themeColor)+", androidSplashResourceName: 'splash', androidScaleType: 'CENTER_CROP', splashFullScreen: true, splashImmersive: true, showSpinner: false } } };\nexport default config;\n");
  zip.file('scripts/apply-native-branding.mjs', String.raw`import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
@@ -76,7 +76,7 @@ const bg=(process.env.ARTIFEX_SPLASH_BG||'10172A').replace('#','');
 const items=[
   '<item name="android:windowSplashScreenBackground">#'+bg+'</item>',
   '<item name="android:background">@drawable/splash</item>',
-  '<item name="android:windowSplashScreenAnimatedIcon">'+(htmlSplash?'@drawable/artifex_transparent':'@mipmap/ic_launcher')+'</item>',
+  '<item name="android:windowSplashScreenAnimatedIcon">'+(htmlSplash?'@drawable/artifex_transparent':'@drawable/splash')+'</item>',
   ...(htmlSplash?[]:['<item name="android:windowSplashScreenBrandingImage">@drawable/branding</item>']),
   '<item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>'
 ];
