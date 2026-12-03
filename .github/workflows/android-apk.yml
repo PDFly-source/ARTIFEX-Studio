@@ -164,7 +164,6 @@ jobs:
           ARTIFEX_RELEASE_KEYSTORE_BASE64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
           ARTIFEX_RELEASE_STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
           ARTIFEX_RELEASE_KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
-          ARTIFEX_RELEASE_KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
         working-directory: input
         run: |
           set -euo pipefail
@@ -270,15 +269,16 @@ jobs:
           if n != 1: raise SystemExit("Could not safely attach the release signing config.")
           p.write_text(s)
           PY
-          echo "ARTIFEX_RELEASE_KEYSTORE_PATH=$ARTIFEX_RELEASE_KEYSTORE_PATH" >> "$GITHUB_ENV"
+          {
+            printf 'ARTIFEX_RELEASE_KEYSTORE_PATH=%s\n' "$NORMALIZED_KEYSTORE"
+            printf 'ARTIFEX_RELEASE_KEY_PASSWORD=%s\n' "$ARTIFEX_RELEASE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
       - name: Build signed production release APK
         if: inputs.build_type == 'release'
         working-directory: input/android
         env:
-          ARTIFEX_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/artifex-release.jks
           ARTIFEX_RELEASE_STORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
           ARTIFEX_RELEASE_KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
-          ARTIFEX_RELEASE_KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
