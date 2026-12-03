@@ -1,4 +1,5 @@
 import type { Artifact } from '@/types';
+import JSZip from 'jszip';
 import { buildArtifactAppKitZip } from '@/lib/artifacts/appPackaging';
 import { saveApkBuild, type ApkBuildMetadata } from '@/lib/apk-builder/buildHistory';
 
@@ -75,7 +76,18 @@ export async function buildAndDownloadApkPackage(
       if (apk.size < 1024 || !isZip || (apk.type && apk.type !== 'application/vnd.android.package-archive')) {
         throw new Error('The build returned an invalid APK file.');
       }
-      onStatus?.('Calculating APK SHA-256 checksum…');
+      onStatus?.('Inspecting Android package structure…');
+      let apkArchive: JSZip;
+      try {
+        apkArchive = await JSZip.loadAsync(apk, { checkCRC32: true, createFolders: false });
+      } catch {
+        throw new Error('The downloaded APK ZIP archive is corrupt or incomplete.');
+      }
+      const apkEntries = Object.keys(apkArchive.files);
+      if (!apkArchive.file('AndroidManifest.xml') || !apkEntries.some(path => /^classes(?:\\d+)?\\.dex$/.test(path))) {
+        throw new Error('The downloaded file is a ZIP, but it is missing required Android APK manifest or DEX files.');
+      }
+      onStatus?.('APK structure verified. Calculating SHA-256 checksum…');
       const digest = await crypto.subtle.digest('SHA-256', await apk.arrayBuffer());
       const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
       const fileName = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) + '.apk';
