@@ -181,6 +181,9 @@ jobs:
           fi
           if ! keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -alias "$ARTIFEX_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
             echo "::error::The configured ARTIFEX_RELEASE_KEY_ALIAS was not found in the decoded keystore."
+            echo "::group::Aliases present in the decoded keystore (alias names are not secret)"
+            sed -n '/^[^,]*, .*PrivateKeyEntry/p; /^[^,]*, .*trustedCertEntry/p' "$STORE_LIST" || true
+            echo "::endgroup::"
             exit 1
           fi
           if ! keytool -certreq -noprompt -alias "$ARTIFEX_RELEASE_KEY_ALIAS" -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -keypass "$ARTIFEX_RELEASE_KEY_PASSWORD" -file "$RUNNER_TEMP/artifex-key-check.csr" >/dev/null 2>&1; then
