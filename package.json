@@ -24,7 +24,7 @@
     "test:live:phase4": "GIFT_BASE_URL=https://pdfly-source.github.io/ARTIFEX-Studio/ node tests/e2e.phase4.mjs",
     "test:workspace": "esbuild tests/workspace.phase1.test.ts --bundle --platform=node --format=esm --outfile=/tmp/workspace.phase1.mjs --log-level=error && node /tmp/workspace.phase1.mjs",
     "test:merge": "esbuild tests/merge.engine.test.ts --bundle --platform=node --format=esm --outfile=/tmp/merge.engine.mjs --log-level=error && node /tmp/merge.engine.mjs",
-    "test:ci": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:backup-zip && npm run test:backup-checksum && npm run test:backup-roundtrip-recovery && npm run test:app-packaging && npm run test:merge && npm run test:safety && npm run test:evolution && npm run test:local-upgrade && npm run test:safety",
+    "test:ci": "npm run test:unit && npm run test:migration && npm run test:phase2 && npm run test:phase3 && npm run test:phase4 && npm run test:workspace && npm run test:backup-zip && npm run test:backup-checksum && npm run test:backup-roundtrip-recovery && npm run test:app-packaging && npm run test:apk-builder-bridge && npm run test:merge && npm run test:safety && npm run test:evolution && npm run test:local-upgrade && npm run test:safety",
     "test:safety": "esbuild tests/safety.guard.test.ts --bundle --platform=node --format=esm --outfile=/tmp/safety.guard.mjs --log-level=error && node /tmp/safety.guard.mjs",
     "test:evolution": "esbuild tests/evolution.test.ts --bundle --platform=node --format=esm --outfile=/tmp/evolution.mjs --log-level=error && node /tmp/evolution.mjs",
     "test:local-upgrade": "esbuild tests/local-intelligence.test.ts --bundle --platform=node --format=esm --outfile=/tmp/local-intelligence.mjs --log-level=error && node /tmp/local-intelligence.mjs && npm run test:artifact-analysis && npm run test:patch-preflight && npm run test:dependency-mapper && npm run test:minimal-patch && npm run test:function-map && npm run test:function-replacement && npm run test:upgrade-guardian",
@@ -40,7 +40,8 @@
     "test:backup-roundtrip-recovery": "esbuild tests/backup.roundtrip-recovery.test.ts --bundle --platform=node --format=esm --outfile=/tmp/backup.roundtrip-recovery.mjs --log-level=error && node /tmp/backup.roundtrip-recovery.mjs",
     "test:app-packaging": "esbuild tests/artifact-app-packaging.test.ts --bundle --platform=node --format=esm --outfile=/tmp/artifact-app-packaging.mjs --log-level=error && node /tmp/artifact-app-packaging.mjs",
     "test:e2e:editor": "node tests/e2e.editor-tabs.mjs",
-    "test:e2e:live-artifact": "node tests/e2e.live-artifact.mjs"
+    "test:e2e:live-artifact": "node tests/e2e.live-artifact.mjs",
+    "test:apk-builder-bridge": "node tests/apk-builder-bridge.test.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
