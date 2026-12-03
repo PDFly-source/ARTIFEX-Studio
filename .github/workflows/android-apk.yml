@@ -182,7 +182,14 @@ jobs:
           if ! keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -alias "$ARTIFEX_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
             echo "::error::The configured ARTIFEX_RELEASE_KEY_ALIAS was not found in the decoded keystore."
             echo "::group::Aliases present in the decoded keystore (alias names are not secret)"
-            sed -n '/^[^,]*, .*PrivateKeyEntry/p; /^[^,]*, .*trustedCertEntry/p' "$STORE_LIST" || true
+            python3 - "$STORE_LIST" <<'PY'
+          import sys
+          for raw in open(sys.argv[1], encoding="utf-8", errors="replace"):
+              if ", PrivateKeyEntry" in raw or ", trustedCertEntry" in raw:
+                  alias = raw.split(",", 1)[0]
+                  print("Keystore alias UTF-8 hex:", alias.encode("utf-8", errors="backslashreplace").hex())
+                  print("Keystore alias character count:", len(alias))
+          PY
             echo "::endgroup::"
             exit 1
           fi
