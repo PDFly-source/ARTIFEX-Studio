@@ -130,7 +130,7 @@ export function ApkBuilderView() {
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
       await buildAndDownloadApkPackage(zip,name,setStatus);
-      setBuildComplete(true); setStatus('APK downloaded and verified.');\n      toast.success('Your Android APK is ready!');
+      setBuildComplete(true); setStatus('Signed release APK downloaded and verified.');\n      toast.success('Your signed production APK is ready!');
     } catch(e) { toast.error(e instanceof Error ? e.message : 'APK build failed.'); }
     finally { setBusy(false); }
   };
@@ -198,8 +198,8 @@ export function ApkBuilderView() {
     </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">5. Build and release</h2></div>
-      <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Release signing is a separate protected step. Never reuse the Android debug key for production. A stable private release keystore is required for updates to install over the previous version.</div>
-      <Button disabled={!ready || busy} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building your APK…' : 'Build Android APK'}</Button>
+      <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Builds a production release APK signed with your permanent private release keystore. The same signing identity is required for future app updates; debug signing is not used.</div>
+      <Button disabled={!ready || busy} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building signed release APK…' : 'Build Signed Release APK'}</Button>
       {buildComplete && <div role="status" aria-live="polite" className="relative overflow-hidden rounded-2xl border border-[var(--status-success)]/40 bg-[var(--status-success)]/10 p-5">
         <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-[var(--status-success)]/15 blur-3xl"/>
         <div className="relative flex flex-col items-center text-center">
