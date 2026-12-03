@@ -91,11 +91,18 @@ jobs:
         with:
           cmdline-tools-version: 12266719
           packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Cache npm packages for generated Android projects
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-artifex-npm-${{ hashFiles('input/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-artifex-npm-
       - name: Prepare Capacitor and branding
         working-directory: input
         run: |
           set -euo pipefail
-          npm install --no-audit --no-fund
+          npm install --prefer-offline --no-audit --no-fund --cache "$HOME/.npm"
           # Record the user's original HTML5 bytes before Capacitor processes the web bundle.
           SOURCE_HTML_SHA256="$(sha256sum www/index.html | cut -d ' ' -f1)"
           echo "ARTIFEX_SOURCE_HTML_SHA256=$SOURCE_HTML_SHA256" >> "$GITHUB_ENV"
@@ -314,6 +321,11 @@ jobs:
             printf 'ARTIFEX_RELEASE_KEYSTORE_PATH=%s\n' "$NORMALIZED_KEYSTORE"
             printf 'ARTIFEX_RELEASE_KEY_PASSWORD=%s\n' "$ARTIFEX_RELEASE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
+      - name: Cache Gradle distributions and dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          gradle-home-cache-cleanup: true
       - name: Build signed production release APK
         if: inputs.build_type == 'release'
         working-directory: input/android
@@ -323,7 +335,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --stacktrace clean assembleRelease; then break; fi
+            if ./gradlew --no-daemon --stacktrace --build-cache --parallel --max-workers=2 assembleRelease; then break; fi
             if [ "$attempt" -eq 3 ]; then echo "::error::Android release build failed after 3 attempts."; exit 1; fi
             echo "Release build attempt $attempt failed; retrying."
             sleep $((attempt * 15))
@@ -340,7 +352,7 @@ jobs:
         working-directory: input/android
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace clean assembleDebug
+          ./gradlew --no-daemon --stacktrace --build-cache --parallel --max-workers=2 assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
