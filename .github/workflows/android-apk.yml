@@ -17,6 +17,14 @@ on:
         description: Owner release key alias (required for release)
         required: false
         type: string
+      owner_timestamp:
+        description: Signed owner authorization timestamp (Worker generated)
+        required: false
+        type: string
+      owner_proof:
+        description: Signed owner authorization proof (Worker generated)
+        required: false
+        type: string
 permissions:
   contents: read
   actions: read
@@ -127,20 +135,29 @@ jobs:
             }
           }
           GRADLE
-      - name: Validate owner release authorization and key alias
+      - name: Validate signed owner authorization and key alias
         if: inputs.build_type == 'release'
         env:
           REQUESTED_ALIAS: ${{ inputs.key_alias }}
           CONFIGURED_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          OWNER_TIMESTAMP: ${{ inputs.owner_timestamp }}
+          OWNER_PROOF: ${{ inputs.owner_proof }}
+          SHARED_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
+          JOB_ID: ${{ inputs.job_id }}
         run: |
           set -euo pipefail
-          test -n "$REQUESTED_ALIAS" || { echo "::error::Enter the owner release key alias."; exit 1; }
-          test -n "$CONFIGURED_ALIAS" || { echo "::error::ARTIFEX_RELEASE_KEY_ALIAS is not configured."; exit 1; }
-          if [ "$REQUESTED_ALIAS" != "$CONFIGURED_ALIAS" ]; then
-            echo "::error::The supplied key alias does not match the configured owner signing key."
-            exit 1
-          fi
-          echo "Owner key alias accepted."
+          test -n "$REQUESTED_ALIAS" && test -n "$CONFIGURED_ALIAS" || { echo "::error::Release key alias is missing."; exit 1; }
+          test "$REQUESTED_ALIAS" = "$CONFIGURED_ALIAS" || { echo "::error::The supplied key alias does not match the configured owner signing key."; exit 1; }
+          python3 - <<'PY'
+          import hashlib,hmac,os,re,time
+          job=os.environ["JOB_ID"]; alias=os.environ["REQUESTED_ALIAS"]; ts=os.environ["OWNER_TIMESTAMP"]; proof=os.environ["OWNER_PROOF"]; secret=os.environ["SHARED_SECRET"]
+          if not re.fullmatch(r"[0-9a-f-]{36}",job) or not ts.isdigit() or not re.fullmatch(r"[0-9a-f]{64}",proof) or not secret: raise SystemExit("Missing or malformed owner authorization proof.")
+          if abs(int(time.time()*1000)-int(ts))>300000: raise SystemExit("Owner authorization proof expired; start a new build.")
+          message=f"{job}|release|{alias}|{ts}".encode()
+          expected=hmac.new(secret.encode(),message,hashlib.sha256).hexdigest()
+          if not hmac.compare_digest(expected,proof): raise SystemExit("Invalid owner authorization proof.")
+          print("Signed owner authorization verified.")
+          PY
       - name: Configure permanent release signing
         if: inputs.build_type == 'release'
         env:
