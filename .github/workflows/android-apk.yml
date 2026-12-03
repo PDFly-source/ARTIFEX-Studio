@@ -1,4 +1,4 @@
-name: Build standalone ARTIFEX Android release
+name: Build standalone ARTIFEX Android debug APK
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ concurrency:
   group: artifex-apk-${{ inputs.job_id }}
   cancel-in-progress: false
 jobs:
-  build-release:
+  build-debug:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -141,7 +141,40 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           mkdir -p ../out
           cp "$APK" ../out/artifex-debug.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" > ../out/apk-badging.txt
+          "$AAPT" dump permissions "$APK" > ../out/apk-permissions.txt
+          "$APKANALYZER" apk summary "$APK" > ../out/apk-summary.txt
           sha256sum ../out/artifex-debug.apk > ../out/SHA256SUMS.txt
+          python3 - <<'PY'
+          import hashlib,json,pathlib,re
+          out=pathlib.Path("../out")
+          cfg=json.loads(pathlib.Path("../android-build-config.json").read_text())
+          badging=(out/"apk-badging.txt").read_text()
+          perms=(out/"apk-permissions.txt").read_text().splitlines()
+          summary=(out/"apk-summary.txt").read_text()
+          apk=out/"artifex-debug.apk"
+          report={
+            "schemaVersion":1,
+            "buildType":"debug",
+            "appName":cfg["appName"],
+            "packageId":cfg["packageId"],
+            "versionName":cfg["versionName"],
+            "versionCode":cfg["versionCode"],
+            "targetSdk":cfg["targetSdk"],
+            "minSdk":cfg["minSdk"],
+            "orientation":cfg["orientation"],
+            "offlineMode":cfg["offlineMode"],
+            "sizeBytes":apk.stat().st_size,
+            "sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),
+            "signatureVerified":True,
+            "permissions":perms,
+            "badging":badging,
+            "summary":summary
+          }
+          (out/"build-report.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
       - name: Upload release outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
