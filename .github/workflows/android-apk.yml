@@ -81,8 +81,20 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund
+          # Record the user's original HTML5 bytes before Capacitor processes the web bundle.
+          SOURCE_HTML_SHA256="$(sha256sum www/index.html | cut -d ' ' -f1)"
+          echo "ARTIFEX_SOURCE_HTML_SHA256=$SOURCE_HTML_SHA256" >> "$GITHUB_ENV"
           npx cap add android
           npx cap sync android
+          # Capacitor must copy the exact original HTML document into the native WebView assets.
+          COPIED_HTML="android/app/src/main/assets/public/index.html"
+          test -s "$COPIED_HTML"
+          COPIED_HTML_SHA256="$(sha256sum "$COPIED_HTML" | cut -d ' ' -f1)"
+          if [ "$COPIED_HTML_SHA256" != "$SOURCE_HTML_SHA256" ]; then
+            echo "::error::HTML5 source integrity check failed: Capacitor changed the original index.html bytes."
+            exit 1
+          fi
+          echo "HTML5 source integrity verified after Capacitor sync (SHA-256: $SOURCE_HTML_SHA256)."
           npx capacitor-assets generate --android
           ARTIFEX_SPLASH_BG=$(python3 -c 'import json;print(json.load(open("android-build-config.json"))["themeColor"])') node scripts/apply-native-branding.mjs
       - name: Configure Android app metadata and permissions
@@ -321,6 +333,18 @@ jobs:
           mkdir -p ../out
           cp "$APK" ../out/artifex-debug.apk
           sha256sum ../out/artifex-debug.apk > ../out/SHA256SUMS.txt
+      - name: Verify original HTML5 source remains unchanged in APK package
+        working-directory: input
+        run: |
+          set -euo pipefail
+          COPIED_HTML="android/app/src/main/assets/public/index.html"
+          test -s "$COPIED_HTML"
+          COPIED_HTML_SHA256="$(sha256sum "$COPIED_HTML" | cut -d ' ' -f1)"
+          if [ "$COPIED_HTML_SHA256" != "$ARTIFEX_SOURCE_HTML_SHA256" ]; then
+            echo "::error::HTML5 source integrity check failed before APK artifact upload."
+            exit 1
+          fi
+          echo "PASS: original HTML5 file is byte-for-byte unchanged in the Android WebView package."
       - name: Upload APK outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
