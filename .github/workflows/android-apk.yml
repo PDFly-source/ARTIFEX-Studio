@@ -89,7 +89,6 @@ jobs:
             if perms.get(key) and permission not in m:
               m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\n    <application',1)
             m=m.replace("<application",'<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <application',1)
-            m=m.replace("<application",'<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <application',1)
           if not c.get("offlineMode",True) and "android.permission.INTERNET" not in m:
             m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
           orientation=c.get("orientation","unspecified")
