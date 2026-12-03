@@ -1,4 +1,4 @@
-name: Build standalone ARTIFEX Android release
+name: Build standalone ARTIFEX Android signed release APK
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ concurrency:
   group: artifex-apk-${{ inputs.job_id }}
   cancel-in-progress: false
 jobs:
-  build-release:
+  build-debug:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -42,6 +42,24 @@ jobs:
           z.extractall("input")
           PY
           test -s input/www/index.html
+          if [ ! -s input/android-build-config.json ]; then
+            echo "Legacy saved-artifact package detected; deriving Android settings from its Capacitor config."
+            python3 - <<'PY'
+          import json, pathlib, re
+          config=pathlib.Path("input/capacitor.config.ts")
+          if not config.is_file(): raise SystemExit("Android settings are missing and capacitor.config.ts was not found.")
+          source=config.read_text()
+          def required(pattern,label):
+            match=re.search(pattern,source)
+            if not match: raise SystemExit("Could not read "+label+" from capacitor.config.ts.")
+            return match.group(1)
+          package_id=required(r"""appId\s*:\s*['"]([^'"]+)['"]""","package ID")
+          app_name=required(r"""appName\s*:\s*['"]([^'"]+)['"]""","app name")
+          color_match=re.search(r"""backgroundColor\s*:\s*['"](#[0-9a-fA-F]{6})['"]""",source)
+          data={"schemaVersion":1,"appName":app_name,"packageId":package_id,"versionName":"1.0.0","versionCode":1,"targetSdk":36,"minSdk":24,"orientation":"unspecified","offlineMode":True,"themeColor":color_match.group(1) if color_match else "#080B18","permissions":{"camera":False,"microphone":False,"location":False,"notifications":False,"files":True}}
+          pathlib.Path("input/android-build-config.json").write_text(json.dumps(data,indent=2)+"\n")
+          PY
+          fi
           test -s input/android-build-config.json
       - uses: actions/setup-java@v4
         with:
@@ -59,10 +77,23 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund
+          if [ -f scripts/native-bridge.ts ]; then
+            npx esbuild scripts/native-bridge.ts --bundle --platform=browser --format=iife --target=es2020 --outfile=www/artifex-native.js
+          else
+            echo "No optional native bridge in this saved-artifact package; keeping the artifact's own HTML5 runtime."
+          fi
           npx cap add android
           npx cap sync android
-          npx capacitor-assets generate --android
-          ARTIFEX_SPLASH_BG=$(python3 -c 'import json;print(json.load(open("android-build-config.json"))["themeColor"])') node scripts/apply-native-branding.mjs
+          if [ -f assets/icon-only.png ] || [ -f assets/icon.png ]; then
+            npx capacitor-assets generate --android
+          else
+            echo "No custom app icon supplied; using the generated Android launcher icon."
+          fi
+          if [ -f scripts/apply-native-branding.mjs ]; then
+            ARTIFEX_SPLASH_BG=$(python3 -c 'import json;print(json.load(open("android-build-config.json"))["themeColor"])') node scripts/apply-native-branding.mjs
+          elif [ -f scripts/copy-android-splash.mjs ]; then
+            node scripts/copy-android-splash.mjs
+          fi
       - name: Configure Android app metadata and permissions
         working-directory: input
         run: |
@@ -87,9 +118,55 @@ jobs:
           for key,permission in names.items():
             if perms.get(key) and permission not in m:
               m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\n    <application',1)
+          m=m.replace("<application",'<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <application',1)
           if not c.get("offlineMode",True) and "android.permission.INTERNET" not in m:
             m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
+          orientation=c.get("orientation","unspecified")
+          if orientation in ("portrait","landscape"):
+            if re.search(r'<activity\b',m):
+              m=re.sub(r'<activity\b([^>]*)>',lambda match: '<activity'+(match.group(1) if 'android:screenOrientation=' in match.group(1) else match.group(1)+' android:screenOrientation="'+orientation+'"')+'>',m,count=1)
+            else: raise SystemExit("Android launcher activity not found for orientation setting")
           manifest.write_text(m)
+          PY
+      - name: Configure private release signing
+        working-directory: input/android/app
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ARTIFEX_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Missing ANDROID_KEYSTORE_PASSWORD secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD secret"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
+          chmod 600 release.keystore
+          keytool -list -keystore release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("build.gradle")
+          s=p.read_text()
+          if "signingConfigs" not in s:
+            s=re.sub(r'android\s*\{', '''android {
+              signingConfigs {
+                release {
+                  storeFile file("release.keystore")
+                  storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                  keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                }
+              }''', s, count=1)
+          marker=re.search(r'buildTypes\s*\{',s)
+          if not marker: raise SystemExit("Gradle buildTypes block not found")
+          release=re.search(r'release\s*\{',s[marker.end():])
+          if not release: raise SystemExit("Gradle release build type not found")
+          pos=marker.end()+release.end()
+          if "signingConfig signingConfigs.release" not in s[pos:pos+400]:
+            s=s[:pos]+'\n            signingConfig signingConfigs.release'+s[pos:]
+          p.write_text(s)
           PY
       - name: Configure resilient Maven Central mirror
         run: |
@@ -113,10 +190,15 @@ jobs:
             }
           }
           GRADLE
-      - name: Build installable debug APK
+      - name: Build debug and signed release APKs
         working-directory: input/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ARTIFEX_RELEASE_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ARTIFEX_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          trap 'rm -f app/release.keystore' EXIT
           for attempt in 1 2 3; do
             if ./gradlew --no-daemon --stacktrace clean assembleDebug; then
               break
@@ -134,11 +216,58 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           mkdir -p ../out
           cp "$APK" ../out/artifex-debug.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" > ../out/apk-badging.txt
+          "$AAPT" dump permissions "$APK" > ../out/apk-permissions.txt
+          "$APKANALYZER" apk summary "$APK" > ../out/apk-summary.txt
           sha256sum ../out/artifex-debug.apk > ../out/SHA256SUMS.txt
+          ./gradlew --no-daemon --stacktrace assembleRelease
+          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$RELEASE_APK"
+          "$APKSIGNER" verify --verbose --print-certs "$RELEASE_APK" > ../out/release-signature.txt
+          cp "$RELEASE_APK" ../out/artifex-release.apk
+          sha256sum ../out/artifex-release.apk >> ../out/SHA256SUMS.txt
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          out=pathlib.Path("../out")
+          apk=out/"artifex-release.apk"
+          cfg=json.loads(pathlib.Path("../android-build-config.json").read_text())
+          report={"schemaVersion":1,"buildType":"release","signed":True,"appName":cfg["appName"],"packageId":cfg["packageId"],"versionName":cfg["versionName"],"versionCode":cfg["versionCode"],"sizeBytes":apk.stat().st_size,"sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"signatureVerified":True}
+          (out/"release-build-report.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
+          python3 - <<'PY'
+          import hashlib,json,pathlib,re
+          out=pathlib.Path("../out")
+          cfg=json.loads(pathlib.Path("../android-build-config.json").read_text())
+          badging=(out/"apk-badging.txt").read_text()
+          perms=(out/"apk-permissions.txt").read_text().splitlines()
+          summary=(out/"apk-summary.txt").read_text()
+          apk=out/"artifex-debug.apk"
+          report={
+            "schemaVersion":1,
+            "buildType":"debug",
+            "appName":cfg["appName"],
+            "packageId":cfg["packageId"],
+            "versionName":cfg["versionName"],
+            "versionCode":cfg["versionCode"],
+            "targetSdk":cfg["targetSdk"],
+            "minSdk":cfg["minSdk"],
+            "orientation":cfg["orientation"],
+            "offlineMode":cfg["offlineMode"],
+            "sizeBytes":apk.stat().st_size,
+            "sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),
+            "signatureVerified":True,
+            "permissions":perms,
+            "badging":badging,
+            "summary":summary
+          }
+          (out/"build-report.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
       - name: Upload release outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: artifex-android-debug-${{ inputs.job_id }}
+          name: artifex-android-release-${{ inputs.job_id }}
           path: input/out/
           retention-days: 7
       - name: Return APK to temporary download service
@@ -148,7 +277,7 @@ jobs:
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-debug.apk "$WORKER_URL/runner/result?job=$JOB_ID"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-release.apk "$WORKER_URL/runner/result?job=$JOB_ID"
       - name: Report failed build to temporary job status
         if: failure()
         env:
