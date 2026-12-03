@@ -138,7 +138,6 @@ jobs:
             s=s[:pos]+'\n            signingConfig signingConfigs.release'+s[pos:]
           p.write_text(s)
           PY
-          rm -f "$ANDROID_KEYSTORE_BASE64"
       - name: Configure resilient Maven Central mirror
         run: |
           set -euo pipefail
@@ -161,10 +160,15 @@ jobs:
             }
           }
           GRADLE
-      - name: Build installable debug APK
+      - name: Build debug and signed release APKs
         working-directory: input/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          trap 'rm -f app/release.keystore' EXIT
           for attempt in 1 2 3; do
             if ./gradlew --no-daemon --stacktrace clean assembleDebug; then
               break
@@ -233,7 +237,7 @@ jobs:
       - name: Upload release outputs to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: artifex-android-debug-${{ inputs.job_id }}
+          name: artifex-android-release-${{ inputs.job_id }}
           path: input/out/
           retention-days: 7
       - name: Return APK to temporary download service
