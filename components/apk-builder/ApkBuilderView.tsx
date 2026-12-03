@@ -31,7 +31,7 @@ export function ApkBuilderView() {
   const [onboardingTitle, setOnboardingTitle] = useState('Welcome to your app');
   const [onboardingSubtitle, setOnboardingSubtitle] = useState('A better experience starts here.');
   const [orientation, setOrientation] = useState<'portrait'|'landscape'|'unspecified'>('unspecified');
-  const [offlineMode, setOfflineMode] = useState(true);
+  const [offlineMode, setOfflineMode] = useState(true);\n  const [buildProfile, setBuildProfile] = useState<'testing'|'offline'|'release-prep'>('testing');\n  const [releaseNotes, setReleaseNotes] = useState('');
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -154,7 +154,7 @@ export function ApkBuilderView() {
     if(!html) { toast.error('Upload the main HTML5 file.'); return; }
     setBuildComplete(false); setBusy(true); setStatus('Analysing HTML5 source…');
     try {
-      const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,accentColor,themeMode,onboardingEnabled,onboardingTitle,onboardingSubtitle,customIcon:icon,customSplash:splash,orientation,offlineMode,permissions};
+      const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,accentColor,themeMode,onboardingEnabled,onboardingTitle,onboardingSubtitle,customIcon:icon,customSplash:splash,orientation,offlineMode,buildProfile,releaseNotes,permissions};
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
       const result = await buildAndDownloadApkPackage(zip,name,setStatus,{packageId,versionName,versionCode:Number(versionCode)});
@@ -250,6 +250,10 @@ export function ApkBuilderView() {
     </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">6. Build and release</h2></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={labelClass}>Build profile<select className={inputClass} value={buildProfile} onChange={e=>{const value=e.target.value as typeof buildProfile;setBuildProfile(value);if(value==='offline')setOfflineMode(true);}}><option value="testing">Testing · debug APK</option><option value="offline">Offline · debug APK</option><option value="release-prep">Release preparation · debug APK</option></select><span className="mt-1 block text-[11px]">Profiles change the packaged build configuration. Every current cloud build is debug-signed; release preparation does not create a production-signed APK.</span></label>
+        <label className={labelClass}>Release notes<textarea className={inputClass} rows={3} maxLength={4000} value={releaseNotes} onChange={e=>setReleaseNotes(e.target.value)} placeholder="What changed in this version? These notes are included in the exported build metadata."/></label>
+      </div>
       <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Release signing is a separate protected step. Never reuse the Android debug key for production. A stable private release keystore is required for updates to install over the previous version.</div>
       <Button disabled={!ready || busy} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building your APK…' : 'Build Android APK'}</Button>
       {buildComplete && <div role="status" aria-live="polite" className="relative overflow-hidden rounded-2xl border border-[var(--status-success)]/40 bg-[var(--status-success)]/10 p-5">
