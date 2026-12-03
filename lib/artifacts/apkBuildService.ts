@@ -20,12 +20,18 @@ export async function buildAndDownloadApkPackage(
   onStatus?: (message: string) => void,
   options: { buildType?: "debug" | "release"; ownerToken?: string; keyAlias?: string } = {}
 ): Promise<void> {
+  const totalStartedAt = performance.now();
+  const formatElapsed = (ms: number) => {
+    const seconds = Math.max(0, Math.round(ms / 1000));
+    return seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`;
+  };
   onStatus?.('Preparing your Android app package…');
   if (zip.size > 20 * 1024 * 1024) {
     throw new Error('This artifact package is larger than the 20 MiB cloud-build limit.');
   }
 
-  onStatus?.('Uploading this artifact securely for a temporary build…');
+  onStatus?.(`Uploading ${(zip.size / 1024 / 1024).toFixed(2)} MiB package securely…`);
+  const uploadStartedAt = performance.now();
   const buildType = options.buildType || "debug";
   if (buildType === "release" && (!options.ownerToken?.trim() || !options.keyAlias?.trim())) throw new Error("Owner token and configured key alias are required for signed release builds.");
   const query = new URLSearchParams({type: buildType});
@@ -41,7 +47,8 @@ export async function buildAndDownloadApkPackage(
     throw new Error(detail || `Could not start the Android build (HTTP ${submitted.status}). Check the cloud builder configuration.`);
   }
 
-  onStatus?.('Build queued. Compiling Android APK…');
+  const uploadElapsed = performance.now() - uploadStartedAt;
+  onStatus?.(`Upload complete in ${formatElapsed(uploadElapsed)}. Android build queued…`);
   const startedAt = Date.now();
   while (Date.now() - startedAt < BUILD_TIMEOUT_MS) {
     await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
@@ -58,7 +65,9 @@ export async function buildAndDownloadApkPackage(
     if (status.status === 'failed') throw new Error(status.error || 'Android build failed. Open the GitHub Actions build log for details.');
     if (!statusResponse.ok) throw new Error(status.error || 'Could not check the Android build status.');
     if (status.resultReady || status.status === 'complete') {
-      onStatus?.('APK ready. Downloading and verifying the file…');
+      const compileElapsed = Date.now() - startedAt;
+      onStatus?.(`Android build finished in ${formatElapsed(compileElapsed)}. Downloading APK…`);
+      const downloadStartedAt = performance.now();
       // KV writes can become visible on different edges at slightly different times.
       // Retry a short-lived 404 after the status endpoint has reported the result ready.
       let download: Response | null = null;
@@ -79,6 +88,7 @@ export async function buildAndDownloadApkPackage(
         throw new Error(detail.slice(0, 240) || 'APK result is still syncing. Please retry the download in a moment.');
       }
       const apk = await download.blob();
+      const downloadElapsed = performance.now() - downloadStartedAt;
       if (apk.size < 1024 || apk.type !== 'application/vnd.android.package-archive') {
         throw new Error('The build returned an invalid APK file.');
       }
@@ -90,7 +100,7 @@ export async function buildAndDownloadApkPackage(
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      onStatus?.('APK downloaded.');
+      onStatus?.(`APK downloaded · compile ${formatElapsed(compileElapsed)} · upload ${formatElapsed(uploadElapsed)} · download ${formatElapsed(downloadElapsed)} · total ${formatElapsed(performance.now() - totalStartedAt)}`);
       return;
     }
     onStatus?.('Android build running… this can take several minutes.');
