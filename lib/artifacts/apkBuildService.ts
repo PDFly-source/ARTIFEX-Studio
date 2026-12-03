@@ -17,7 +17,8 @@ interface BuildJobResponse {
 export async function buildAndDownloadApkPackage(
   zip: Blob,
   appName: string,
-  onStatus?: (message: string) => void
+  onStatus?: (message: string) => void,
+  options: { buildType?: "debug" | "release"; ownerToken?: string; keyAlias?: string } = {}
 ): Promise<void> {
   onStatus?.('Preparing your Android app package…');
   if (zip.size > 20 * 1024 * 1024) {
@@ -25,9 +26,13 @@ export async function buildAndDownloadApkPackage(
   }
 
   onStatus?.('Uploading this artifact securely for a temporary build…');
-  const submitted = await fetch(BUILDER_URL + '/jobs', {
+  const buildType = options.buildType || "debug";
+  if (buildType === "release" && (!options.ownerToken?.trim() || !options.keyAlias?.trim())) throw new Error("Owner token and configured key alias are required for signed release builds.");
+  const query = new URLSearchParams({type: buildType});
+  if (options.keyAlias) query.set("alias", options.keyAlias.trim());
+  const submitted = await fetch(BUILDER_URL + '/jobs?' + query.toString(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/zip' },
+    headers: { 'Content-Type': 'application/zip', ...(buildType === 'release' ? { 'X-Owner-Build-Token': options.ownerToken!.trim() } : {}) },
     body: zip,
   });
   const job = (await submitted.json().catch(() => ({}))) as BuildJobResponse;
@@ -66,7 +71,7 @@ export async function buildAndDownloadApkPackage(
       const url = URL.createObjectURL(apk);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) + '.apk';
+      anchor.download = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) + (buildType === 'release' ? '-release' : '-debug') + '.apk';
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
