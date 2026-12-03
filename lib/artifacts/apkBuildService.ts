@@ -15,11 +15,20 @@ interface BuildJobResponse {
   githubDetail?: string;
 }
 
+export interface ApkBuildResult extends ApkBuildMetadata {
+  jobId: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+  historySaved: boolean;
+}
+
 export async function buildAndDownloadApkPackage(
   zip: Blob,
   appName: string,
-  onStatus?: (message: string) => void
-): Promise<void> {
+  onStatus?: (message: string) => void,
+  metadata?: Partial<ApkBuildMetadata>
+): Promise<ApkBuildResult> {
   onStatus?.('Preparing your Android app package…');
   if (zip.size > 20 * 1024 * 1024) {
     throw new Error('This artifact package is larger than the 20 MiB cloud-build limit.');
