@@ -46,7 +46,13 @@ export function ApkBuilderView() {
     catch { setBuildHistory([]); }
     finally { setHistoryLoading(false); }
   };
-  useEffect(() => { void refreshBuildHistory(); }, []);
+  useEffect(() => {
+    let active = true;
+    listApkBuilds().then(records => { if (active) setBuildHistory(records); })
+      .catch(() => { if (active) setBuildHistory([]); })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
+  }, []);
   const [analysingBrand, setAnalysingBrand] = useState(false);
   const packageIdValid = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(packageId);
   const versionCodeValid = /^\d+$/.test(versionCode) && Number(versionCode)>0 && Number.isSafeInteger(Number(versionCode));
