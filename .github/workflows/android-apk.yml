@@ -1,4 +1,4 @@
-name: Build standalone ARTIFEX Android debug APK
+name: Build standalone ARTIFEX Android signed release APK
 on:
   workflow_dispatch:
     inputs:
@@ -98,6 +98,47 @@ jobs:
             else: raise SystemExit("Android launcher activity not found for orientation setting")
           manifest.write_text(m)
           PY
+      - name: Configure private release signing
+        working-directory: input/android/app
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Missing ANDROID_KEYSTORE_PASSWORD secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD secret"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
+          chmod 600 release.keystore
+          keytool -list -keystore release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("build.gradle")
+          s=p.read_text()
+          if "signingConfigs" not in s:
+            s=re.sub(r'android\\s*\\{', '''android {
+              signingConfigs {
+                release {
+                  storeFile file("release.keystore")
+                  storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                  keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                }
+              }''', s, count=1)
+          marker=re.search(r'buildTypes\\s*\\{',s)
+          if not marker: raise SystemExit("Gradle buildTypes block not found")
+          release=re.search(r'release\\s*\\{',s[marker.end():])
+          if not release: raise SystemExit("Gradle release build type not found")
+          pos=marker.end()+release.end()
+          if "signingConfig signingConfigs.release" not in s[pos:pos+400]:
+            s=s[:pos]+'\\n            signingConfig signingConfigs.release'+s[pos:]
+          p.write_text(s)
+          PY
+          rm -f "$ANDROID_KEYSTORE_BASE64"
       - name: Configure resilient Maven Central mirror
         run: |
           set -euo pipefail
@@ -147,6 +188,20 @@ jobs:
           "$AAPT" dump permissions "$APK" > ../out/apk-permissions.txt
           "$APKANALYZER" apk summary "$APK" > ../out/apk-summary.txt
           sha256sum ../out/artifex-debug.apk > ../out/SHA256SUMS.txt
+          ./gradlew --no-daemon --stacktrace assembleRelease
+          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$RELEASE_APK"
+          "$APKSIGNER" verify --verbose --print-certs "$RELEASE_APK" > ../out/release-signature.txt
+          cp "$RELEASE_APK" ../out/artifex-release.apk
+          sha256sum ../out/artifex-release.apk >> ../out/SHA256SUMS.txt
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          out=pathlib.Path("../out")
+          apk=out/"artifex-release.apk"
+          cfg=json.loads(pathlib.Path("../android-build-config.json").read_text())
+          report={"schemaVersion":1,"buildType":"release","signed":True,"appName":cfg["appName"],"packageId":cfg["packageId"],"versionName":cfg["versionName"],"versionCode":cfg["versionCode"],"sizeBytes":apk.stat().st_size,"sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"signatureVerified":True}
+          (out/"release-build-report.json").write_text(json.dumps(report,indent=2)+"\\n")
+          PY
           python3 - <<'PY'
           import hashlib,json,pathlib,re
           out=pathlib.Path("../out")
@@ -188,7 +243,7 @@ jobs:
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-debug.apk "$WORKER_URL/runner/result?job=$JOB_ID"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-release.apk "$WORKER_URL/runner/result?job=$JOB_ID"
       - name: Report failed build to temporary job status
         if: failure()
         env:
