@@ -31,7 +31,9 @@ export function ApkBuilderView() {
   const [onboardingTitle, setOnboardingTitle] = useState('Welcome to your app');
   const [onboardingSubtitle, setOnboardingSubtitle] = useState('A better experience starts here.');
   const [orientation, setOrientation] = useState<'portrait'|'landscape'|'unspecified'>('unspecified');
-  const [offlineMode, setOfflineMode] = useState(true);\n  const [buildProfile, setBuildProfile] = useState<'testing'|'offline'|'release-prep'>('testing');\n  const [releaseNotes, setReleaseNotes] = useState('');
+  const [offlineMode, setOfflineMode] = useState(true);
+  const [buildProfile, setBuildProfile] = useState<'testing'|'offline'|'release-prep'>('testing');
+  const [releaseNotes, setReleaseNotes] = useState('');
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
