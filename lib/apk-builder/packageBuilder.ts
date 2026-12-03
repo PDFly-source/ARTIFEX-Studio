@@ -37,9 +37,21 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  }
  const brand=splashIsHtml?await png(lockup,1600,500):o.customSplash?await splashPng(o.customSplash,8*1024*1024,o.themeColor):await png(lockup,1600,500);
  const zip=new JSZip(),web=zip.folder('www');if(!web)throw new Error('Cannot create web app folder.');
- // Never rewrite, inject into, or normalize the user's main HTML5 document.
- web.file('index.html',o.htmlFile);
- if(splashIsHtml&&o.customSplash)web.file(splashHtmlName,await o.customSplash.text());
+ // Preserve the uploaded player byte-for-byte. When an HTML splash is selected, make it the
+ // WebView entry document and keep the original player at the same web root so relative assets
+ // continue resolving exactly as before. The splash redirects into the untouched player.
+ if(splashIsHtml&&o.customSplash){
+   web.file('artifex-original-index.html',o.htmlFile);
+   const splashSource=await o.customSplash.text();
+   const redirect=/window\\.SPLASH_NEXT\\s*=\\s*(['"]).*?\\1\\s*;/;
+   const redirected=splashSource.replace(redirect,"window.SPLASH_NEXT='./artifex-original-index.html';");
+   if(redirected===splashSource&&!/window\\.SPLASH_NEXT\\s*=/.test(splashSource)) throw new Error('HTML splash is missing the SPLASH_NEXT launch handoff.');
+   web.file('index.html',redirected);
+   web.file(splashHtmlName,splashSource);
+ }else{
+   // Never rewrite, inject into, or normalize the user's main HTML5 document.
+   web.file('index.html',o.htmlFile);
+ }
  if(o.customSplash&&!splashIsHtml)web.file('artifex-custom-splash.png',new Uint8Array(await brand.arrayBuffer()));
  for(const f of o.supportFiles){const raw=f.webkitRelativePath||f.name;const relative=f.webkitRelativePath?raw.split('/').slice(1).join('/'):raw;const path=safePath(relative);if(path.toLowerCase()!==o.htmlFile.name.toLowerCase()&&path.toLowerCase()!=='index.html')web.file(path,f);}
  zip.file('assets/icon-only.png',new Uint8Array(await icon.arrayBuffer()));
