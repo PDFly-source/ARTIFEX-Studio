@@ -174,7 +174,20 @@ jobs:
           export ARTIFEX_RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/artifex-release.jks"
           printf '%s' "$ARTIFEX_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$ARTIFEX_RELEASE_KEYSTORE_PATH"
           test -s "$ARTIFEX_RELEASE_KEYSTORE_PATH"
-          keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -alias "$ARTIFEX_RELEASE_KEY_ALIAS" >/dev/null
+          STORE_LIST="$RUNNER_TEMP/artifex-keystore-list.txt"
+          if ! keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" >"$STORE_LIST" 2>&1; then
+            echo "::error::Release keystore could not be opened. Check the Base64 keystore file and ARTIFEX_RELEASE_STORE_PASSWORD secret; no secret values were printed."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -alias "$ARTIFEX_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::The configured ARTIFEX_RELEASE_KEY_ALIAS was not found in the decoded keystore."
+            exit 1
+          fi
+          if ! keytool -certreq -noprompt -alias "$ARTIFEX_RELEASE_KEY_ALIAS" -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -keypass "$ARTIFEX_RELEASE_KEY_PASSWORD" -file "$RUNNER_TEMP/artifex-key-check.csr" >/dev/null 2>&1; then
+            echo "::error::The release key entry could not be unlocked. Check ARTIFEX_RELEASE_KEY_PASSWORD for this alias."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/artifex-key-check.csr" "$STORE_LIST"
           python3 - <<'PY'
           from pathlib import Path
           import re
