@@ -27,6 +27,9 @@ export function ApkBuilderView() {
   const [permissions, setPermissions] = useState({camera:false,microphone:false,location:false,notifications:true,files:true});
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [buildType, setBuildType] = useState<'debug'|'release'>('debug');
+  const [ownerToken, setOwnerToken] = useState('');
+  const [keyAlias, setKeyAlias] = useState('');
   const [buildComplete, setBuildComplete] = useState(false);
   const [report, setReport] = useState<{title:string;description:string;keywords:string[];colors:string[]}|null>(null);
   const [brandColors, setBrandColors] = useState<string[]>([]);
@@ -130,9 +133,9 @@ export function ApkBuilderView() {
       const options: ApkBuilderOptions = {htmlFile:html,supportFiles:support,appName:name,packageId,versionName,versionCode:Number(versionCode),description,tagline,themeColor,customIcon:icon,customSplash:splash,orientation,offlineMode,permissions};
       const zip = await buildApkBuilderPackage(options);
       setStatus('Sending temporary Android build package…');
-      await buildAndDownloadApkPackage(zip,name,setStatus);
-      setBuildComplete(true); setStatus('Signed release APK downloaded and verified.');
-      toast.success('Your signed production APK is ready!');
+      await buildAndDownloadApkPackage(zip,name,setStatus,{buildType,ownerToken,keyAlias});
+      setBuildComplete(true); setStatus(buildType === 'release' ? 'Owner-signed release APK downloaded and verified.' : 'Debug APK downloaded and verified.');
+      toast.success(buildType === 'release' ? 'Your owner-signed release APK is ready!' : 'Your debug APK is ready!');
     } catch(e) { toast.error(e instanceof Error ? e.message : 'APK build failed.'); }
     finally { setBusy(false); }
   };
@@ -200,15 +203,28 @@ export function ApkBuilderView() {
     </section>
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]"/><h2 className="font-semibold">5. Build and release</h2></div>
-      <div className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-3 text-xs leading-5"><AlertCircle className="mr-1 inline h-4 w-4"/> Builds a production release APK signed with your permanent private release keystore. The same signing identity is required for future app updates; debug signing is not used.</div>
-      <Button disabled={!ready || busy} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building signed release APK…' : 'Build Signed Release APK'}</Button>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button type="button" onClick={()=>setBuildType('debug')} className={`rounded-xl border p-4 text-left transition ${buildType==='debug'?'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10':'border-[var(--border-subtle)] bg-[var(--bg-main)]'}`}>
+          <p className="text-sm font-semibold">Debug APK</p><p className="mt-1 text-xs text-[var(--text-secondary)]">All users · No private keystore required · For testing</p>
+        </button>
+        <button type="button" onClick={()=>setBuildType('release')} className={`rounded-xl border p-4 text-left transition ${buildType==='release'?'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10':'border-[var(--border-subtle)] bg-[var(--bg-main)]'}`}>
+          <p className="text-sm font-semibold">Owner Signed Release</p><p className="mt-1 text-xs text-[var(--text-secondary)]">Owner only · Permanent private signing identity</p>
+        </button>
+      </div>
+      {buildType==='release' && <div className="space-y-3 rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/5 p-4">
+        <p className="text-xs leading-5 text-[var(--text-secondary)]"><AlertCircle className="mr-1 inline h-4 w-4"/> Owner verification is checked by the build Worker. Your signing keystore and passwords remain in GitHub Secrets and are never sent by this page.</p>
+        <label className={labelClass}>Owner build authorization token<input className={inputClass} type="password" autoComplete="off" value={ownerToken} onChange={e=>setOwnerToken(e.target.value)} placeholder="Enter your private owner token"/></label>
+        <label className={labelClass}>Signing key alias<input className={inputClass} value={keyAlias} onChange={e=>setKeyAlias(e.target.value)} placeholder="Your configured ARTIFEX release alias"/></label>
+        <p className="text-[11px] text-[var(--text-secondary)]">The alias must exactly match ARTIFEX_RELEASE_KEY_ALIAS in GitHub Secrets.</p>
+      </div>}
+      <Button disabled={!ready || busy || (buildType==='release' && (!ownerToken.trim() || !keyAlias.trim()))} onClick={onBuild} className="min-h-12 w-full justify-center sm:w-auto"><Upload className="h-4 w-4"/>{busy ? 'Building Android APK…' : buildType==='release' ? 'Build Owner Signed Release APK' : 'Build Debug APK'}</Button>
       {buildComplete && <div role="status" aria-live="polite" className="relative overflow-hidden rounded-2xl border border-[var(--status-success)]/40 bg-[var(--status-success)]/10 p-5">
         <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-[var(--status-success)]/15 blur-3xl"/>
         <div className="relative flex flex-col items-center text-center">
           <div className="artifex-success-pop flex h-20 w-20 items-center justify-center rounded-full border border-[var(--status-success)]/30 bg-[var(--status-success)]/15 text-[var(--status-success)] shadow-lg"><svg viewBox="0 0 52 52" className="h-12 w-12" fill="none" aria-hidden="true"><circle cx="26" cy="26" r="23" stroke="currentColor" strokeWidth="2.5" className="artifex-success-ring"/><path d="m14 27 8 8 17-18" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="artifex-success-check"/></svg></div>
           <p className="mt-4 text-xs font-bold uppercase tracking-[.2em] text-[var(--status-success)]">Build completed</p>
           <h3 className="mt-1 text-xl font-bold">Your APK is ready!</h3>
-          <p className="mt-2 max-w-md text-sm leading-6 text-[var(--text-secondary)]">The release APK was built and signature-verified with the configured permanent keystore. Install it on your Android device to test your app.</p>
+          <p className="mt-2 max-w-md text-sm leading-6 text-[var(--text-secondary)]">{buildType==='release'?'The release APK was signature-verified with your permanent owner keystore.':'The debug APK was signature-verified with the Android debug key.'} Install it on your Android device to test your app.</p>
           <div className="mt-4 grid w-full max-w-md grid-cols-2 gap-2 text-left">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">APP NAME</p><p className="mt-1 truncate text-sm font-semibold">{name}</p></div>
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3"><p className="text-[10px] text-[var(--text-secondary)]">VERSION</p><p className="mt-1 text-sm font-semibold">{versionName} ({versionCode})</p></div>
