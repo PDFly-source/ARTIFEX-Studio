@@ -111,6 +111,19 @@ jobs:
               m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\n    <application',1)
           if not c.get("offlineMode",True) and "android.permission.INTERNET" not in m:
             m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
+          activity=re.search(r'<activity\\b[^>]*>',m)
+          if not activity: raise SystemExit("Android launcher activity not found; refusing unsafe orientation configuration")
+          orientation=c.get("orientation","unspecified")
+          screen_orientation={"unspecified":"fullSensor","portrait":"portrait","landscape":"landscape"}.get(orientation)
+          if not screen_orientation: raise SystemExit("Unsupported screen orientation: "+str(orientation))
+          tag=activity.group(0)
+          if "android:screenOrientation=" in tag:
+            tag=re.sub(r'android:screenOrientation="[^"]+"', 'android:screenOrientation="'+screen_orientation+'"', tag)
+          else:
+            tag=tag[:-1]+' android:screenOrientation="'+screen_orientation+'">'
+          if "android:hardwareAccelerated=" not in tag:
+            tag=tag[:-1]+' android:hardwareAccelerated="true">'
+          m=m[:activity.start()]+tag+m[activity.end():]
           manifest.write_text(m)
           PY
       - name: Configure resilient Maven Central mirror
