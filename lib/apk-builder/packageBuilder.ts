@@ -43,10 +43,15 @@ export async function buildApkBuilderPackage(o:ApkBuilderOptions):Promise<Blob>{
  if(splashIsHtml&&o.customSplash){
    web.file('artifex-original-index.html',o.htmlFile);
    const splashSource=await o.customSplash.text();
-   const redirect=/window\.SPLASH_NEXT\s*=\s*(['"]).*?\1\s*;/;
-   const redirected=splashSource.replace(redirect,"window.SPLASH_NEXT='./artifex-original-index.html';");
-   if(redirected===splashSource&&!/window\.SPLASH_NEXT\s*=/.test(splashSource)) throw new Error('HTML splash is missing the SPLASH_NEXT launch handoff.');
-   web.file('index.html',redirected);
+   const redirect=/window\\s*\\.\\s*SPLASH_NEXT\\s*=\\s*(['"]).*?\\1\\s*;?/;
+   let launchSplashHtml=splashSource.replace(redirect,"window.SPLASH_NEXT='./artifex-original-index.html';");
+   // Custom HTML splash files without ARTIFEX's optional handoff hook still launch the app.
+   // Wait for the splash document to load, then navigate; the hard timeout covers slow assets.
+   if(launchSplashHtml===splashSource&&!/window\\s*\\.\\s*SPLASH_NEXT\\s*=/.test(splashSource)){
+     const autoHandoff='<script>(function(){var target="./artifex-original-index.html",done=false;function go(){if(done)return;done=true;window.location.replace(target);}window.addEventListener("load",function(){window.setTimeout(go,2400);},{once:true});window.setTimeout(go,7000);})();</script>';
+     launchSplashHtml=/<\\/body\\s*>/i.test(splashSource)?splashSource.replace(/<\\/body\\s*>/i,autoHandoff+'\\n</body>'):splashSource+'\\n'+autoHandoff;
+   }
+   web.file('index.html',launchSplashHtml);
    web.file(splashHtmlName,splashSource);
  }else{
    // Never rewrite, inject into, or normalize the user's main HTML5 document.
