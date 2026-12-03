@@ -88,7 +88,7 @@ try {
     console.error('Initial page diagnostic:', JSON.stringify({
       url: page.url(),
       title: await page.title(),
-      body: (await page.$$eval('body', (node) => node.innerText)).slice(0, 2000),
+      body: (await page.$eval('body', (node) => node.innerText)).slice(0, 2000),
       navs: await page.$$eval('nav', (nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
       errors,
       failedRequests,
