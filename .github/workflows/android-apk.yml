@@ -179,18 +179,62 @@ jobs:
             echo "::error::Release keystore could not be opened. Check the Base64 keystore file and ARTIFEX_RELEASE_STORE_PASSWORD secret; no secret values were printed."
             exit 1
           fi
+          # Normalize a malformed PKCS12/JKS alias that contains a trailing NUL byte.
+          # Java's KeyStore API can read that alias even though keytool CLI cannot address it.
+          cat > "$RUNNER_TEMP/NormalizeArtifexKeystore.java" <<'JAVA'
+          import java.io.*;
+          import java.nio.file.*;
+          import java.security.*;
+          import java.security.cert.Certificate;
+          import java.util.*;
+          public class NormalizeArtifexKeystore {
+            public static void main(String[] args) throws Exception {
+              String sourcePath=args[0], targetAlias=args[1], storePass=args[2], keyPass=args[3], outputPath=args[4];
+              KeyStore source=null;
+              Exception last=null;
+              for (String type : new String[]{"PKCS12","JKS"}) {
+                try {
+                  KeyStore candidate=KeyStore.getInstance(type);
+                  try (InputStream in=new FileInputStream(sourcePath)) {
+                    candidate.load(in, storePass.toCharArray());
+                  }
+                  source=candidate;
+                  break;
+                } catch (Exception e) { last=e; }
+              }
+              if (source==null) throw new Exception("Could not load release keystore.", last);
+              String found=null;
+              Enumeration<String> aliases=source.aliases();
+              while (aliases.hasMoreElements()) {
+                String candidate=aliases.nextElement();
+                if (candidate.equals(targetAlias)) { found=candidate; break; }
+                if (candidate.equals(targetAlias+"\\u0000")) found=candidate;
+              }
+              if (found==null) throw new Exception("Configured alias and its NUL-terminated variant were not found.");
+              if (found.equals(targetAlias)) {
+                System.out.println("Release keystore alias is already normalized.");
+                return;
+              }
+              Key key=source.getKey(found, keyPass.toCharArray());
+              if (!(key instanceof PrivateKey)) throw new Exception("The selected keystore entry is not a private key.");
+              Certificate[] chain=source.getCertificateChain(found);
+              if (chain==null || chain.length==0) throw new Exception("The private key has no certificate chain.");
+              KeyStore normalized=KeyStore.getInstance("JKS");
+              normalized.load(null, storePass.toCharArray());
+              normalized.setKeyEntry(targetAlias, key, keyPass.toCharArray(), chain);
+              try (OutputStream out=new FileOutputStream(outputPath)) {
+                normalized.store(out, storePass.toCharArray());
+              }
+              System.out.println("Normalized trailing-NUL release alias into a standard JKS entry.");
+            }
+          }
+          JAVA
+          javac -d "$RUNNER_TEMP" "$RUNNER_TEMP/NormalizeArtifexKeystore.java"
+          NORMALIZED_KEYSTORE="$RUNNER_TEMP/artifex-release-normalized.jks"
+          java -cp "$RUNNER_TEMP" NormalizeArtifexKeystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" "$ARTIFEX_RELEASE_KEY_ALIAS" "$ARTIFEX_RELEASE_STORE_PASSWORD" "$ARTIFEX_RELEASE_KEY_PASSWORD" "$NORMALIZED_KEYSTORE"
+          export ARTIFEX_RELEASE_KEYSTORE_PATH="$NORMALIZED_KEYSTORE"
           if ! keytool -list -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -alias "$ARTIFEX_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "::error::The configured ARTIFEX_RELEASE_KEY_ALIAS was not found in the decoded keystore."
-            echo "::group::Aliases present in the decoded keystore (alias names are not secret)"
-            python3 - "$STORE_LIST" <<'PY'
-          import sys
-          for raw in open(sys.argv[1], encoding="utf-8", errors="replace"):
-              if ", PrivateKeyEntry" in raw or ", trustedCertEntry" in raw:
-                  alias = raw.split(",", 1)[0]
-                  print("Keystore alias UTF-8 hex:", alias.encode("utf-8", errors="backslashreplace").hex())
-                  print("Keystore alias character count:", len(alias))
-          PY
-            echo "::endgroup::"
+            echo "::error::The normalized release keystore does not contain the configured alias."
             exit 1
           fi
           if ! keytool -certreq -noprompt -alias "$ARTIFEX_RELEASE_KEY_ALIAS" -keystore "$ARTIFEX_RELEASE_KEYSTORE_PATH" -storepass "$ARTIFEX_RELEASE_STORE_PASSWORD" -keypass "$ARTIFEX_RELEASE_KEY_PASSWORD" -file "$RUNNER_TEMP/artifex-key-check.csr" >/dev/null 2>&1; then
