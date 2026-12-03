@@ -52,7 +52,22 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$WORKER_URL" && test -n "$WORKER_SECRET"
-          curl --fail --silent --show-error -H "Authorization: Bearer $WORKER_SECRET" "$WORKER_URL/runner/input?job=$JOB_ID" -o input.zip
+          # The temporary Worker/KV relay can occasionally reset a long response.
+          # Retry transient network/5xx failures and allow large artifact packages time to transfer.
+          curl --fail --silent --show-error \
+            --connect-timeout 30 --max-time 900 \
+            --retry 6 --retry-all-errors --retry-delay 3 --retry-max-time 900 \
+            --speed-time 60 --speed-limit 1024 \
+            -H "Authorization: Bearer $WORKER_SECRET" \
+            "$WORKER_URL/runner/input?job=$JOB_ID" -o input.zip
+          test -s input.zip
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("input.zip") as z:
+              bad=z.testzip()
+              if bad:
+                  raise SystemExit("Downloaded build package is corrupted at: "+bad)
+          PY
           mkdir input
           python3 - <<'PY'
           import zipfile
@@ -359,7 +374,13 @@ jobs:
           WORKER_SECRET: ${{ secrets.ARTIFEX_WORKER_SECRET }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $WORKER_SECRET" -H "Content-Type: application/vnd.android.package-archive" --data-binary @input/out/artifex-$BUILD_TYPE.apk "$WORKER_URL/runner/result?job=$JOB_ID"
+          curl --fail --silent --show-error \
+            --connect-timeout 30 --max-time 900 \
+            --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 900 \
+            -X POST -H "Authorization: Bearer $WORKER_SECRET" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @input/out/artifex-$BUILD_TYPE.apk \
+            "$WORKER_URL/runner/result?job=$JOB_ID"
       - name: Report failed build to temporary job status
         if: failure()
         env:
