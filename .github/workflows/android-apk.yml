@@ -111,7 +111,7 @@ jobs:
               m=m.replace("<application",f'<uses-permission android:name="{permission}"/>\n    <application',1)
           if not c.get("offlineMode",True) and "android.permission.INTERNET" not in m:
             m=m.replace("<application",'<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
-          activity=re.search(r'<activity\\b[^>]*>',m)
+          activity=re.search(r'<activity\b[^>]*>',m)
           if not activity: raise SystemExit("Android launcher activity not found; refusing unsafe orientation configuration")
           orientation=c.get("orientation","unspecified")
           screen_orientation={"unspecified":"fullSensor","portrait":"portrait","landscape":"landscape"}.get(orientation)
