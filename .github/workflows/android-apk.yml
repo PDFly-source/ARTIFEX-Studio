@@ -120,7 +120,7 @@ jobs:
           p=Path("build.gradle")
           s=p.read_text()
           if "signingConfigs" not in s:
-            s=re.sub(r'android\\s*\\{', '''android {
+            s=re.sub(r'android\s*\{', '''android {
               signingConfigs {
                 release {
                   storeFile file("release.keystore")
@@ -129,13 +129,13 @@ jobs:
                   keyPassword System.getenv("ANDROID_KEY_PASSWORD")
                 }
               }''', s, count=1)
-          marker=re.search(r'buildTypes\\s*\\{',s)
+          marker=re.search(r'buildTypes\s*\{',s)
           if not marker: raise SystemExit("Gradle buildTypes block not found")
-          release=re.search(r'release\\s*\\{',s[marker.end():])
+          release=re.search(r'release\s*\{',s[marker.end():])
           if not release: raise SystemExit("Gradle release build type not found")
           pos=marker.end()+release.end()
           if "signingConfig signingConfigs.release" not in s[pos:pos+400]:
-            s=s[:pos]+'\\n            signingConfig signingConfigs.release'+s[pos:]
+            s=s[:pos]+'\n            signingConfig signingConfigs.release'+s[pos:]
           p.write_text(s)
           PY
           rm -f "$ANDROID_KEYSTORE_BASE64"
@@ -200,7 +200,7 @@ jobs:
           apk=out/"artifex-release.apk"
           cfg=json.loads(pathlib.Path("../android-build-config.json").read_text())
           report={"schemaVersion":1,"buildType":"release","signed":True,"appName":cfg["appName"],"packageId":cfg["packageId"],"versionName":cfg["versionName"],"versionCode":cfg["versionCode"],"sizeBytes":apk.stat().st_size,"sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"signatureVerified":True}
-          (out/"release-build-report.json").write_text(json.dumps(report,indent=2)+"\\n")
+          (out/"release-build-report.json").write_text(json.dumps(report,indent=2)+"\n")
           PY
           python3 - <<'PY'
           import hashlib,json,pathlib,re
