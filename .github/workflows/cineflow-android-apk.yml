@@ -115,7 +115,7 @@ jobs:
               raise SystemExit("Player still forces landscape orientation")
           manifest=Path("android/app/src/main/AndroidManifest.xml")
           text=manifest.read_text()
-          match=re.search(r'<activity\\b[^>]*>', text)
+          match=re.search(r'<activity\b[^>]*>', text)
           if not match:
               raise SystemExit("Android launcher activity missing")
           tag=match.group(0)
