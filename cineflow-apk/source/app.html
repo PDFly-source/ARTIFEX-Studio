@@ -3489,9 +3489,7 @@
         el.cinemaOverlay.classList.remove("hud-hidden");
         if (state.autoFullscreen) {
           try { await el.cinemaOverlay.requestFullscreen(); } catch (_) {}
-          if (screen.orientation && screen.orientation.lock) {
-            try { await screen.orientation.lock("landscape"); } catch (_) {}
-          }
+          // Let Android fullSensor and the responsive player layout handle portrait/landscape rotation.
         }
       }
 
@@ -3499,9 +3497,6 @@
         el.cinemaOverlay.classList.remove("open");
         closeStudioDrawer();
         if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-        if (screen.orientation && screen.orientation.unlock) {
-          try { screen.orientation.unlock(); } catch (_) {}
-        }
         updateContinueCard();
       }
 
