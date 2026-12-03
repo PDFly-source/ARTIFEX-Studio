@@ -113,5 +113,5 @@ export async function buildAndDownloadApkPackage(
 export async function buildAndDownloadArtifactApk(artifact: Artifact, onStatus?: (message: string) => void): Promise<ApkBuildResult> {
   onStatus?.('Preparing your selected artifact…');
   const zip = await buildArtifactAppKitZip(artifact);
-  return buildAndDownloadApkPackage(zip, artifact.title, onStatus);
+  return buildAndDownloadApkPackage(zip, artifact.title, onStatus, { packageId: 'unknown', versionName: '1.0.0', versionCode: 1 });
 }
