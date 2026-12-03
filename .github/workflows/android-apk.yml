@@ -208,7 +208,7 @@ jobs:
               while (aliases.hasMoreElements()) {
                 String candidate=aliases.nextElement();
                 if (candidate.equals(targetAlias)) { found=candidate; break; }
-                if (candidate.equals(targetAlias+"\\u0000")) found=candidate;
+                if (candidate.equals(targetAlias + String.valueOf((char)0))) found=candidate;
               }
               if (found==null) throw new Exception("Configured alias and its NUL-terminated variant were not found.");
               if (found.equals(targetAlias)) {
