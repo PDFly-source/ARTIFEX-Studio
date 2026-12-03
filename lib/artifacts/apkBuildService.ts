@@ -59,11 +59,25 @@ export async function buildAndDownloadApkPackage(
     if (!statusResponse.ok) throw new Error(status.error || 'Could not check the Android build status.');
     if (status.resultReady || status.status === 'complete') {
       onStatus?.('APK ready. Downloading and verifying the file…');
-      const download = await fetch(BUILDER_URL + '/jobs/' + encodeURIComponent(job.jobId) + '/download', {
-        cache: 'no-store',
-        headers: { 'X-Job-Token': job.jobToken },
-      });
-      if (!download.ok) throw new Error('The APK is not available for download yet.');
+      // KV writes can become visible on different edges at slightly different times.
+      // Retry a short-lived 404 after the status endpoint has reported the result ready.
+      let download: Response | null = null;
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        download = await fetch(BUILDER_URL + '/jobs/' + encodeURIComponent(job.jobId) + '/download', {
+          cache: 'no-store',
+          headers: { 'X-Job-Token': job.jobToken },
+        });
+        if (download.ok) break;
+        if (download.status !== 404 && download.status < 500) {
+          const detail = await download.clone().text().catch(() => '');
+          throw new Error(detail.slice(0, 240) || `APK download request failed (HTTP ${download.status}).`);
+        }
+        if (attempt < 6) await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      }
+      if (!download?.ok) {
+        const detail = await download?.clone().text().catch(() => '') || '';
+        throw new Error(detail.slice(0, 240) || 'APK result is still syncing. Please retry the download in a moment.');
+      }
       const apk = await download.blob();
       if (apk.size < 1024 || apk.type !== 'application/vnd.android.package-archive') {
         throw new Error('The build returned an invalid APK file.');
