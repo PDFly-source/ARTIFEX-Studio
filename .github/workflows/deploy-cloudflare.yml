@@ -71,6 +71,6 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: '3cc2a37439a83174231f9d3f617db711'
           wranglerVersion: '4'
           command: pages deploy out --project-name=artifex-studio --branch=main
