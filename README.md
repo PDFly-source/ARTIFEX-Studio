@@ -42,7 +42,7 @@ Live app: **https://pdfly-source.github.io/ARTIFEX-Studio/**
 | Preferences | LocalStorage (theme, editor settings only) |
 | Exports | Blob/File downloads, JSZip |
 | Styling | Tailwind CSS v4 with CSS variables |
-| Hosting | GitHub Pages via GitHub Actions |
+| Hosting | GitHub Pages + Cloudflare Pages via separate GitHub Actions workflows |
 
 ## Local development
 
@@ -65,6 +65,8 @@ GitHub Pages actions:
 
 Permissions are limited to `contents: read`, `pages: write` and `id-token: write`, with a
 single concurrent deployment. Every push to `main` redeploys.
+
+Cloudflare Pages is deployed independently by `.github/workflows/deploy-cloudflare.yml`. It builds the same static export with `NEXT_PUBLIC_BASE_PATH=''` (root hosting), then uploads `out/` using Wrangler Direct Upload. It does not use Cloudflare's Git integration and does not replace the GitHub Pages deployment. Configure the GitHub Actions repository variable `CLOUDFLARE_ACCOUNT_ID` and repository secret `CLOUDFLARE_API_TOKEN` before enabling production deployments. The token needs permission to create and deploy Cloudflare Pages projects. The production URL is https://artifex-studio.pages.dev.
 
 The app is built with `basePath: '/ARTIFEX-Studio'` so it works from the project-page URL.
 Change `basePath`/`assetPrefix` in `next.config.ts` if you fork it under a different name,
