@@ -1,0 +1,76 @@
+name: Deploy ARTIFEX Studio to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Build, verify and deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and integration test suite
+        run: npm run test:ci
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Build root-hosted static export
+        env:
+          NEXT_PUBLIC_BASE_PATH: ''
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build
+
+      - name: Set up Chrome for browser regression tests
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Editor tab lifecycle browser regression
+        env:
+          PUPPETEER_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: npm run test:e2e:editor
+
+      - name: Live artifact browser regression
+        env:
+          PUPPETEER_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: npm run test:e2e:live-artifact
+
+      - name: Verify static export
+        run: |
+          set -e
+          test -f out/index.html || (echo "::error::out/index.html missing" && exit 1)
+          test -f out/404.html || (echo "::error::out/404.html missing" && exit 1)
+          test -d out/_next || (echo "::error::out/_next missing" && exit 1)
+          touch out/.nojekyll
+          echo "Static export OK: $(find out -type f | wc -l) files"
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: '3cc2a37439a83174231f9d3f617db711'
+          wranglerVersion: '4'
+          command: pages deploy out --project-name=artifex-studio --branch=main
