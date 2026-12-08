@@ -1,9 +1,14 @@
-name = "artifex-platform-api"
+name = "artifex-platform-api-staging"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
 
 [vars]
 STUDIO_ORIGINS = "https://pdfly-source.github.io,https://artifex-studio.pages.dev"
 
-# Add the D1 binding only after a dedicated staging database is provisioned.
-# Do not add any R2 bucket or binding.
+[[d1_databases]]
+binding = "DB"
+database_name = "artifex-platform-staging"
+database_id = "47d92f87-3961-4dee-b6b0-42be191c618c"
+migrations_dir = "migrations"
+
+# R2 is intentionally not configured or used.
