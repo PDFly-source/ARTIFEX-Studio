@@ -1,70 +1,53 @@
-# ARTIFEX Platform API foundation
+# ARTIFEX Platform API
 
-This Worker is the shared API foundation for Main Site user publishing and the Official Store. The separate premium Owner Portal is intentionally deferred and will later consume the same API.
+Shared API for the two Main Site priorities: anonymous-device project workspace and (later) the Owner-published Official Store. The separate premium Owner Portal remains deferred.
 
-## Current phase scope
+## Identity — no login
 
-This first foundation slice provides:
-- Worker entrypoint and health/readiness endpoints.
-- Strict origin allowlist and no-store/security response headers.
-- D1 metadata schema for identity/session records, Owner access, user projects/revisions/publications, publishing jobs, official products/versions/assets, orders, entitlements, subscriptions, GitHub artifact mapping, settings and audit events.
-- A Node built-in test suite.
+- No Google sign-in, email/password, account registration or login screen.
+- A browser creates an anonymous device identity via `POST /v1/device/bootstrap`.
+- The API returns a high-entropy bearer token once; only its SHA-256 hash is stored in D1.
+- The browser must keep the token in local device storage and send it as `Authorization: Bearer ...`.
+- Device tokens are credentials. Never put them in URLs, logs, screenshots or source control.
+- Clearing browser data or losing the token means access to that device's cloud metadata is lost. Cross-device recovery/export is not implemented yet.
+- This is device ownership, not verified real-world identity. Anyone with the token can act as that device.
 
-It deliberately does **not** yet implement sign-in, sessions, GitHub publishing, Store APIs, checkout or payments. Those must not be represented as available features until their security and provider flows are implemented and tested.
+## Current endpoints
 
-## Storage rules
+- `GET /health/live`
+- `GET /health/ready`
+- `GET /v1/meta`
+- `POST /v1/device/bootstrap` — empty JSON body; creates a device identity and returns token once.
+- `GET /v1/device` — validates the device token.
+- `GET /v1/projects` — lists up to 100 project metadata records owned by the device.
+- `POST /v1/projects` — creates a project metadata record (`title`, optional `description`).
 
-- Cloudflare R2 is not used.
-- D1 stores metadata only; it must not hold full HTML/CSS/JS bundles.
-- GitHub repositories hold versioned source bundles and published static output.
-- The Worker will later use a restricted GitHub App installation token. No GitHub token/private key may be exposed to browser code.
+Project HTML/CSS/JS source files are not yet uploaded or published by these endpoints. GitHub-backed source storage, revisions, public URLs and publish/update/unpublish pipeline remain future work. Do not present metadata creation as live publishing.
 
-## Local tests
+## Storage and security
 
-```bash
-node --test tests/platform-api.test.mjs
-```
+- Cloudflare R2 is intentionally not used and must not be introduced.
+- D1 stores metadata only; never store full HTML/CSS/JS bundles in D1.
+- GitHub repository storage/publishing is not connected yet.
+- CORS is allowlisted to the two ARTIFEX hosts plus `STUDIO_ORIGINS`.
+- All API responses are no-store; request bodies are size-limited.
+- The device token is a bearer secret. Add platform rate limiting and token rotation/revocation UI before broad public launch.
 
-## Local Worker development
+## Migrations
 
-Install Wrangler as a project-local development dependency in the next infrastructure setup step, or use `npx wrangler`:
+Apply `0001_initial.sql` once, then `0002_anonymous_devices.sql` to each environment. Never rerun a migration against a database where it has already been applied unless it is idempotent.
 
-```bash
-npx wrangler dev workers/artifex-platform-api/worker.mjs
-```
+## Staging
 
-The Worker can start without D1 for liveness checks; readiness correctly returns 503 until a D1 binding is configured.
-
-## D1 migration
-
-After the production/staging D1 databases are created and their IDs are known:
-
-```bash
-npx wrangler d1 execute artifex-platform-staging --local --file=workers/artifex-platform-api/migrations/0001_initial.sql
-npx wrangler d1 execute artifex-platform-staging --remote --file=workers/artifex-platform-api/migrations/0001_initial.sql
-```
-
-Do not run the remote command until the correct D1 database is provisioned and selected. Keep staging and production databases separate. Do not put database IDs, API tokens, GitHub App private keys or payment secrets in source control.
-
-## Next implementation gates
-
-1. Select and implement the account authentication provider and secure session lifecycle.
-2. Provision staging D1 and bind it to the Worker.
-3. Add authenticated project ownership APIs and audit logging.
-4. Configure a restricted GitHub App and implement the publishing state machine.
-5. Add Store catalogue and protected Owner product APIs.
-6. Add buyer entitlements and verified payment integration only after a provider is selected.
-
-## Staging environment provisioned
-
-A dedicated Cloudflare staging database has been provisioned in APAC and the initial migration has been applied.
-
-- D1 name: `artifex-platform-staging`
-- D1 ID: `47d92f87-3961-4dee-b6b0-42be191c618c`
+- D1: `artifex-platform-staging` (`47d92f87-3961-4dee-b6b0-42be191c618c`)
 - Worker: `artifex-platform-api-staging`
-- Base URL: `https://artifex-platform-api-staging.sbn50088.workers.dev`
-- Liveness: `/health/live`
-- Readiness: `/health/ready`
-- Metadata: `/v1/meta`
+- URL: `https://artifex-platform-api-staging.sbn50088.workers.dev`
+- Existing staging Worker must receive migration 0002 and a new deployment before these routes are available.
+- Production Worker/D1 are not changed.
 
-The staging Worker is bound to the staging D1 database. No production Worker or production database has been created or modified. The public endpoint is a staging service only; write/auth/store/publishing capabilities remain disabled.
+## Next gates
+
+1. Add and validate browser-side device token storage/recovery UX without changing local-first Dexie.
+2. Connect project source revisions through a restricted GitHub integration; implement publish/update/unpublish and verify public URLs.
+3. Build the official product catalogue and Owner-only publishing controls (no login means Owner control needs a separate secure owner credential design before any admin mutation API).
+4. Add checkout/entitlements only after payment provider and verified webhooks are selected.
