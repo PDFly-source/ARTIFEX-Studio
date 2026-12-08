@@ -78,7 +78,7 @@ export default {
       if (origin && !allowedOrigins(env).has(origin)) return json({ error: "Origin not allowed" }, 403, origin, env, requestId);
       return new Response(null, { status: 204, headers: corsHeaders(origin, env) });
     }
-    if (origin && !allowedOrigins(env).has(origin)) return json({ error: "Origin not allowed" }, 403, origin, env, requestId });
+    if (origin && !allowedOrigins(env).has(origin)) return json({ error: "Origin not allowed" }, 403, origin, env, requestId);
 
     if (url.pathname === "/health/live" && request.method === "GET") {
       return json({ ok: true, service: "artifex-platform-api", status: "alive", r2: false }, 200, origin, env, requestId);
