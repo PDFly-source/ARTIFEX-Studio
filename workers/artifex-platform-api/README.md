@@ -17,7 +17,7 @@ Shared API for the two Main Site priorities: anonymous-device project workspace 
 - `GET /health/live`
 - `GET /health/ready`
 - `GET /v1/meta`
-- `POST /v1/device/bootstrap` — empty JSON body; creates a device identity and returns token once.
+- `POST /v1/device/bootstrap` — empty JSON body; creates a device identity and returns token once. Staging migration 0002 has been applied.
 - `GET /v1/device` — validates the device token.
 - `GET /v1/projects` — lists up to 100 project metadata records owned by the device.
 - `POST /v1/projects` — creates a project metadata record (`title`, optional `description`).
@@ -42,7 +42,7 @@ Apply `0001_initial.sql` once, then `0002_anonymous_devices.sql` to each environ
 - D1: `artifex-platform-staging` (`47d92f87-3961-4dee-b6b0-42be191c618c`)
 - Worker: `artifex-platform-api-staging`
 - URL: `https://artifex-platform-api-staging.sbn50088.workers.dev`
-- Existing staging Worker must receive migration 0002 and a new deployment before these routes are available.
+- Staging D1 migration 0002 is applied and verified; the staging Worker is deployed with its D1 binding.
 - Production Worker/D1 are not changed.
 
 ## Next gates
