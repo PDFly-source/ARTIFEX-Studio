@@ -47,7 +47,7 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   },
 };
 
-export class ArtifexDatabase extends Dexie {
+export interface DeviceCredential { id: 'platform-device'; deviceId: string; accessToken: string; apiBase: string; createdAt: number; }\n\nexport class ArtifexDatabase extends Dexie {
   artifacts!: Table<Artifact, string>;
   versions!: Table<ArtifactVersion, string>;
   collections!: Table<Collection, string>;
@@ -64,7 +64,7 @@ export class ArtifexDatabase extends Dexie {
   giftCollections!: Table<GiftCollection, string>;
   thumbnails!: Table<ArtifactThumbnailRecord, string>;
   checkpoints!: Table<CheckpointRecord, string>;
-  changelog!: Table<ChangelogEntry, string>;
+  changelog!: Table<ChangelogEntry, string>;\n  deviceCredentials!: Table<DeviceCredential, string>;
 
   constructor() {
     super('ArtifexStudioDB');
