@@ -41,7 +41,8 @@
     "test:app-packaging": "esbuild tests/artifact-app-packaging.test.ts --bundle --platform=node --format=esm --outfile=/tmp/artifact-app-packaging.mjs --log-level=error && node /tmp/artifact-app-packaging.mjs",
     "test:apk-builder-preservation": "node tests/apk-builder-preservation.test.mjs",
     "test:e2e:editor": "node tests/e2e.editor-tabs.mjs",
-    "test:e2e:live-artifact": "node tests/e2e.live-artifact.mjs"
+    "test:e2e:live-artifact": "node tests/e2e.live-artifact.mjs",
+    "test:platform-api": "node --test tests/platform-api.test.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
