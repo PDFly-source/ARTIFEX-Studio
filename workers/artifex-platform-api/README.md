@@ -54,3 +54,17 @@ Do not run the remote command until the correct D1 database is provisioned and s
 4. Configure a restricted GitHub App and implement the publishing state machine.
 5. Add Store catalogue and protected Owner product APIs.
 6. Add buyer entitlements and verified payment integration only after a provider is selected.
+
+## Staging environment provisioned
+
+A dedicated Cloudflare staging database has been provisioned in APAC and the initial migration has been applied.
+
+- D1 name: `artifex-platform-staging`
+- D1 ID: `47d92f87-3961-4dee-b6b0-42be191c618c`
+- Worker: `artifex-platform-api-staging`
+- Base URL: `https://artifex-platform-api-staging.sbn50088.workers.dev`
+- Liveness: `/health/live`
+- Readiness: `/health/ready`
+- Metadata: `/v1/meta`
+
+The staging Worker is bound to the staging D1 database. No production Worker or production database has been created or modified. The public endpoint is a staging service only; write/auth/store/publishing capabilities remain disabled.
