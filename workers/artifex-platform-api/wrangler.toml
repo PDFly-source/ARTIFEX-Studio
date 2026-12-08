@@ -1,0 +1,9 @@
+name = "artifex-platform-api"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+STUDIO_ORIGINS = "https://pdfly-source.github.io,https://artifex-studio.pages.dev"
+
+# Add the D1 binding only after a dedicated staging database is provisioned.
+# Do not add any R2 bucket or binding.
