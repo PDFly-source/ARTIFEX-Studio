@@ -140,6 +140,29 @@ async function authenticate(request, env) {
   await env.DB.prepare("UPDATE anonymous_devices SET last_seen_at=? WHERE id=?").bind(Date.now(), row.device_id).run();
   return row;
 }
+
+function constantTimeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+function ownerAuthorized(request, env) {
+  const expected = env.OWNER_API_KEY;
+  const actual = request.headers.get("Authorization") || "";
+  return Boolean(expected && constantTimeEqual(actual, "Bearer " + expected));
+}
+function safeProduct(row) {
+  return {
+    id: row.id, slug: row.slug, title: row.title, summary: row.summary,
+    description: row.description, category: row.category, accessModel: row.access_model,
+    priceMinor: row.price_minor, currency: row.currency, billingInterval: row.billing_interval,
+    licenseText: row.license_text, version: row.version_number, changelog: row.changelog,
+    createdAt: row.created_at, publishedAt: row.published_at,
+    checkoutAvailable: false
+  };
+}
+
 function validTitle(value) { return typeof value === "string" && value.trim().length > 0 && value.trim().length <= 120; }
 
 export default {
@@ -335,6 +358,134 @@ export default {
         const status = error.message === "BODY_TOO_LARGE" || error.message === "INVALID_JSON" ? 400 : 500;
         return json({ error: status === 400 ? error.message : "Unable to update project" }, status, origin, env, requestId);
       }
+    }
+
+
+    // Public official marketplace catalogue. Anonymous browsing is supported.
+    if (url.pathname === "/v1/store/products" && request.method === "GET") {
+      const result = await env.DB.prepare(
+        "SELECT p.*,v.version_number,v.changelog FROM store_products p LEFT JOIN store_product_versions v ON v.id=p.current_version_id WHERE p.status='published' ORDER BY p.featured DESC,p.published_at DESC LIMIT 100"
+      ).all();
+      return json({ products: (result.results || []).map(safeProduct), payments: { enabled: false, reason: "A verified payment provider is not configured yet." } }, 200, origin, env, requestId);
+    }
+
+    if (url.pathname === "/v1/store/entitlements" && request.method === "GET") {
+      const device = await authenticate(request, env);
+      if (!device) return json({ error: "Connect this device to view its purchases." }, 401, origin, env, requestId);
+      const result = await env.DB.prepare(
+        "SELECT e.id,e.product_id,e.product_version_id,e.source,e.status,e.starts_at,e.ends_at,p.slug,p.title FROM entitlements e JOIN store_products p ON p.id=e.product_id WHERE e.user_id=? AND e.status='active' AND (e.ends_at IS NULL OR e.ends_at>?) ORDER BY e.created_at DESC"
+      ).bind(device.user_id, Date.now()).all();
+      return json({ entitlements: result.results || [] }, 200, origin, env, requestId);
+    }
+
+    const storeProductMatch = /^\/v1\/store\/products\/([a-z0-9-]{3,50})$/.exec(url.pathname);
+    const storeClaimMatch = /^\/v1\/store\/products\/([a-z0-9-]{3,50})\/claim$/.exec(url.pathname);
+    const storeCopyMatch = /^\/v1\/store\/products\/([a-z0-9-]{3,50})\/copy$/.exec(url.pathname);
+    if (storeProductMatch && request.method === "GET") {
+      const row = await env.DB.prepare(
+        "SELECT p.*,v.version_number,v.changelog FROM store_products p LEFT JOIN store_product_versions v ON v.id=p.current_version_id WHERE p.slug=? AND p.status='published'"
+      ).bind(storeProductMatch[1]).first();
+      if (!row) return json({ error: "Product not found" }, 404, origin, env, requestId);
+      const device = await authenticate(request, env);
+      let hasAccess = false;
+      if (device) {
+        const entitlement = await env.DB.prepare("SELECT id FROM entitlements WHERE user_id=? AND product_id=? AND status='active' AND (ends_at IS NULL OR ends_at>?) LIMIT 1").bind(device.user_id, row.id, Date.now()).first();
+        hasAccess = Boolean(entitlement);
+      }
+      return json({ product: safeProduct(row), hasAccess }, 200, origin, env, requestId);
+    }
+
+    if (storeClaimMatch && request.method === "POST") {
+      const device = await authenticate(request, env);
+      if (!device) return json({ error: "Connect this device before claiming a free product." }, 401, origin, env, requestId);
+      const product = await env.DB.prepare("SELECT id,current_version_id,access_model,status FROM store_products WHERE slug=?").bind(storeClaimMatch[1]).first();
+      if (!product || product.status !== "published") return json({ error: "Product not found" }, 404, origin, env, requestId);
+      if (product.access_model !== "free") return json({ error: "This product requires checkout. Paid checkout is not enabled yet." }, 409, origin, env, requestId);
+      if (!product.current_version_id) return json({ error: "Product package is not available" }, 409, origin, env, requestId);
+      const existing = await env.DB.prepare("SELECT id FROM entitlements WHERE user_id=? AND product_id=? AND status='active'").bind(device.user_id, product.id).first();
+      if (existing) return json({ ok: true, alreadyClaimed: true, entitlementId: existing.id }, 200, origin, env, requestId);
+      const id = crypto.randomUUID(), now = Date.now();
+      await env.DB.prepare("INSERT INTO entitlements (id,user_id,product_id,product_version_id,source,status,starts_at,created_at) VALUES (?,?,?,?,'free_claim','active',?,?)").bind(id, device.user_id, product.id, product.current_version_id, now, now).run();
+      return json({ ok: true, alreadyClaimed: false, entitlementId: id }, 201, origin, env, requestId);
+    }
+
+    if (storeCopyMatch && request.method === "POST") {
+      const device = await authenticate(request, env);
+      if (!device) return json({ error: "Connect this device before copying a product." }, 401, origin, env, requestId);
+      const product = await env.DB.prepare(
+        "SELECT p.id,p.title,p.description,p.current_version_id,v.source_key,v.manifest_sha256,v.total_bytes,v.file_count FROM store_products p JOIN store_product_versions v ON v.id=p.current_version_id JOIN entitlements e ON e.product_id=p.id AND e.product_version_id=v.id WHERE p.slug=? AND p.status='published' AND e.user_id=? AND e.status='active' AND (e.ends_at IS NULL OR e.ends_at>?) ORDER BY e.created_at DESC LIMIT 1"
+      ).bind(storeCopyMatch[1], device.user_id, Date.now()).first();
+      if (!product) return json({ error: "Claim this product or purchase access before copying it." }, 403, origin, env, requestId);
+      const bundle = await env.PROJECT_ASSETS.get(product.source_key);
+      if (!bundle) return json({ error: "Official product files are temporarily unavailable." }, 503, origin, env, requestId);
+      const projectId = crypto.randomUUID(), revisionId = crypto.randomUUID(), now = Date.now();
+      const sourceKey = "projects/" + projectId + "/revisions/" + revisionId + ".json";
+      await env.PROJECT_ASSETS.put(sourceKey, bundle, { metadata: { projectId, revisionId, sourceProductId: product.id } });
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO projects (id,owner_user_id,title,description,project_kind,source_product_id,source_product_version_id,status,created_at,updated_at) VALUES (?,?,?,?, 'buyer_copy',?,?, 'active',?,?)").bind(projectId, device.user_id, product.title + " — My Copy", product.description, product.id, product.current_version_id, now, now),
+        env.DB.prepare("INSERT INTO project_revisions (id,project_id,revision_number,repository_id,repository_path,commit_sha,manifest_sha256,total_bytes,file_count,created_at,source_key) VALUES (?,?,1,'cloudflare-kv',?,?,?,?,?,?,?)").bind(revisionId, projectId, sourceKey, product.manifest_sha256, product.manifest_sha256, product.total_bytes, product.file_count, now, sourceKey)
+      ]);
+      return json({ project: { id: projectId, title: product.title + " — My Copy", projectKind: "buyer_copy", revisionId } }, 201, origin, env, requestId);
+    }
+
+    // Owner-only catalogue management. The owner key is a Worker secret, never a client-side constant.
+    if (url.pathname === "/v1/owner/products" && request.method === "POST") {
+      if (!env.OWNER_API_KEY) return json({ error: "Owner publishing is not configured" }, 503, origin, env, requestId);
+      if (!ownerAuthorized(request, env)) return json({ error: "Owner authorization required" }, 401, origin, env, requestId);
+      try {
+        const body = await readJson(request);
+        if (!validTitle(body?.title) || !validSlug(body?.slug) ||
+            !["free","one_time","subscription"].includes(body?.accessModel) ||
+            (body?.summary != null && (typeof body.summary !== "string" || body.summary.length > 280)) ||
+            (body?.description != null && (typeof body.description !== "string" || body.description.length > 10000)) ||
+            (body?.category != null && (typeof body.category !== "string" || body.category.length > 60)) ||
+            (body?.licenseText != null && (typeof body.licenseText !== "string" || body.licenseText.length > 5000))) {
+          return json({ error: "Invalid product details." }, 400, origin, env, requestId);
+        }
+        const priceMinor = body.accessModel === "free" ? 0 : Number(body.priceMinor);
+        if (!Number.isSafeInteger(priceMinor) || priceMinor < 0 || (body.accessModel !== "free" && priceMinor <= 0)) return json({ error: "Paid products require a positive price in minor currency units." }, 400, origin, env, requestId);
+        if (body.accessModel === "subscription" && !["month","year"].includes(body.billingInterval)) return json({ error: "Subscription products require a monthly or yearly billing interval." }, 400, origin, env, requestId);
+        const id = crypto.randomUUID(), now = Date.now();
+        await env.DB.prepare("INSERT INTO store_products (id,owner_user_id,slug,title,summary,description,category,access_model,price_minor,currency,billing_interval,status,license_text,created_at,updated_at) VALUES (?,'artifex-owner-system',?,?,?,?,?,?,?,?,?,'draft',?,?,?)")
+          .bind(id, body.slug, body.title.trim(), body.summary?.trim() || null, body.description?.trim() || null, body.category?.trim() || null, body.accessModel, priceMinor, (body.currency || "INR").toUpperCase(), body.accessModel === "subscription" ? body.billingInterval : null, body.licenseText?.trim() || null, now, now).run();
+        return json({ product: { id, slug: body.slug, title: body.title.trim(), accessModel: body.accessModel, status: "draft" } }, 201, origin, env, requestId);
+      } catch (error) {
+        return json({ error: error.message === "INVALID_JSON" || error.message === "BODY_TOO_LARGE" ? error.message : "Unable to create product. The slug may already exist." }, 400, origin, env, requestId);
+      }
+    }
+
+    const ownerProductSourceMatch = /^\/v1\/owner\/products\/([0-9a-f-]{36})\/source$/i.exec(url.pathname);
+    const ownerProductPublishMatch = /^\/v1\/owner\/products\/([0-9a-f-]{36})\/publish$/i.exec(url.pathname);
+    if ((ownerProductSourceMatch && request.method === "PUT") || (ownerProductPublishMatch && request.method === "POST")) {
+      if (!env.OWNER_API_KEY) return json({ error: "Owner publishing is not configured" }, 503, origin, env, requestId);
+      if (!ownerAuthorized(request, env)) return json({ error: "Owner authorization required" }, 401, origin, env, requestId);
+      const productId = ownerProductSourceMatch?.[1] || ownerProductPublishMatch?.[1];
+      const product = await env.DB.prepare("SELECT id,access_model,status FROM store_products WHERE id=? AND owner_user_id='artifex-owner-system'").bind(productId).first();
+      if (!product) return json({ error: "Product not found" }, 404, origin, env, requestId);
+      if (ownerProductSourceMatch) {
+        if (!env.PROJECT_ASSETS) return json({ error: "Product storage is unavailable" }, 503, origin, env, requestId);
+        try {
+          const body = await readJson(request, MAX_SOURCE_BYTES + 64_000);
+          const validated = validProjectFiles(body?.files);
+          if (!validated) return json({ error: "Product files are invalid. Include index.html and use at most 40 files / 900 KB total." }, 400, origin, env, requestId);
+          const numberRow = await env.DB.prepare("SELECT COALESCE(MAX(version_number),0) AS latest FROM store_product_versions WHERE product_id=?").bind(productId).first();
+          const versionNumber = (numberRow?.latest || 0) + 1, versionId = crypto.randomUUID(), now = Date.now();
+          const sourceKey = "products/" + productId + "/versions/" + versionId + ".json";
+          const bundle = JSON.stringify({ version: 1, files: validated.files }), hash = await sha256(bundle);
+          await env.PROJECT_ASSETS.put(sourceKey, bundle, { metadata: { productId, versionId, sha256: hash } });
+          await env.DB.prepare("INSERT INTO store_product_versions (id,product_id,version_number,repository_id,repository_path,commit_sha,manifest_sha256,total_bytes,file_count,changelog,created_at,source_key) VALUES (?,?,?,'cloudflare-kv',?,?,?,?,?,?,?,?)")
+            .bind(versionId, productId, versionNumber, sourceKey, hash, hash, validated.totalBytes, validated.fileCount, typeof body.changelog === "string" ? body.changelog.slice(0,2000) : null, now, sourceKey).run();
+          return json({ version: { id: versionId, versionNumber, sha256: hash, fileCount: validated.fileCount, totalBytes: validated.totalBytes } }, 201, origin, env, requestId);
+        } catch (error) {
+          return json({ error: error.message === "INVALID_JSON" || error.message === "BODY_TOO_LARGE" ? error.message : "Unable to upload product files." }, 400, origin, env, requestId);
+        }
+      }
+      if (product.access_model !== "free") return json({ error: "Paid product publishing is disabled until a verified checkout and webhook provider is configured." }, 409, origin, env, requestId);
+      const latest = await env.DB.prepare("SELECT id FROM store_product_versions WHERE product_id=? ORDER BY version_number DESC LIMIT 1").bind(productId).first();
+      if (!latest) return json({ error: "Upload a product version before publishing." }, 409, origin, env, requestId);
+      const now = Date.now();
+      await env.DB.prepare("UPDATE store_products SET current_version_id=?,status='published',published_at=?,updated_at=? WHERE id=?").bind(latest.id, now, now, productId).run();
+      return json({ ok: true, status: "published", versionId: latest.id }, 200, origin, env, requestId);
     }
 
     return json({ error: request.method === "GET" || request.method === "POST" ? "Not found" : "Method not allowed" }, request.method === "GET" || request.method === "POST" ? 404 : 405, origin, env, requestId);
