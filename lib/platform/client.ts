@@ -10,6 +10,8 @@ export interface PlatformProject {
   status: 'active' | 'archived' | 'deleted';
   created_at?: number;
   updated_at?: number;
+  public_url?: string | null;
+  publication_status?: 'published' | 'unpublished' | null;
 }
 type BootstrapResponse = { device: { id: string; createdAt: number }; accessToken: string };
 type DeviceResponse = { device: { id: string; access: 'anonymous' } };
