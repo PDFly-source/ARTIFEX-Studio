@@ -104,8 +104,9 @@ async function run() {
   const db = new ArtifexDatabase();
   await db.open();
   // v8 adds per-artifact splash settings without rewriting saved HTML.
-  check('database upgraded to version 8', db.verno === 8);
+  check('database upgraded to version 9', db.verno === 9);
   check('giftCollections table exists after upgrade', Boolean(db.tables.find((t) => t.name === 'giftCollections')));
+  check('anonymous device credential table exists after upgrade', Boolean(db.tables.find((t) => t.name === 'deviceCredentials')));
 
   const gift = await db.giftProjects.get('gift_legacy');
   check('legacy gift project survived the migration', Boolean(gift));
@@ -146,7 +147,7 @@ async function run() {
   // --- 4. Re-open: the upgrade must not run twice or lose data -------------
   const reopened = new ArtifexDatabase();
   await reopened.open();
-  check('reopening keeps version 8', reopened.verno === 8);
+  check('reopening keeps version 9', reopened.verno === 9);
   check('reopening keeps the gift record', Boolean(await reopened.giftProjects.get('gift_legacy')));
   check('reopening keeps the collection', Boolean(await reopened.giftCollections.get('col_test')));
   reopened.close();
