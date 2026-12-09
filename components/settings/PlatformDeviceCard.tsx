@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Cloud, CloudOff, RefreshCw, ShieldCheck, Trash2, FolderPlus, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
+import { getDb } from '@/lib/db/database';
 import {
   connectPlatformDevice,
   createPlatformProject,
@@ -11,6 +12,9 @@ import {
   getPlatformDevice,
   listPlatformProjects,
   revokePlatformDevice,
+  uploadPlatformProjectSource,
+  publishPlatformProject,
+  unpublishPlatformProject,
   verifyPlatformDevice,
   type PlatformProject,
 } from '@/lib/platform/client';
@@ -36,6 +40,9 @@ export function PlatformDeviceCard() {
   const [projects, setProjects] = useState<PlatformProject[]>([]);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const [localArtifacts, setLocalArtifacts] = useState<Array<{ id: string; title: string; source: string }>>([]);
+  const [selectedArtifactId, setSelectedArtifactId] = useState('');
+  const [publishedUrls, setPublishedUrls] = useState<Record<string, string>>({});
 
   const refreshProjects = useCallback(async () => {
     const items = await listPlatformProjects();
@@ -51,6 +58,9 @@ export function PlatformDeviceCard() {
 
   useEffect(() => {
     let active = true;
+    void getDb().artifacts.toArray().then((items) => {
+      if (active) setLocalArtifacts(items.map(({ id, title, source }) => ({ id, title, source })));
+    }).catch(() => undefined);
     void loadPlatformSnapshot().then((snapshot) => {
       if (!active) return;
       setDeviceId(snapshot.deviceId);
@@ -91,6 +101,31 @@ export function PlatformDeviceCard() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const publishSelectedArtifact = async () => {
+    const artifact = localArtifacts.find((item) => item.id === selectedArtifactId);
+    if (!artifact) return;
+    setBusy(true);
+    try {
+      const project = await createPlatformProject({ title: artifact.title, description: 'Published from ARTIFEX Studio local project.' });
+      await uploadPlatformProjectSource(project.id, artifact.source);
+      const publication = await publishPlatformProject(project.id);
+      setPublishedUrls((current) => ({ ...current, [project.id]: publication.url }));
+      await refreshProjects();
+      toast.success('Project published. Your public URL is ready.');
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not publish project.'); }
+    finally { setBusy(false); }
+  };
+
+  const unpublish = async (projectId: string) => {
+    setBusy(true);
+    try {
+      await unpublishPlatformProject(projectId);
+      setPublishedUrls((current) => { const next = { ...current }; delete next[projectId]; return next; });
+      toast.success('Project unpublished.');
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not unpublish project.'); }
+    finally { setBusy(false); }
   };
 
   const removeProject = async (id: string) => {
@@ -159,7 +194,14 @@ export function PlatformDeviceCard() {
             <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]"><FolderOpen className="h-4 w-4" /> Cloud Project Records</div>
             <span className="text-xs text-[var(--text-secondary)]">{projects.length} records</span>
           </div>
-          <p className="text-[11px] text-[var(--text-secondary)]">These are metadata records only. They do not yet contain your HTML/CSS/JS files and are not live published projects.</p>
+          <p className="text-[11px] text-[var(--text-secondary)]">Publish an existing local HTML artifact to a public shareable URL. Source bundles are stored in Cloudflare KV; no login is required.</p>
+          <div className="flex flex-wrap gap-2">
+            <select value={selectedArtifactId} onChange={(event) => setSelectedArtifactId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-2 text-sm text-[var(--text-primary)]">
+              <option value="">Choose a local HTML project…</option>
+              {localArtifacts.map((artifact) => <option key={artifact.id} value={artifact.id}>{artifact.title}</option>)}
+            </select>
+            <Button size="sm" variant="primary" disabled={busy || !selectedArtifactId} onClick={() => void publishSelectedArtifact()}>Publish project</Button>
+          </div>
           <div className="flex gap-2">
             <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="New project title" className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]" />
             <Button size="sm" variant="primary" disabled={busy || !title.trim()} onClick={() => void createProject()}><FolderPlus className="h-3.5 w-3.5" /> Create</Button>
@@ -170,8 +212,9 @@ export function PlatformDeviceCard() {
                 <li key={project.id} className="flex items-center gap-3 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm text-[var(--text-primary)]">{project.title}</div>
-                    <div className="text-[10px] text-[var(--text-secondary)]">{project.status} · metadata only</div>
+                    <div className="text-[10px] text-[var(--text-secondary)]">{project.status}</div>
                   </div>
+                  {publishedUrls[project.id] && <button type="button" disabled={busy} onClick={() => void unpublish(project.id)} className="rounded-md px-2 py-1 text-xs text-[var(--status-error)]">Unpublish</button>}
                   <button type="button" disabled={busy} onClick={() => void removeProject(project.id)} aria-label={`Delete ${project.title}`} className="rounded-md p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-error)] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
                 </li>
               ))}
