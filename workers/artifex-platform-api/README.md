@@ -25,28 +25,31 @@ Shared API for the two Main Site priorities: anonymous-device project workspace 
 - `GET /v1/projects/:uuid` — reads one owned project.
 - `PATCH /v1/projects/:uuid` — updates title/description of one owned project.
 - `DELETE /v1/projects/:uuid` — soft-deletes one owned project record.
+- `PUT /v1/projects/:uuid/source` — uploads a validated immutable HTML project bundle (max 40 files / 900 KB).
+- `POST /v1/projects/:uuid/publish` — publishes the latest revision at a public `/p/:slug` URL.
+- `DELETE /v1/projects/:uuid/publication` — unpublishes the public URL.
 
-The Settings screen now includes device connect/verify/revoke and cloud project metadata create/list/delete controls. These are metadata records only: project HTML/CSS/JS source upload, revisions, public URLs and publish/update/unpublish pipeline are not yet implemented. Do not present metadata creation as live publishing.
+The Settings screen now includes device connect/verify/revoke and cloud project metadata create/list/delete controls. The source upload and publish endpoints use a dedicated Workers KV namespace for immutable project bundles; D1 stores only revision/publication metadata. Public HTML is served from the Worker with a sandboxed CSP. Publishing is staging-only until the custom production domain and production resources are configured.
 
 ## Storage and security
 
 - Cloudflare R2 is intentionally not used and must not be introduced.
-- D1 stores metadata only; never store full HTML/CSS/JS bundles in D1.
-- GitHub repository storage/publishing is not connected yet.
+- D1 stores metadata and revision pointers only; full HTML/CSS/JS bundles live in the dedicated Workers KV namespace.
+- Cloudflare R2 is not used.
 - CORS is allowlisted to the two ARTIFEX hosts plus `STUDIO_ORIGINS`.
 - All API responses are no-store; request bodies are size-limited.
 - The device token is a bearer secret. Add platform rate limiting and token rotation/revocation UI before broad public launch.
 
 ## Migrations
 
-Apply `0001_initial.sql` once, then `0002_anonymous_devices.sql` to each environment. Never rerun a migration against a database where it has already been applied unless it is idempotent.
+Apply `0001_initial.sql`, `0002_anonymous_devices.sql`, then `0003_project_source_key.sql` to each environment. Never rerun a migration against a database where it has already been applied.
 
 ## Staging
 
 - D1: `artifex-platform-staging` (`47d92f87-3961-4dee-b6b0-42be191c618c`)
 - Worker: `artifex-platform-api-staging`
 - URL: `https://artifex-platform-api-staging.sbn50088.workers.dev`
-- Staging D1 migration 0002 is applied and verified; the staging Worker is deployed with its D1 binding.
+- Staging D1 migrations 0001–0003 are applied; Worker binds D1 and `PROJECT_ASSETS` KV.
 - Production Worker/D1 are not changed.
 
 ## Next gates
