@@ -190,7 +190,7 @@ export default {
     if (url.pathname === "/v1/meta" && request.method === "GET") {
       return json({
         service: "ARTIFEX Platform API", apiVersion: 1,
-        capabilities: { anonymousDeviceAccess: "enabled", deviceProjectMetadata: "enabled", userPublishing: "enabled", officialStore: "not_enabled", payments: "disabled", ownerPortal: "deferred" },
+        capabilities: { anonymousDeviceAccess: "enabled", deviceProjectMetadata: "enabled", userPublishing: "enabled", officialStore: "free_claims_and_owner_drafts", payments: "disabled_until_provider_setup", ownerPortal: "deferred" },
         identity: { loginRequired: false, model: "anonymous_device_token", recovery: "device_export_import" },
         storage: { metadata: "cloudflare_d1", versionedProjectFiles: env.PROJECT_ASSETS ? "cloudflare_kv" : "not_configured", r2: false },
       }, 200, origin, env, requestId);
