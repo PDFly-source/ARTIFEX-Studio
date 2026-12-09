@@ -168,7 +168,7 @@ export default {
       return json({
         service: "ARTIFEX Platform API", apiVersion: 1,
         capabilities: { anonymousDeviceAccess: "enabled", deviceProjectMetadata: "enabled", userPublishing: "enabled", officialStore: "not_enabled", payments: "disabled", ownerPortal: "deferred" },
-        identity: { loginRequired: false, model: "anonymous_device_token", recovery: "not_enabled" },
+        identity: { loginRequired: false, model: "anonymous_device_token", recovery: "device_export_import" },
         storage: { metadata: "cloudflare_d1", versionedProjectFiles: env.PROJECT_ASSETS ? "cloudflare_kv" : "not_configured", r2: false },
       }, 200, origin, env, requestId);
     }
