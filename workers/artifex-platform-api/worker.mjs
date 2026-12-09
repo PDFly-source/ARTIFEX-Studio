@@ -118,9 +118,13 @@ export default {
       }
     }
 
-    if (url.pathname === "/v1/device" && request.method === "GET") {
+    if (url.pathname === "/v1/device" && (request.method === "GET" || request.method === "DELETE")) {
       const device = await authenticate(request, env);
       if (!device) return json({ error: "Invalid or revoked device token" }, 401, origin, env, requestId);
+      if (request.method === "DELETE") {
+        await env.DB.prepare("UPDATE anonymous_devices SET revoked_at=? WHERE id=? AND revoked_at IS NULL").bind(Date.now(), device.device_id).run();
+        return json({ ok: true, revoked: true }, 200, origin, env, requestId);
+      }
       return json({ device: { id: device.device_id, access: "anonymous" } }, 200, origin, env, requestId);
     }
 
@@ -142,6 +146,37 @@ export default {
       } catch (error) {
         const status = error.message === "BODY_TOO_LARGE" || error.message === "INVALID_JSON" ? 400 : 500;
         return json({ error: status === 400 ? error.message : "Unable to create project" }, status, origin, env, requestId);
+      }
+    }
+
+    const projectMatch = /^\/v1\/projects\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    if (projectMatch && ["GET", "PATCH", "DELETE"].includes(request.method)) {
+      const device = await authenticate(request, env);
+      if (!device) return json({ error: "Invalid or revoked device token" }, 401, origin, env, requestId);
+      const projectId = projectMatch[1];
+      const existing = await env.DB.prepare(
+        "SELECT id,title,description,project_kind,status,created_at,updated_at FROM projects WHERE id=? AND owner_user_id=? AND status!='deleted'"
+      ).bind(projectId, device.user_id).first();
+      if (!existing) return json({ error: "Project not found" }, 404, origin, env, requestId);
+      if (request.method === "GET") return json({ project: existing }, 200, origin, env, requestId);
+      if (request.method === "DELETE") {
+        const now = Date.now();
+        await env.DB.prepare("UPDATE projects SET status='deleted',updated_at=? WHERE id=? AND owner_user_id=?").bind(now, projectId, device.user_id).run();
+        return json({ ok: true, projectId, status: "deleted" }, 200, origin, env, requestId);
+      }
+      try {
+        const body = await readJson(request);
+        if (body.title !== undefined && !validTitle(body.title)) return json({ error: "title must be 1-120 characters" }, 400, origin, env, requestId);
+        if (body.description !== undefined && body.description !== null && (typeof body.description !== "string" || body.description.length > 2000)) return json({ error: "description must be at most 2000 characters" }, 400, origin, env, requestId);
+        const title = body.title === undefined ? existing.title : body.title.trim();
+        const description = body.description === undefined ? existing.description : (body.description?.trim() || null);
+        if (body.title === undefined && body.description === undefined) return json({ error: "No supported fields to update" }, 400, origin, env, requestId);
+        const now = Date.now();
+        await env.DB.prepare("UPDATE projects SET title=?,description=?,updated_at=? WHERE id=? AND owner_user_id=?").bind(title, description, now, projectId, device.user_id).run();
+        return json({ project: { ...existing, title, description, updated_at: now } }, 200, origin, env, requestId);
+      } catch (error) {
+        const status = error.message === "BODY_TOO_LARGE" || error.message === "INVALID_JSON" ? 400 : 500;
+        return json({ error: status === 400 ? error.message : "Unable to update project" }, status, origin, env, requestId);
       }
     }
 
