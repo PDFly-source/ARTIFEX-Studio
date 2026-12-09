@@ -209,7 +209,7 @@ export default {
       const device = await authenticate(request, env);
       if (!device) return json({ error: "Invalid or revoked device token" }, 401, origin, env, requestId);
       if (request.method === "GET") {
-        const result = await env.DB.prepare("SELECT id,title,description,project_kind,status,created_at,updated_at FROM projects WHERE owner_user_id=? AND status!='deleted' ORDER BY updated_at DESC LIMIT 100").bind(device.user_id).all();
+        const result = await env.DB.prepare("SELECT p.id,p.title,p.description,p.project_kind,p.status,p.created_at,p.updated_at,pub.public_url,pub.status AS publication_status FROM projects p LEFT JOIN publications pub ON pub.project_id=p.id AND pub.updated_at=(SELECT MAX(p2.updated_at) FROM publications p2 WHERE p2.project_id=p.id) WHERE p.owner_user_id=? AND p.status!='deleted' ORDER BY p.updated_at DESC LIMIT 100").bind(device.user_id).all();
         return json({ projects: result.results || [] }, 200, origin, env, requestId);
       }
       try {
