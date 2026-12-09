@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-const API = 'https://artifex-platform-api-staging.sbn50088.workers.dev';
+const API = process.env.ARTIFEX_API_BASE || 'https://artifex-platform-api-staging.sbn50088.workers.dev';
 const ORIGIN = 'https://artifex-studio.pages.dev';
 const request = async (path, { method = 'GET', token, body } = {}) => {
   const response = await fetch(API + path, {
