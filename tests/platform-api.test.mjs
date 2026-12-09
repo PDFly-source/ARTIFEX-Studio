@@ -33,7 +33,7 @@ function mockDb() {
               return null;
             },
             async all() {
-              if (sql.includes("SELECT id,title,description,project_kind,status,created_at,updated_at FROM projects WHERE owner_user_id")) {
+              if (sql.includes("FROM projects p LEFT JOIN publications pub") || sql.includes("FROM projects WHERE owner_user_id")) {
                 const [owner] = args;
                 return { results: [...state.projects.values()].filter((p) => p.owner_user_id === owner && p.status !== "deleted").map((p) => ({ ...p })) };
               }
