@@ -12,11 +12,13 @@ import {
   getPlatformDevice,
   listPlatformProjects,
   revokePlatformDevice,
+  restorePlatformDevice,
   uploadPlatformProjectSource,
   publishPlatformProject,
   unpublishPlatformProject,
   verifyPlatformDevice,
   type PlatformProject,
+  type DeviceCredential,
 } from '@/lib/platform/client';
 
 type Status = 'checking' | 'not-connected' | 'connected' | 'offline' | 'connecting';
@@ -103,13 +105,55 @@ export function PlatformDeviceCard() {
     }
   };
 
+  const exportRecovery = async () => {
+    const credential = await getPlatformDevice();
+    if (!credential) { toast.error('Connect this device first.'); return; }
+    const blob = new Blob([JSON.stringify({ format: 'artifex-device-recovery', version: 1, credential }, null, 2)], { type: 'application/json' });
+    const href = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.download = 'artifex-device-recovery.json';
+    anchor.click();
+    URL.revokeObjectURL(href);
+    toast.success('Recovery file exported. Keep it private and secure.');
+  };
+
+  const importRecovery = async (file?: File) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      if (file.size > 16_384) throw new Error('Recovery file is too large.');
+      const payload = JSON.parse(await file.text());
+      if (payload?.format !== 'artifex-device-recovery' || payload?.version !== 1) throw new Error('Unsupported recovery file.');
+      await restorePlatformDevice(payload.credential as DeviceCredential);
+      await check();
+      toast.success('This device has been restored.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not restore this device.');
+    } finally { setBusy(false); }
+  };
+
   const publishSelectedArtifact = async () => {
     const artifact = localArtifacts.find((item) => item.id === selectedArtifactId);
     if (!artifact) return;
     setBusy(true);
     try {
       const project = await createPlatformProject({ title: artifact.title, description: 'Published from ARTIFEX Studio local project.' });
-      await uploadPlatformProjectSource(project.id, artifact.source);
+      const files: Record<string, { content: string; encoding: 'utf8' | 'base64' }> = {
+        'index.html': { content: artifact.source, encoding: 'utf8' },
+      };
+      const assets = await getDb().artifactAssets.where('artifactId').equals(artifact.id).toArray();
+      for (const asset of assets) {
+        const cleanName = asset.name.replace(/\\/g, '/').split('/').filter((part) => part && part !== '.' && part !== '..').join('/');
+        const path = `assets/${cleanName}`;
+        if (!cleanName || Object.keys(files).length >= 40) continue;
+        const response = await fetch(asset.dataUrl);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        files[path] = { content: btoa(binary), encoding: 'base64' };
+      }
+      await uploadPlatformProjectSource(project.id, files);
       const publication = await publishPlatformProject(project.id);
       await refreshProjects();
       toast.success('Project published. Your public URL is ready.');
@@ -185,6 +229,8 @@ export function PlatformDeviceCard() {
           {connected ? 'Verify & Refresh' : status === 'connecting' ? 'Connecting…' : 'Connect This Device'}
         </Button>
         {connected && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void disconnect()}><Trash2 className="h-3.5 w-3.5" /> Revoke Device</Button>}
+        {connected && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void exportRecovery()}>Export recovery key</Button>}
+        {!connected && <label className="inline-flex cursor-pointer items-center rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">Restore device<input type="file" accept="application/json,.json" className="sr-only" disabled={busy} onChange={(event) => { void importRecovery(event.target.files?.[0]); event.currentTarget.value = ''; }} /></label>}
       </div>
 
       {connected && (
@@ -224,7 +270,7 @@ export function PlatformDeviceCard() {
       )}
 
       <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-        The device token is stored in this browser&apos;s IndexedDB and is never displayed again. Clearing browser data or losing this device removes access to its platform identity. Recovery and cross-device transfer are not available yet. Your existing local projects remain separate and unchanged.
+        The device token is stored in this browser&apos;s IndexedDB. Export a recovery file and keep it private before clearing browser data or changing devices. Anyone with that file can access this device&apos;s projects. Your existing local projects remain separate and unchanged.
       </p>
     </section>
   );
