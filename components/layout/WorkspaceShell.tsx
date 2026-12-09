@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  ShoppingBag,
   Sun,
   Tag,
   Trash2,
@@ -50,6 +51,7 @@ import { InspectorsView } from '@/components/inspectors/InspectorsView';
 import { RelationshipMapView } from '@/components/inspectors/RelationshipMapView';
 import { MultiDevicePreviewLab } from '@/components/preview/MultiDevicePreviewLab';
 import { SettingsView } from '@/components/settings/SettingsView';
+import { StoreView } from '@/components/store/StoreView';
 import {
   PrivacyCenterView,
   StorageManagerView,
@@ -531,6 +533,7 @@ export function WorkspaceShell() {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'studio', label: 'Create Artifact', icon: Code2 },
     { id: 'library', label: 'Artifact Library', icon: FileCode2, count: artifacts.length },
+    { id: 'store', label: 'Official Store', icon: ShoppingBag },
     { id: 'gifts', label: 'Gift Studio', icon: Gift, count: giftCount },
     { id: 'favorites', label: 'Favorites', icon: Heart, count: artifacts.filter((a) => a.isFavorite).length },
     { id: 'collections', label: 'Collections', icon: FolderKanban, count: collections.length },
@@ -1098,6 +1101,13 @@ export function WorkspaceShell() {
                     onShare={(project) => setGiftShareProject(project)}
                     onOpenInStudio={handleGiftToStudio}
                   />
+                )}
+
+                {screen === 'store' && (
+                  <StoreView onCopyComplete={(project) => {
+                    toast.success(project.title + ' is ready in your cloud projects.');
+                    navigate('settings');
+                  }} />
                 )}
 
                 {screen === 'settings' && (
