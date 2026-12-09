@@ -1,0 +1,31 @@
+name: Verify ARTIFEX production platform API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'workers/artifex-platform-api/**'
+      - 'tests/platform-live-smoke.mjs'
+      - '.github/workflows/platform-production-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artifex-platform-production-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Production API publish lifecycle smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify production API and publishing lifecycle
+        env:
+          ARTIFEX_API_BASE: https://artifex-platform-api.sbn50088.workers.dev
+        run: node tests/platform-live-smoke.mjs
