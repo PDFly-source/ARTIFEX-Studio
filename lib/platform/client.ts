@@ -196,6 +196,10 @@ export async function claimStoreProduct(slug: string): Promise<void> {
 }
 export async function copyStoreProduct(slug: string): Promise<{ id: string; title: string }> {
   const credential = await requirePlatformCredential();
+  // Free claims are idempotent; ensure entitlement exists before creating a buyer copy.
+  await apiRequest('/v1/store/products/' + encodeURIComponent(slug) + '/claim', {
+    method: 'POST', headers: auth(credential), body: '{}',
+  });
   const result = await apiRequest<{ project: { id: string; title: string } }>('/v1/store/products/' + encodeURIComponent(slug) + '/copy', {
     method: 'POST', headers: auth(credential), body: '{}',
   });
