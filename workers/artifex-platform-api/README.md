@@ -19,10 +19,14 @@ Shared API for the two Main Site priorities: anonymous-device project workspace 
 - `GET /v1/meta`
 - `POST /v1/device/bootstrap` — empty JSON body; creates a device identity and returns token once. Staging migration 0002 has been applied.
 - `GET /v1/device` — validates the device token.
+- `DELETE /v1/device` — revokes the current device token.
 - `GET /v1/projects` — lists up to 100 project metadata records owned by the device.
 - `POST /v1/projects` — creates a project metadata record (`title`, optional `description`).
+- `GET /v1/projects/:uuid` — reads one owned project.
+- `PATCH /v1/projects/:uuid` — updates title/description of one owned project.
+- `DELETE /v1/projects/:uuid` — soft-deletes one owned project record.
 
-Project HTML/CSS/JS source files are not yet uploaded or published by these endpoints. GitHub-backed source storage, revisions, public URLs and publish/update/unpublish pipeline remain future work. Do not present metadata creation as live publishing.
+The Settings screen now includes device connect/verify/revoke and cloud project metadata create/list/delete controls. These are metadata records only: project HTML/CSS/JS source upload, revisions, public URLs and publish/update/unpublish pipeline are not yet implemented. Do not present metadata creation as live publishing.
 
 ## Storage and security
 
