@@ -70,7 +70,7 @@ export function PlatformDeviceCard() {
         <span className="text-[11px] text-[var(--text-secondary)]">Cloud project sync and publishing are not enabled yet.</span>
       </div>
       <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-        The device token is stored in this browser's IndexedDB and is never displayed again. Clearing browser data or losing this device removes access to its platform identity. Recovery and cross-device transfer are not available yet. Your existing local projects remain separate and unchanged.
+        The device token is stored in this browser&apos;s IndexedDB and is never displayed again. Clearing browser data or losing this device removes access to its platform identity. Recovery and cross-device transfer are not available yet. Your existing local projects remain separate and unchanged.
       </p>
     </section>
   );
