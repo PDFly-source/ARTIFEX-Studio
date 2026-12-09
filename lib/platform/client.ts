@@ -15,6 +15,21 @@ type BootstrapResponse = { device: { id: string; createdAt: number }; accessToke
 type DeviceResponse = { device: { id: string; access: 'anonymous' } };
 type ProjectsResponse = { projects: PlatformProject[] };
 type ProjectResponse = { project: PlatformProject };
+export interface PlatformPublication {
+  id: string;
+  slug: string;
+  url: string;
+  revisionId: string;
+  status: 'published';
+}
+async function requirePlatformCredential(): Promise<DeviceCredential> {
+  const credential = await getPlatformDevice();
+  if (!credential || !(await verifyPlatformDevice(credential))) {
+    throw new Error('Connect this device before managing cloud projects.');
+  }
+  return credential;
+}
+
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${PLATFORM_API_BASE}${path}`, {
@@ -114,6 +129,36 @@ export async function deletePlatformProject(id: string): Promise<void> {
   const credential = await getPlatformDevice();
   if (!credential || !(await verifyPlatformDevice(credential))) throw new Error('Connect this device before deleting a cloud project.');
   await apiRequest<{ ok: boolean }>(`/v1/projects/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: auth(credential),
+  });
+}
+
+export async function uploadPlatformProjectSource(
+  projectId: string,
+  source: string,
+): Promise<{ revision: { id: string; revisionNumber: number; sha256: string; totalBytes: number; fileCount: number } }> {
+  const credential = await requirePlatformCredential();
+  return apiRequest(`/v1/projects/${encodeURIComponent(projectId)}/source`, {
+    method: 'PUT',
+    headers: auth(credential),
+    body: JSON.stringify({ files: { 'index.html': { content: source, encoding: 'utf8' } } }),
+  });
+}
+
+export async function publishPlatformProject(projectId: string, slug?: string): Promise<PlatformPublication> {
+  const credential = await requirePlatformCredential();
+  const result = await apiRequest<{ publication: PlatformPublication }>(`/v1/projects/${encodeURIComponent(projectId)}/publish`, {
+    method: 'POST',
+    headers: auth(credential),
+    body: JSON.stringify(slug ? { slug } : {}),
+  });
+  return result.publication;
+}
+
+export async function unpublishPlatformProject(projectId: string): Promise<void> {
+  const credential = await requirePlatformCredential();
+  await apiRequest<{ ok: boolean; status: string }>(`/v1/projects/${encodeURIComponent(projectId)}/publication`, {
     method: 'DELETE',
     headers: auth(credential),
   });
