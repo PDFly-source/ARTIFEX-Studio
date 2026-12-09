@@ -103,6 +103,10 @@ export function PlatformDeviceCard() {
     }
   };
 
+  useEffect(() => {
+    setPublishedUrls(Object.fromEntries(projects.filter((project) => project.public_url && project.publication_status === 'published').map((project) => [project.id, project.public_url as string])));
+  }, [projects]);
+
   const publishSelectedArtifact = async () => {
     const artifact = localArtifacts.find((item) => item.id === selectedArtifactId);
     if (!artifact) return;
@@ -214,7 +218,8 @@ export function PlatformDeviceCard() {
                     <div className="truncate text-sm text-[var(--text-primary)]">{project.title}</div>
                     <div className="text-[10px] text-[var(--text-secondary)]">{project.status}</div>
                   </div>
-                  {publishedUrls[project.id] && <button type="button" disabled={busy} onClick={() => void unpublish(project.id)} className="rounded-md px-2 py-1 text-xs text-[var(--status-error)]">Unpublish</button>}
+                  {publishedUrls[project.id] && <a href={publishedUrls[project.id]} target="_blank" rel="noreferrer" className="min-w-0 flex-1 break-all text-xs text-[var(--accent-primary)] underline">Open live URL</a>}
+                  {project.publication_status === 'published' && <button type="button" disabled={busy} onClick={() => void unpublish(project.id)} className="rounded-md px-2 py-1 text-xs text-[var(--status-error)]">Unpublish</button>}
                   <button type="button" disabled={busy} onClick={() => void removeProject(project.id)} aria-label={`Delete ${project.title}`} className="rounded-md p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-error)] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
                 </li>
               ))}
