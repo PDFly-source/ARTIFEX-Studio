@@ -2,11 +2,19 @@ import { getDb, type DeviceCredential } from '@/lib/db/database';
 
 export const PLATFORM_API_BASE = 'https://artifex-platform-api-staging.sbn50088.workers.dev';
 
-type BootstrapResponse = {
-  device: { id: string; createdAt: number };
-  accessToken: string;
-};
+export interface PlatformProject {
+  id: string;
+  title: string;
+  description: string | null;
+  project_kind?: 'user' | 'buyer_copy';
+  status: 'active' | 'archived' | 'deleted';
+  created_at?: number;
+  updated_at?: number;
+}
+type BootstrapResponse = { device: { id: string; createdAt: number }; accessToken: string };
 type DeviceResponse = { device: { id: string; access: 'anonymous' } };
+type ProjectsResponse = { projects: PlatformProject[] };
+type ProjectResponse = { project: PlatformProject };
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${PLATFORM_API_BASE}${path}`, {
@@ -25,15 +33,17 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+function auth(credential: DeviceCredential): HeadersInit {
+  return { Authorization: `Bearer ${credential.accessToken}` };
+}
+
 export async function getPlatformDevice(): Promise<DeviceCredential | undefined> {
   return getDb().deviceCredentials.get('platform-device');
 }
 
 export async function verifyPlatformDevice(credential: DeviceCredential): Promise<boolean> {
   try {
-    const result = await apiRequest<DeviceResponse>('/v1/device', {
-      headers: { Authorization: `Bearer ${credential.accessToken}` },
-    });
+    const result = await apiRequest<DeviceResponse>('/v1/device', { headers: auth(credential) });
     return result.device.id === credential.deviceId;
   } catch {
     return false;
@@ -59,4 +69,52 @@ export async function connectPlatformDevice(): Promise<DeviceCredential> {
   };
   await table.put(credential);
   return credential;
+}
+
+export async function revokePlatformDevice(): Promise<void> {
+  const credential = await getPlatformDevice();
+  if (!credential) return;
+  await apiRequest<{ ok: boolean; revoked: boolean }>('/v1/device', {
+    method: 'DELETE',
+    headers: auth(credential),
+  });
+  await getDb().deviceCredentials.delete('platform-device');
+}
+
+export async function listPlatformProjects(): Promise<PlatformProject[]> {
+  const credential = await getPlatformDevice();
+  if (!credential || !(await verifyPlatformDevice(credential))) throw new Error('Connect this device before managing cloud projects.');
+  const result = await apiRequest<ProjectsResponse>('/v1/projects', { headers: auth(credential) });
+  return result.projects;
+}
+
+export async function createPlatformProject(input: { title: string; description?: string }): Promise<PlatformProject> {
+  const credential = await getPlatformDevice();
+  if (!credential || !(await verifyPlatformDevice(credential))) throw new Error('Connect this device before creating a cloud project.');
+  const result = await apiRequest<ProjectResponse>('/v1/projects', {
+    method: 'POST',
+    headers: auth(credential),
+    body: JSON.stringify(input),
+  });
+  return result.project;
+}
+
+export async function updatePlatformProject(id: string, patch: { title?: string; description?: string | null }): Promise<PlatformProject> {
+  const credential = await getPlatformDevice();
+  if (!credential || !(await verifyPlatformDevice(credential))) throw new Error('Connect this device before updating a cloud project.');
+  const result = await apiRequest<ProjectResponse>(`/v1/projects/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: auth(credential),
+    body: JSON.stringify(patch),
+  });
+  return result.project;
+}
+
+export async function deletePlatformProject(id: string): Promise<void> {
+  const credential = await getPlatformDevice();
+  if (!credential || !(await verifyPlatformDevice(credential))) throw new Error('Connect this device before deleting a cloud project.');
+  await apiRequest<{ ok: boolean }>(`/v1/projects/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: auth(credential),
+  });
 }
