@@ -58,3 +58,8 @@ Apply `0001_initial.sql`, `0002_anonymous_devices.sql`, then `0003_project_sourc
 2. Verify live public URLs on the deployed staging Worker from an external browser; the GitHub Actions tests cover the API logic but do not replace this live smoke test.
 3. Build the official product catalogue and Owner-only publishing controls. Since the main app must have no login, keep owner mutation APIs disabled until a separate owner-only credential/access design is approved and tested.
 4. Add checkout/entitlements only after payment provider, refund rules and verified webhooks are selected.
+
+
+- Device recovery: export/import the anonymous device credential JSON from Settings; it is validated against the staging API before being stored locally.
+- Publishing UI: selected HTML artifacts publish with their locally attached artifact assets. Assets are copied into the versioned KV source bundle (up to the Worker limits); local originals remain unchanged.
+- Staging deployment tag: `1b5234096ef44a61848b21afb1574a89`.
