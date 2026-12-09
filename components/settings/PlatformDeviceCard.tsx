@@ -154,7 +154,7 @@ export function PlatformDeviceCard() {
         files[path] = { content: btoa(binary), encoding: 'base64' };
       }
       await uploadPlatformProjectSource(project.id, files);
-      const publication = await publishPlatformProject(project.id);
+      await publishPlatformProject(project.id);
       await refreshProjects();
       toast.success('Project published. Your public URL is ready.');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not publish project.'); }
