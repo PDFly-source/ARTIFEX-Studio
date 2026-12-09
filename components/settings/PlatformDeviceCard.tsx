@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Cloud, CloudOff, RefreshCw, ShieldCheck, Trash2, FolderPlus, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
@@ -42,7 +42,7 @@ export function PlatformDeviceCard() {
   const [busy, setBusy] = useState(false);
   const [localArtifacts, setLocalArtifacts] = useState<Array<{ id: string; title: string; source: string }>>([]);
   const [selectedArtifactId, setSelectedArtifactId] = useState('');
-  const [publishedUrls, setPublishedUrls] = useState<Record<string, string>>({});
+  const publishedUrls = useMemo(() => Object.fromEntries(projects.filter((project) => project.public_url && project.publication_status === 'published').map((project) => [project.id, project.public_url as string])), [projects]);
 
   const refreshProjects = useCallback(async () => {
     const items = await listPlatformProjects();
@@ -103,10 +103,6 @@ export function PlatformDeviceCard() {
     }
   };
 
-  useEffect(() => {
-    setPublishedUrls(Object.fromEntries(projects.filter((project) => project.public_url && project.publication_status === 'published').map((project) => [project.id, project.public_url as string])));
-  }, [projects]);
-
   const publishSelectedArtifact = async () => {
     const artifact = localArtifacts.find((item) => item.id === selectedArtifactId);
     if (!artifact) return;
@@ -115,7 +111,6 @@ export function PlatformDeviceCard() {
       const project = await createPlatformProject({ title: artifact.title, description: 'Published from ARTIFEX Studio local project.' });
       await uploadPlatformProjectSource(project.id, artifact.source);
       const publication = await publishPlatformProject(project.id);
-      setPublishedUrls((current) => ({ ...current, [project.id]: publication.url }));
       await refreshProjects();
       toast.success('Project published. Your public URL is ready.');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not publish project.'); }
@@ -126,7 +121,7 @@ export function PlatformDeviceCard() {
     setBusy(true);
     try {
       await unpublishPlatformProject(projectId);
-      setPublishedUrls((current) => { const next = { ...current }; delete next[projectId]; return next; });
+      await refreshProjects();
       toast.success('Project unpublished.');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not unpublish project.'); }
     finally { setBusy(false); }
