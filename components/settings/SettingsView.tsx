@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { Button, ConfirmDialog, ToggleSwitch } from '@/components/shared/ui';
 import { resetEntireWorkspace } from '@/lib/storage/workspaceService';
 import { LicenseCard } from '@/components/settings/LicenseCard';
+import { PlatformDeviceCard } from '@/components/settings/PlatformDeviceCard';
 import type { AccentPreset, ThemeMode, WorkspaceSettings } from '@/types';
 
 const ACCENT_OPTIONS: Array<{ id: AccentPreset; label: string; swatch: string }> = [
@@ -59,6 +60,8 @@ export function SettingsView({
           All appearance, CodeMirror editor, layout, and offline preferences persist locally in IndexedDB.
         </p>
       </div>
+
+      <PlatformDeviceCard />
 
       {/* Appearance & Theme */}
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5">
