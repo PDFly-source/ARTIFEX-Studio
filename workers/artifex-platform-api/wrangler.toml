@@ -12,3 +12,7 @@ database_id = "47d92f87-3961-4dee-b6b0-42be191c618c"
 migrations_dir = "migrations"
 
 # R2 is intentionally not configured or used.
+
+[[kv_namespaces]]
+binding = "PROJECT_ASSETS"
+id = "d52fda36e1d24e6288e79f34cc72d6b2"
