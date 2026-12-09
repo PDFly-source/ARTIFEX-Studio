@@ -1,4 +1,5 @@
 import { getDb, type DeviceCredential } from '@/lib/db/database';
+export type { DeviceCredential } from '@/lib/db/database';
 
 export const PLATFORM_API_BASE = 'https://artifex-platform-api-staging.sbn50088.workers.dev';
 
