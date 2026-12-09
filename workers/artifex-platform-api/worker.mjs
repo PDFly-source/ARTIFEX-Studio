@@ -250,6 +250,18 @@ export default {
     }
 
 
+
+    const projectSourceMatch = /^\\/v1\\/projects\\/([0-9a-f-]{36})\\/source$/i.exec(url.pathname);
+    if (projectSourceMatch && request.method === "GET") {
+      const device = await authenticate(request, env);
+      if (!device) return json({ error: "Invalid or revoked device token" }, 401, origin, env, requestId);
+      const revision = await env.DB.prepare("SELECT r.source_key FROM project_revisions r JOIN projects p ON p.id=r.project_id WHERE r.project_id=? AND p.owner_user_id=? AND p.status='active' ORDER BY r.revision_number DESC LIMIT 1").bind(projectSourceMatch[1], device.user_id).first();
+      if (!revision?.source_key) return json({ error: "Project source not found" }, 404, origin, env, requestId);
+      const bundle = await env.PROJECT_ASSETS.get(revision.source_key);
+      if (!bundle) return json({ error: "Project source is unavailable" }, 404, origin, env, requestId);
+      return new Response(bundle, { status: 200, headers: { ...Object.fromEntries(corsHeaders(origin, env)), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+    }
+
     const sourceMatch = /^\/v1\/projects\/([0-9a-f-]{36})\/source$/i.exec(url.pathname);
     const publishMatch = /^\/v1\/projects\/([0-9a-f-]{36})\/publish$/i.exec(url.pathname);
     const unpublishMatch = /^\/v1\/projects\/([0-9a-f-]{36})\/publication$/i.exec(url.pathname);
