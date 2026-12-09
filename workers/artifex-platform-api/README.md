@@ -29,7 +29,7 @@ Shared API for the two Main Site priorities: anonymous-device project workspace 
 - `POST /v1/projects/:uuid/publish` — publishes the latest revision at a public `/p/:slug` URL.
 - `DELETE /v1/projects/:uuid/publication` — unpublishes the public URL.
 
-The Settings screen now includes device connect/verify/revoke and cloud project metadata create/list/delete controls. The source upload and publish endpoints use a dedicated Workers KV namespace for immutable project bundles; D1 stores only revision/publication metadata. Public HTML is served from the Worker with a sandboxed CSP. Publishing is staging-only until the custom production domain and production resources are configured.
+The Settings screen now includes device connect/verify/revoke, cloud project create/list/delete, local HTML source upload, publish, unpublish and persisted public URL display. The source upload and publish endpoints use a dedicated Workers KV namespace for immutable project bundles; D1 stores only revision/publication metadata. Public HTML is served from the Worker with a sandboxed CSP. Publishing is staging-only until the custom production domain and production resources are configured.
 
 ## Storage and security
 
@@ -54,7 +54,7 @@ Apply `0001_initial.sql`, `0002_anonymous_devices.sql`, then `0003_project_sourc
 
 ## Next gates
 
-1. Add and validate browser-side device token storage/recovery UX without changing local-first Dexie.
-2. Connect project source revisions through a restricted GitHub integration; implement publish/update/unpublish and verify public URLs.
-3. Build the official product catalogue and Owner-only publishing controls (no login means Owner control needs a separate secure owner credential design before any admin mutation API).
-4. Add checkout/entitlements only after payment provider and verified webhooks are selected.
+1. Add a user-visible device credential export/recovery flow before broad release; device credentials currently remain local to this browser profile.
+2. Verify live public URLs on the deployed staging Worker from an external browser; the GitHub Actions tests cover the API logic but do not replace this live smoke test.
+3. Build the official product catalogue and Owner-only publishing controls. Since the main app must have no login, keep owner mutation APIs disabled until a separate owner-only credential/access design is approved and tested.
+4. Add checkout/entitlements only after payment provider, refund rules and verified webhooks are selected.
