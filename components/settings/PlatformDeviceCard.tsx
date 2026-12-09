@@ -47,7 +47,7 @@ export function PlatformDeviceCard() {
 
   useEffect(() => {
     let active = true;
-    void check().catch(() => { if (active) setStatus('offline'); });
+    void Promise.resolve().then(() => check()).catch(() => { if (active) setStatus('offline'); });
     return () => { active = false; };
   }, [check]);
 
