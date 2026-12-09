@@ -88,7 +88,7 @@ function allowedOrigins(env) {
 function corsHeaders(origin, env) {
   const headers = new Headers({
     "Vary": "Origin",
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "600",
   });
