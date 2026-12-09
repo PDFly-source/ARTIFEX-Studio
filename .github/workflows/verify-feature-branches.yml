@@ -39,6 +39,8 @@ jobs:
           # base path and caused assets to resolve against artifex-studio.
           NEXT_TELEMETRY_DISABLED: '1'
         run: npm run build
+      - name: Staging platform publish end-to-end smoke
+        run: node tests/platform-live-smoke.mjs
       - name: Editor tab lifecycle browser regression
         run: npm run test:e2e:editor
       - name: Live artifact browser regression
