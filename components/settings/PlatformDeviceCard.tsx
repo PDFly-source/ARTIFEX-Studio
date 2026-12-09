@@ -17,6 +17,19 @@ import {
 
 type Status = 'checking' | 'not-connected' | 'connected' | 'offline' | 'connecting';
 
+async function loadPlatformSnapshot(): Promise<{ status: Status; deviceId: string; projects: PlatformProject[] }> {
+  try {
+    const credential = await getPlatformDevice();
+    if (!credential) return { status: 'not-connected', deviceId: '', projects: [] };
+    const valid = await verifyPlatformDevice(credential);
+    if (!valid) return { status: 'offline', deviceId: credential.deviceId, projects: [] };
+    const projects = await listPlatformProjects();
+    return { status: 'connected', deviceId: credential.deviceId, projects };
+  } catch {
+    return { status: 'offline', deviceId: '', projects: [] };
+  }
+}
+
 export function PlatformDeviceCard() {
   const [status, setStatus] = useState<Status>('checking');
   const [deviceId, setDeviceId] = useState('');
@@ -30,26 +43,22 @@ export function PlatformDeviceCard() {
   }, []);
 
   const check = useCallback(async () => {
-    const credential = await getPlatformDevice();
-    if (!credential) {
-      setDeviceId('');
-      setProjects([]);
-      setStatus('not-connected');
-      return;
-    }
-    setDeviceId(credential.deviceId);
-    const valid = await verifyPlatformDevice(credential);
-    setStatus(valid ? 'connected' : 'offline');
-    if (valid) {
-      try { await refreshProjects(); } catch { /* keep device status visible */ }
-    }
-  }, [refreshProjects]);
+    const snapshot = await loadPlatformSnapshot();
+    setDeviceId(snapshot.deviceId);
+    setProjects(snapshot.projects);
+    setStatus(snapshot.status);
+  }, []);
 
   useEffect(() => {
     let active = true;
-    void Promise.resolve().then(() => check()).catch(() => { if (active) setStatus('offline'); });
+    void loadPlatformSnapshot().then((snapshot) => {
+      if (!active) return;
+      setDeviceId(snapshot.deviceId);
+      setProjects(snapshot.projects);
+      setStatus(snapshot.status);
+    });
     return () => { active = false; };
-  }, [check]);
+  }, []);
 
   const connect = async () => {
     setBusy(true);
