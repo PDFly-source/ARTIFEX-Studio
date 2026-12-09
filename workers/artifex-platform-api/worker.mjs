@@ -219,7 +219,7 @@ export default {
         const id = crypto.randomUUID();
         const now = Date.now();
         await env.DB.prepare("INSERT INTO projects (id,owner_user_id,title,description,project_kind,status,created_at,updated_at) VALUES (?,?,?,?,'user','active',?,?)").bind(id, device.user_id, body.title.trim(), body.description?.trim() || null, now, now).run();
-        return json({ project: { id, title: body.title.trim(), description: body.description?.trim() || null, projectKind: "user", status: "active", createdAt: now, updatedAt: now }, sourceStorage: "not_yet_connected" }, 201, origin, env, requestId);
+        return json({ project: { id, title: body.title.trim(), description: body.description?.trim() || null, projectKind: "user", status: "active", createdAt: now, updatedAt: now }, sourceStorage: env.PROJECT_ASSETS ? "cloudflare_kv" : "not_configured" }, 201, origin, env, requestId);
       } catch (error) {
         const status = error.message === "BODY_TOO_LARGE" || error.message === "INVALID_JSON" ? 400 : 500;
         return json({ error: status === 400 ? error.message : "Unable to create project" }, status, origin, env, requestId);
