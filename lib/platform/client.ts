@@ -58,6 +58,16 @@ export async function getPlatformDevice(): Promise<DeviceCredential | undefined>
   return getDb().deviceCredentials.get('platform-device');
 }
 
+export async function restorePlatformDevice(credential: DeviceCredential): Promise<DeviceCredential> {
+  if (credential.id !== 'platform-device' || credential.apiBase !== PLATFORM_API_BASE ||
+      !/^artx_dev_[A-Za-z0-9_-]{40,80}$/.test(credential.accessToken) || !credential.deviceId) {
+    throw new Error('Invalid ARTIFEX device recovery file.');
+  }
+  if (!(await verifyPlatformDevice(credential))) throw new Error('This device recovery key is invalid or has been revoked.');
+  await getDb().deviceCredentials.put(credential);
+  return credential;
+}
+
 export async function verifyPlatformDevice(credential: DeviceCredential): Promise<boolean> {
   try {
     const result = await apiRequest<DeviceResponse>('/v1/device', { headers: auth(credential) });
@@ -138,13 +148,13 @@ export async function deletePlatformProject(id: string): Promise<void> {
 
 export async function uploadPlatformProjectSource(
   projectId: string,
-  source: string,
+  files: Record<string, { content: string; encoding: 'utf8' | 'base64' }>,
 ): Promise<{ revision: { id: string; revisionNumber: number; sha256: string; totalBytes: number; fileCount: number } }> {
   const credential = await requirePlatformCredential();
   return apiRequest(`/v1/projects/${encodeURIComponent(projectId)}/source`, {
     method: 'PUT',
     headers: auth(credential),
-    body: JSON.stringify({ files: { 'index.html': { content: source, encoding: 'utf8' } } }),
+    body: JSON.stringify({ files }),
   });
 }
 
