@@ -16,6 +16,7 @@ import {
   uploadPlatformProjectSource,
   publishPlatformProject,
   unpublishPlatformProject,
+  updatePlatformProject,
   verifyPlatformDevice,
   type PlatformProject,
   type DeviceCredential,
@@ -44,6 +45,7 @@ export function PlatformDeviceCard() {
   const [busy, setBusy] = useState(false);
   const [localArtifacts, setLocalArtifacts] = useState<Array<{ id: string; title: string; source: string }>>([]);
   const [selectedArtifactId, setSelectedArtifactId] = useState('');
+  const [targetProjectId, setTargetProjectId] = useState('new');
   const publishedUrls = useMemo(() => Object.fromEntries(projects.filter((project) => project.public_url && project.publication_status === 'published').map((project) => [project.id, project.public_url as string])), [projects]);
 
   const refreshProjects = useCallback(async () => {
@@ -138,7 +140,9 @@ export function PlatformDeviceCard() {
     if (!artifact) return;
     setBusy(true);
     try {
-      const project = await createPlatformProject({ title: artifact.title, description: 'Published from ARTIFEX Studio local project.' });
+      const project = targetProjectId === 'new'
+        ? await createPlatformProject({ title: artifact.title, description: 'Published from ARTIFEX Studio local project.' })
+        : await updatePlatformProject(targetProjectId, { title: artifact.title });
       const files: Record<string, { content: string; encoding: 'utf8' | 'base64' }> = {
         'index.html': { content: artifact.source, encoding: 'utf8' },
       };
@@ -245,7 +249,11 @@ export function PlatformDeviceCard() {
               <option value="">Choose a local HTML project…</option>
               {localArtifacts.map((artifact) => <option key={artifact.id} value={artifact.id}>{artifact.title}</option>)}
             </select>
-            <Button size="sm" variant="primary" disabled={busy || !selectedArtifactId} onClick={() => void publishSelectedArtifact()}>Publish project</Button>
+            <select value={targetProjectId} onChange={(event) => setTargetProjectId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-2 text-sm text-[var(--text-primary)]">
+              <option value="new">Create new live project</option>
+              {projects.filter((project) => project.status === 'active').map((project) => <option key={project.id} value={project.id}>Update: {project.title}</option>)}
+            </select>
+            <Button size="sm" variant="primary" disabled={busy || !selectedArtifactId} onClick={() => void publishSelectedArtifact()}>{targetProjectId === 'new' ? 'Publish project' : 'Update live project'}</Button>
           </div>
           <div className="flex gap-2">
             <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="New project title" className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]" />
