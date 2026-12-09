@@ -54,12 +54,13 @@ Apply `0001_initial.sql`, `0002_anonymous_devices.sql`, then `0003_project_sourc
 
 ## Next gates
 
-1. Add a user-visible device credential export/recovery flow before broad release; device credentials currently remain local to this browser profile.
-2. Verify live public URLs on the deployed staging Worker from an external browser; the GitHub Actions tests cover the API logic but do not replace this live smoke test.
-3. Build the official product catalogue and Owner-only publishing controls. Since the main app must have no login, keep owner mutation APIs disabled until a separate owner-only credential/access design is approved and tested.
-4. Add checkout/entitlements only after payment provider, refund rules and verified webhooks are selected.
+1. Add platform rate limiting and a recovery-key rotation/revocation workflow before broad public launch. Recovery export/import is implemented; losing the recovery file permanently loses access to the anonymous device identity.
+2. Keep the end-to-end staging publish smoke test in CI; it now verifies D1 readiness, anonymous device bootstrap, project create, source upload, publish, public URL content, listing, unpublish and post-unpublish 404.
+3. Build the official product catalogue, owner-only product upload/version controls and buyer copy-to-project flow. The main app remains login-free; owner mutation APIs must use a separate server-side owner credential and must not be exposed to the browser.
+4. Add checkout/entitlements only after a payment provider, refund rules and signed webhook verification are selected.
 
 
-- Device recovery: export/import the anonymous device credential JSON from Settings; it is validated against the staging API before being stored locally.
-- Publishing UI: selected HTML artifacts publish with their locally attached artifact assets. Assets are copied into the versioned KV source bundle (up to the Worker limits); local originals remain unchanged.
-- Staging deployment tag: `1b5234096ef44a61848b21afb1574a89`.
+- Device recovery: export/import the anonymous device credential JSON from Settings; it is validated against the API before being stored locally. Keep this file private like a password.
+- Publishing UI: selected HTML artifacts publish with their locally attached artifact assets. Assets are copied into the versioned KV source bundle (up to the Worker limits); local originals remain unchanged. Existing live projects can be updated and unpublished.
+- Staging live smoke: the CI workflow executes a real request sequence against the deployed staging Worker and checks the public URL and unpublish behavior.
+- Staging deployment: Worker `artifex-platform-api-staging` binds D1 and `PROJECT_ASSETS` KV; no R2 binding exists.
