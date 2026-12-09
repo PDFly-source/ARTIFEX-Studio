@@ -1,43 +1,115 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Cloud, CloudOff, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Cloud, CloudOff, RefreshCw, ShieldCheck, Trash2, FolderPlus, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/shared/ui';
-import { connectPlatformDevice, getPlatformDevice, verifyPlatformDevice } from '@/lib/platform/client';
+import {
+  connectPlatformDevice,
+  createPlatformProject,
+  deletePlatformProject,
+  getPlatformDevice,
+  listPlatformProjects,
+  revokePlatformDevice,
+  verifyPlatformDevice,
+  type PlatformProject,
+} from '@/lib/platform/client';
 
 type Status = 'checking' | 'not-connected' | 'connected' | 'offline' | 'connecting';
 
 export function PlatformDeviceCard() {
   const [status, setStatus] = useState<Status>('checking');
   const [deviceId, setDeviceId] = useState('');
+  const [projects, setProjects] = useState<PlatformProject[]>([]);
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refreshProjects = useCallback(async () => {
+    const items = await listPlatformProjects();
+    setProjects(items);
+  }, []);
+
+  const check = useCallback(async () => {
+    const credential = await getPlatformDevice();
+    if (!credential) {
+      setDeviceId('');
+      setProjects([]);
+      setStatus('not-connected');
+      return;
+    }
+    setDeviceId(credential.deviceId);
+    const valid = await verifyPlatformDevice(credential);
+    setStatus(valid ? 'connected' : 'offline');
+    if (valid) {
+      try { await refreshProjects(); } catch { /* keep device status visible */ }
+    }
+  }, [refreshProjects]);
 
   useEffect(() => {
     let active = true;
-    void (async () => {
-      try {
-        const credential = await getPlatformDevice();
-        if (!active) return;
-        if (!credential) { setStatus('not-connected'); return; }
-        setDeviceId(credential.deviceId);
-        setStatus(await verifyPlatformDevice(credential) ? 'connected' : 'offline');
-      } catch {
-        if (active) setStatus('offline');
-      }
-    })();
+    void check().catch(() => { if (active) setStatus('offline'); });
     return () => { active = false; };
-  }, []);
+  }, [check]);
 
   const connect = async () => {
+    setBusy(true);
     setStatus('connecting');
     try {
       const credential = await connectPlatformDevice();
       setDeviceId(credential.deviceId);
       setStatus('connected');
+      await refreshProjects();
       toast.success('This device is connected to ARTIFEX Platform.');
     } catch (error) {
       setStatus('not-connected');
       toast.error(error instanceof Error ? error.message : 'Could not connect this device.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createProject = async () => {
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
+    setBusy(true);
+    try {
+      await createPlatformProject({ title: cleanTitle });
+      setTitle('');
+      await refreshProjects();
+      toast.success('Cloud project metadata created.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not create project.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeProject = async (id: string) => {
+    setBusy(true);
+    try {
+      await deletePlatformProject(id);
+      await refreshProjects();
+      toast.success('Cloud project record deleted.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not delete project.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async () => {
+    if (!window.confirm('Revoke this device identity? This browser will lose access to its platform projects.')) return;
+    setBusy(true);
+    try {
+      await revokePlatformDevice();
+      setDeviceId('');
+      setProjects([]);
+      setStatus('not-connected');
+      toast.success('Device access revoked.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not revoke this device.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -56,19 +128,49 @@ export function PlatformDeviceCard() {
         </div>
         <span className="rounded-full border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">{label}</span>
       </div>
+
       {deviceId && (
         <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3">
           <div className="text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">Device ID</div>
           <div className="mt-1 break-all font-mono text-xs text-[var(--text-primary)]">{deviceId}</div>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="primary" disabled={status === 'checking' || status === 'connecting'} onClick={connect}>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="primary" disabled={busy || status === 'checking'} onClick={connected ? () => void check() : () => void connect()}>
           {connected ? <RefreshCw className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-          {connected ? 'Verify Device' : status === 'connecting' ? 'Connecting…' : 'Connect This Device'}
+          {connected ? 'Verify & Refresh' : status === 'connecting' ? 'Connecting…' : 'Connect This Device'}
         </Button>
-        <span className="text-[11px] text-[var(--text-secondary)]">Cloud project sync and publishing are not enabled yet.</span>
+        {connected && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void disconnect()}><Trash2 className="h-3.5 w-3.5" /> Revoke Device</Button>}
       </div>
+
+      {connected && (
+        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]"><FolderOpen className="h-4 w-4" /> Cloud Project Records</div>
+            <span className="text-xs text-[var(--text-secondary)]">{projects.length} records</span>
+          </div>
+          <p className="text-[11px] text-[var(--text-secondary)]">These are metadata records only. They do not yet contain your HTML/CSS/JS files and are not live published projects.</p>
+          <div className="flex gap-2">
+            <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="New project title" className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]" />
+            <Button size="sm" variant="primary" disabled={busy || !title.trim()} onClick={() => void createProject()}><FolderPlus className="h-3.5 w-3.5" /> Create</Button>
+          </div>
+          {projects.length > 0 && (
+            <ul className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)]">
+              {projects.map((project) => (
+                <li key={project.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm text-[var(--text-primary)]">{project.title}</div>
+                    <div className="text-[10px] text-[var(--text-secondary)]">{project.status} · metadata only</div>
+                  </div>
+                  <button type="button" disabled={busy} onClick={() => void removeProject(project.id)} aria-label={`Delete ${project.title}`} className="rounded-md p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--status-error)] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
         The device token is stored in this browser&apos;s IndexedDB and is never displayed again. Clearing browser data or losing this device removes access to its platform identity. Recovery and cross-device transfer are not available yet. Your existing local projects remain separate and unchanged.
       </p>
