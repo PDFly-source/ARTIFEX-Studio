@@ -166,3 +166,22 @@ test("device cannot access a project owned by another device", async () => {
   const response = await worker.fetch(new Request("https://api.example.com/v1/projects/00000000-0000-4000-8000-000000000099", { headers: { Authorization: `Bearer ${TOKEN}` } }), { DB });
   assert.equal(response.status, 404);
 });
+
+test("public Store catalogue exposes only published official products", async () => {
+  const DB = { prepare: (sql) => ({ all: async () => ({ results: [] }), bind: (...args) => ({ all: async () => ({ results: [] }), first: async () => null, run: async () => ({ success: true }) }) }) };
+  const response = await worker.fetch(new Request("https://api.example.com/v1/store/products"), { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.products, []);
+  assert.equal(body.payments.enabled, false);
+});
+test("owner product creation requires server-side owner secret", async () => {
+  const DB = { prepare: () => ({ bind: () => ({ first: async () => null, run: async () => ({ success: true }) }) }) };
+  const response = await worker.fetch(new Request("https://api.example.com/v1/owner/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Test", slug: "test-product", accessModel: "free" }) }), { DB });
+  assert.equal(response.status, 503);
+});
+test("owner product creation rejects missing or incorrect key", async () => {
+  const DB = { prepare: () => ({ bind: () => ({ first: async () => null, run: async () => ({ success: true }) }) }) };
+  const response = await worker.fetch(new Request("https://api.example.com/v1/owner/products", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer wrong" }, body: JSON.stringify({ title: "Test", slug: "test-product", accessModel: "free" }) }), { DB, OWNER_API_KEY: "secret-owner-key" });
+  assert.equal(response.status, 401);
+});

@@ -27,7 +27,8 @@ export type WorkspaceScreen =
   | 'templates'
   | 'advanced'
   | 'apk-builder'
-  | 'settings';
+  | 'settings'
+  | 'store';
 
 export interface ArtifactMetadata {
   byteSize: number;

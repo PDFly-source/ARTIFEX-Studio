@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  ShoppingBag,
   Sun,
   Tag,
   Trash2,
@@ -50,6 +51,7 @@ import { InspectorsView } from '@/components/inspectors/InspectorsView';
 import { RelationshipMapView } from '@/components/inspectors/RelationshipMapView';
 import { MultiDevicePreviewLab } from '@/components/preview/MultiDevicePreviewLab';
 import { SettingsView } from '@/components/settings/SettingsView';
+import { StoreView } from '@/components/store/StoreView';
 import {
   PrivacyCenterView,
   StorageManagerView,
@@ -66,6 +68,7 @@ import { GiftPersonalizer } from '@/components/gift/GiftPersonalizer';
 import { GiftShareModal } from '@/components/gift/GiftShareModal';
 import { GiftStudioView } from '@/components/gift/GiftStudioView';
 import { TemplateVaultView } from '@/components/templates/TemplateVaultView';
+import { StoreView } from '@/components/store/StoreView';
 import type { QuickStartTemplate } from '@/lib/utils/quickStartTemplates';
 import { VersionHistoryView } from '@/components/versions/VersionHistoryView';
 import { usePWA } from '@/hooks/usePWA';
@@ -86,6 +89,7 @@ import {
   updateSettings,
 } from '@/lib/storage/workspaceService';
 import { writeLocalPrefs } from '@/lib/preferences/localPrefs';
+import { downloadPlatformProjectSource } from '@/lib/platform/client';
 import type { GiftProject, GiftTemplateId } from '@/types/gift';
 import type {
   Artifact,
@@ -109,6 +113,68 @@ function makeBlankTab(): WorkspaceTab {
     customLabels: [],
     isDirty: false,
   };
+}
+
+
+type StoreBundleFile = { content: string; encoding: 'utf8' | 'base64' };
+function bundleDataUrl(file: StoreBundleFile, mime: string): string {
+  if (file.encoding === 'base64') return 'data:' + mime + ';base64,' + file.content;
+  const bytes = new TextEncoder().encode(file.content);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return 'data:' + mime + ';base64,' + btoa(binary);
+}
+function makeEditableStoreHtml(files: Record<string, StoreBundleFile>): string {
+  const html = files['index.html'];
+  if (!html || html.encoding !== 'utf8') throw new Error('The official package is missing a UTF-8 index.html.');
+  const mimeFor = (path: string) => {
+    const ext = path.split('.').pop()?.toLowerCase();
+    return ({ css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', txt: 'text/plain', xml: 'application/xml' } as Record<string, string>)[ext || ''] || 'application/octet-stream';
+  };
+  const resolve = (path: string, base = '') => {
+    const clean = path.split(/[?#]/, 1)[0].replace(/^\.\//, '');
+    if (!clean || /^(?:[a-z]+:|\/|#)/i.test(clean)) return null;
+    const parts = (base ? base.split('/').slice(0, -1) : []).concat(clean.split('/'));
+    const out: string[] = [];
+    for (const part of parts) { if (!part || part === '.') continue; if (part === '..') { if (!out.length) return null; out.pop(); } else out.push(part); }
+    return out.join('/');
+  };
+  const urls: Record<string, string> = {};
+  for (const [path, file] of Object.entries(files)) {
+    if (path === 'index.html') continue;
+    let content = file.content;
+    const mime = mimeFor(path);
+    if (mime === 'text/css' && file.encoding === 'utf8') {
+      content = content.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (whole, quote, raw) => {
+        const resolved = resolve(raw, path);
+        return resolved && urls[resolved] ? 'url("' + urls[resolved] + '")' : whole;
+      });
+    }
+    urls[path] = bundleDataUrl({ content, encoding: file.encoding }, mime);
+  }
+  const doc = new DOMParser().parseFromString(html.content, 'text/html');
+  const rewriteCss = (css: string) => css.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (whole, quote, raw) => {
+    const resolved = resolve(raw);
+    return resolved && urls[resolved] ? 'url("' + urls[resolved] + '")' : whole;
+  });
+  for (const element of Array.from(doc.querySelectorAll<HTMLElement>('[src], [href], [poster]'))) {
+    for (const attr of ['src', 'href', 'poster']) {
+      const raw = element.getAttribute(attr);
+      if (!raw) continue;
+      const resolved = resolve(raw);
+      if (resolved && urls[resolved]) {
+        if (element.tagName === 'LINK' && (element.getAttribute('rel') || '').toLowerCase() === 'stylesheet') {
+          const style = doc.createElement('style');
+          style.textContent = files[resolved]?.encoding === 'utf8' ? rewriteCss(files[resolved].content) : '';
+          element.replaceWith(style);
+        } else element.setAttribute(attr, urls[resolved]);
+      }
+    }
+    const inlineStyle = element.getAttribute('style');
+    if (inlineStyle) element.setAttribute('style', rewriteCss(inlineStyle));
+  }
+  for (const style of Array.from(doc.querySelectorAll('style'))) style.textContent = rewriteCss(style.textContent || '');
+  return '<!doctype html>\n' + doc.documentElement.outerHTML;
 }
 
 export function WorkspaceShell() {
@@ -531,6 +597,7 @@ export function WorkspaceShell() {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'studio', label: 'Create Artifact', icon: Code2 },
     { id: 'library', label: 'Artifact Library', icon: FileCode2, count: artifacts.length },
+    { id: 'store', label: 'Official Store', icon: ShoppingBag },
     { id: 'gifts', label: 'Gift Studio', icon: Gift, count: giftCount },
     { id: 'favorites', label: 'Favorites', icon: Heart, count: artifacts.filter((a) => a.isFavorite).length },
     { id: 'collections', label: 'Collections', icon: FolderKanban, count: collections.length },
@@ -1098,6 +1165,23 @@ export function WorkspaceShell() {
                     onShare={(project) => setGiftShareProject(project)}
                     onOpenInStudio={handleGiftToStudio}
                   />
+                )}
+
+                {screen === 'store' && (
+                  <StoreView onCopyComplete={async (project) => {
+                    const files = await downloadPlatformProjectSource(project.id);
+                    const source = makeEditableStoreHtml(files);
+                    const artifact = await createArtifact({
+                      title: project.title,
+                      description: 'Editable local copy of an official ARTIFEX Store release.',
+                      source,
+                      collectionId: null,
+                      tags: ['official-store', 'buyer-copy'],
+                      kind: 'import',
+                    });
+                    handleOpenInStudio(artifact);
+                    toast.success('Official project imported to your local library and opened in Studio.');
+                  }} />
                 )}
 
                 {screen === 'settings' && (

@@ -176,3 +176,64 @@ export async function unpublishPlatformProject(projectId: string): Promise<void>
     headers: auth(credential),
   });
 }
+
+export interface StoreProduct {
+  id: string; slug: string; title: string; summary: string | null; description: string | null;
+  category: string | null; accessModel: 'free' | 'one_time' | 'subscription';
+  priceMinor: number | null; currency: string; billingInterval: 'month' | 'year' | null;
+  licenseText: string | null; version: number | null; changelog: string | null;
+  checkoutAvailable: boolean;
+}
+export async function listStoreProducts(): Promise<StoreProduct[]> {
+  const result = await apiRequest<{ products: StoreProduct[] }>('/v1/store/products');
+  return result.products;
+}
+export async function claimStoreProduct(slug: string): Promise<void> {
+  const credential = await requirePlatformCredential();
+  await apiRequest('/v1/store/products/' + encodeURIComponent(slug) + '/claim', {
+    method: 'POST', headers: auth(credential), body: '{}',
+  });
+}
+export async function copyStoreProduct(slug: string): Promise<{ id: string; title: string }> {
+  const credential = await requirePlatformCredential();
+  // Free claims are idempotent; ensure entitlement exists before creating a buyer copy.
+  await apiRequest('/v1/store/products/' + encodeURIComponent(slug) + '/claim', {
+    method: 'POST', headers: auth(credential), body: '{}',
+  });
+  const result = await apiRequest<{ project: { id: string; title: string } }>('/v1/store/products/' + encodeURIComponent(slug) + '/copy', {
+    method: 'POST', headers: auth(credential), body: '{}',
+  });
+  return result.project;
+}
+export async function downloadPlatformProjectSource(projectId: string): Promise<Record<string, { content: string; encoding: 'utf8' | 'base64' }>> {
+  const credential = await requirePlatformCredential();
+  const result = await apiRequest<{ files: Record<string, { content: string; encoding: 'utf8' | 'base64' }> }>(
+    '/v1/projects/' + encodeURIComponent(projectId) + '/source',
+    { headers: auth(credential) }
+  );
+  return result.files;
+}
+export async function createOwnerStoreProduct(
+  ownerKey: string,
+  input: { title: string; slug: string; summary?: string; description?: string; category?: string; accessModel: 'free' | 'one_time' | 'subscription'; priceMinor?: number; currency?: string; billingInterval?: 'month' | 'year'; licenseText?: string }
+): Promise<{ id: string; slug: string; title: string; status: 'draft' }> {
+  const result = await apiRequest<{ product: { id: string; slug: string; title: string; status: 'draft' } }>('/v1/owner/products', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + ownerKey }, body: JSON.stringify(input),
+  });
+  return result.product;
+}
+export async function uploadOwnerStoreProduct(
+  ownerKey: string,
+  productId: string,
+  files: Record<string, { content: string; encoding: 'utf8' | 'base64' }>,
+  changelog?: string
+): Promise<void> {
+  await apiRequest('/v1/owner/products/' + encodeURIComponent(productId) + '/source', {
+    method: 'PUT', headers: { Authorization: 'Bearer ' + ownerKey }, body: JSON.stringify({ files, changelog }),
+  });
+}
+export async function publishOwnerStoreProduct(ownerKey: string, productId: string): Promise<void> {
+  await apiRequest('/v1/owner/products/' + encodeURIComponent(productId) + '/publish', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + ownerKey }, body: '{}',
+  });
+}
