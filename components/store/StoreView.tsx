@@ -9,7 +9,7 @@ import {
   publishOwnerStoreProduct, uploadOwnerStoreProduct, type StoreProduct,
 } from '@/lib/platform/client';
 
-type Props = { onCopyComplete: (project: { id: string; title: string }) => void };
+type Props = { onCopyComplete: (project: { id: string; title: string }) => Promise<void> | void };
 type AccessModel = 'free' | 'one_time' | 'subscription';
 
 const card = 'rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5';
@@ -93,8 +93,7 @@ export function StoreView({ onCopyComplete }: Props) {
     setBusySlug(product.slug);
     try {
       const project = await copyStoreProduct(product.slug);
-      toast.success('Your editable copy has been created.');
-      onCopyComplete(project);
+      await onCopyComplete(project);
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not copy product.'); }
     finally { setBusySlug(''); }
   };
