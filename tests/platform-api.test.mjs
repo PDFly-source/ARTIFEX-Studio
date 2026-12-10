@@ -168,7 +168,7 @@ test("device cannot access a project owned by another device", async () => {
 });
 
 test("public Store catalogue exposes only published official products", async () => {
-  const DB = { prepare: (sql) => ({ bind: (...args) => ({ all: async () => ({ results: [] }), first: async () => null, run: async () => ({ success: true }) }) }) };
+  const DB = { prepare: (sql) => ({ all: async () => ({ results: [] }), bind: (...args) => ({ all: async () => ({ results: [] }), first: async () => null, run: async () => ({ success: true }) }) }) };
   const response = await worker.fetch(new Request("https://api.example.com/v1/store/products"), { DB });
   assert.equal(response.status, 200);
   const body = await response.json();
