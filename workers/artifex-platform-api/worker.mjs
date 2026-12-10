@@ -251,7 +251,7 @@ export default {
 
 
 
-    const projectSourceMatch = /^\\/v1\\/projects\\/([0-9a-f-]{36})\\/source$/i.exec(url.pathname);
+    const projectSourceMatch = /^\/v1\/projects\/([0-9a-f-]{36})\/source$/i.exec(url.pathname);
     if (projectSourceMatch && request.method === "GET") {
       const device = await authenticate(request, env);
       if (!device) return json({ error: "Invalid or revoked device token" }, 401, origin, env, requestId);
