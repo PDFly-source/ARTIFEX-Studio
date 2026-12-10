@@ -70,7 +70,14 @@ export function StoreView({ onCopyComplete }: Props) {
     catch (error) { toast.error(error instanceof Error ? error.message : 'Could not load Store.'); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let cancelled = false;
+    listStoreProducts()
+      .then(items => { if (!cancelled) setProducts(items); })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : 'Could not load Store.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const claim = async (product: StoreProduct) => {
     setBusySlug(product.slug);
@@ -154,7 +161,7 @@ export function StoreView({ onCopyComplete }: Props) {
       )}
 
       <section className={card}>
-        <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={() => setOwnerOpen(v => !v)}><span><span className="block font-semibold">Owner Publisher</span><span className="mt-1 block text-xs text-[var(--text-secondary)]">Create and publish official products. The owner key stays in this tab's memory only.</span></span><span className="text-sm text-[var(--accent-primary)]">{ownerOpen ? 'Close' : 'Open'}</span></button>
+        <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={() => setOwnerOpen(v => !v)}><span><span className="block font-semibold">Owner Publisher</span><span className="mt-1 block text-xs text-[var(--text-secondary)]">Create and publish official products. The owner key stays in this tab&apos;s memory only.</span></span><span className="text-sm text-[var(--accent-primary)]">{ownerOpen ? 'Close' : 'Open'}</span></button>
         {ownerOpen && <div className="mt-5 space-y-4 border-t border-[var(--border-subtle)] pt-4">
           <div className="rounded-lg bg-[var(--bg-main)] p-3 text-xs text-[var(--text-secondary)]">Owner API access is a server-side secret. Never paste it into a public project or share it. This panel does not save the key to local storage.</div>
           <input className={field} type="password" autoComplete="off" placeholder="Owner Publisher key" value={ownerKey} onChange={e => setOwnerKey(e.target.value)} />
@@ -165,7 +172,7 @@ export function StoreView({ onCopyComplete }: Props) {
           {accessModel !== 'free' && <div className="grid gap-3 sm:grid-cols-2"><input className={field} type="number" min="1" step="0.01" value={price} onChange={e => setPrice(e.target.value)} placeholder="Price INR" /><select className={field} value={billingInterval} onChange={e => setBillingInterval(e.target.value as 'month' | 'year')} disabled={accessModel !== 'subscription'}><option value="month">Monthly</option><option value="year">Yearly</option></select></div>}
           <textarea className={field} rows={2} value={licenseText} onChange={e => setLicenseText(e.target.value)} aria-label="License terms" />
           <input className={field} type="file" multiple accept=".html,.htm,.css,.js,.json,.svg,.txt,.xml,.webmanifest,.png,.jpg,.jpeg,.gif,.webp,.ico,.woff,.woff2" id="artifex-store-package" onChange={e => setPackageFiles(e.target.files)} />
-          <p className="text-xs text-[var(--text-secondary)]">Select project files including index.html. Maximum 40 files / 900 KB. For nested assets, select files from a directory using your browser's directory picker if available.</p>
+          <p className="text-xs text-[var(--text-secondary)]">Select project files including index.html. Maximum 40 files / 900 KB. For nested assets, select files from a directory using your browser&apos;s directory picker if available.</p>
           <input className={field} value={changelog} onChange={e => setChangelog(e.target.value)} placeholder="Release notes" />
           <div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-[var(--text-secondary)]">Only free products can be published until verified checkout is connected.</span><Button variant="primary" disabled={busySlug === 'owner'} onClick={() => void createProduct()}><Upload className="h-4 w-4" /> {busySlug === 'owner' ? 'Publishing…' : 'Publish official product'}</Button></div>
         </div>}
